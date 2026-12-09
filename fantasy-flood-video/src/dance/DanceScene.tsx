@@ -3,15 +3,14 @@ import React, {useLayoutEffect, useMemo} from 'react';
 import * as THREE from 'three';
 import {useCurrentFrame} from 'remotion';
 import {Burst} from '../scene/Particles';
-import {BEAT, DANCE_FPS, DROP_BEAT, END_BEAT, ME, PAIRS, PAIR_BEATS, PC_FROM_BEAT, PC_TO_BEAT, SANTA_HATS, SLOT_X, SLOT_Z, beatTime} from './config';
-import {DANCER_TOP, Dancer} from './Dancer';
+import {BEAT, DANCE_FPS, DROP_BEAT, END_BEAT, GROUP_BEAT, GROUP_DROP, GROUP_SPOTS, ME, PAIRS, PAIR_BEATS, PC_FROM_BEAT, PC_TO_BEAT, SANTA_HATS, SLOT_X, SLOT_Z, beatTime} from './config';
+import {Dancer} from './Dancer';
 import {CubeMorph, HwLogo, SHOW_NEW_AT, type LogoAssets} from './Logo';
 import {NEUTRAL, dancerPose, mixPose, type Pose} from './moves';
 import {Pc} from './Pc';
 import {Spheres} from './Spheres';
-import {TitleCard} from './TitleCard';
 import {TitleParade} from './TitleParade';
-import {beatAt, cameraAt, easeIn, isNeon, kickPulse, pairIndex} from './timeline';
+import {beatAt, cameraAt, easeIn, isNeon, kickPulse, pairIndex, smooth} from './timeline';
 import {Backdrop, Bokeh, Floor, Gifts, NeonStage, Sky, Snow, Trees} from './World';
 import {radialTexture} from './textures';
 
@@ -55,6 +54,48 @@ const friendState = (beat: number, k: number) => {
 	return {y, scale, squash, spin, air};
 };
 
+// Общий танец: пара 4 перепрыгивает на свои места, остальные шестеро
+// падают с неба, крутясь, — все приземляются ровно на удар GROUP_BEAT
+const GROUP_FALL = 0.9; // доли
+const GROUP_FALL_H = 6.5;
+const GROUP_FROM = GROUP_BEAT - GROUP_FALL;
+
+const landing = (beat: number) => {
+	const d = (beat - GROUP_BEAT) * BEAT;
+	return {squash: 1 - 0.28 * Math.exp(-d * 14) * Math.cos(d * 20), air: Math.max(0, 1 - d / 0.25)};
+};
+
+const groupFriendState = (beat: number, pair: number, j: number) => {
+	const side = j === 0 ? -1 : 1;
+	const [sx, sz] = GROUP_SPOTS[pair][j];
+	if (beat >= GROUP_BEAT) return {x: sx, y: 0, z: sz, spin: 0, ...landing(beat)};
+	const u = (beat - GROUP_FROM) / GROUP_FALL;
+	if (pair === PAIRS.length - 1) {
+		// пара 4 уже на сцене — прыжок дугой со своего места
+		const k = smooth(u);
+		return {
+			x: side * SLOT_X + (sx - side * SLOT_X) * k,
+			y: 4 * 1.15 * u * (1 - u),
+			z: SLOT_Z + (sz - SLOT_Z) * k,
+			spin: 0,
+			squash: 1,
+			air: Math.min(1, u * 3),
+		};
+	}
+	return {x: sx, y: GROUP_FALL_H * (1 - u * u), z: sz, spin: (1 - u) * (1 - u) * Math.PI * 2 * side, squash: 1, air: 1};
+};
+
+type Drawn = {
+	key: string;
+	skin: THREE.Texture;
+	slim: boolean;
+	pose: Pose;
+	pos: [number, number, number];
+	scale: number;
+	squash: number;
+	seed: number;
+};
+
 export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 	const frame = useCurrentFrame();
 	const t = frame / DANCE_FPS;
@@ -75,12 +116,15 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 	const k = kickPulse(t);
 	// до дропа мир чуть приглушён, на дропе «включается»
 	const intro = beat < DROP_BEAT ? 0.72 + 0.28 * Math.min(1, beat / DROP_BEAT) : 1;
-	const outro = beat >= END_BEAT ? 1 - Math.min(1, (beat - END_BEAT) * BEAT / 1.1) * 0.35 : 1;
-	const bright = (1 - neon) * intro * outro;
+	// брейк перед общим танцем — чуть темнее, на ударе снова светло
+	const pause = beat >= END_BEAT && beat < GROUP_BEAT ? 1 - Math.min(1, ((beat - END_BEAT) * BEAT) / 1.1) * 0.35 : 1;
+	const bright = (1 - neon) * intro * pause;
+	// после 40-й секунды снег усиливается
+	const heavy = smooth((beat - GROUP_BEAT + 0.5) / 6);
 
 	const fog = useMemo(() => new THREE.FogExp2('#0d2433', 0.03), []);
 	fog.color.set(neon ? '#090a1c' : '#0f2a3a');
-	fog.density = neon ? 0.05 : 0.028;
+	fog.density = neon ? 0.05 : 0.028 + heavy * 0.005;
 	useLayoutEffect(() => {
 		scene.fog = fog;
 	}, [scene, fog]);
@@ -88,29 +132,53 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 	const shadowTex = useMemo(() => radialTexture('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)', 64, 0.4), []);
 
 	// ---------------------------------------------------------------- танцоры
-	const k0 = pairIndex(beat);
-	const pair = PAIRS[k0];
-	const skins = assets.friends[k0];
-	const fs = friendState(beat, k0);
 	const glow = neon * (0.75 + k * 0.25);
 	const glowColor = beat >= 40 && beat < 60 ? '#43e4ff' : '#b45cff';
+	const poses = ([-1, 0, 1] as const).map((side) => dancerPose(t, side));
 
-	const poses = ([-1, 0, 1] as const).map((side) => {
-		let p = dancerPose(t, side);
-		if (side !== 0 && fs.air > 0) p = mixPose(p, AIR_POSE, fs.air);
-		return p;
-	});
-	const hatSway = (i: number) => Math.sin(t * 7 + i) * 0.5 + poses[i].roll * 1.5;
-
-	const slots: [number, number, number][] = [
-		[-SLOT_X, 0, SLOT_Z],
-		[0, 0, 0],
-		[SLOT_X, 0, SLOT_Z],
-	];
-
-	// титулы друзей — при выходе пары
-	const titleY = DANCER_TOP + 0.95;
-	const pairTitleFrom = beatTime(PAIR_BEATS[k0]) + (k0 === 0 ? 0.35 : FALL_BEATS * BEAT + 0.15);
+	const drawn: Drawn[] = [{key: 'me', skin: assets.me, slim: ME.slim, pose: poses[1], pos: [0, 0, 0], scale: 1.04, squash: 1, seed: 1}];
+	if (beat < GROUP_FROM) {
+		// пары по очереди: слева и справа от меня
+		const k0 = pairIndex(beat);
+		const fs = friendState(beat, k0);
+		if (fs.scale > 0.01) {
+			([0, 1] as const).forEach((j) => {
+				const i = j === 0 ? 0 : 2;
+				let p = poses[i];
+				if (fs.air > 0) p = mixPose(p, AIR_POSE, fs.air);
+				drawn.push({
+					key: `${k0}-${j}`,
+					skin: assets.friends[k0][j],
+					slim: PAIRS[k0][j].slim,
+					pose: {...p, yaw: p.yaw + fs.spin * (j === 0 ? 1 : -1)},
+					pos: [(j === 0 ? -1 : 1) * SLOT_X, fs.y, SLOT_Z],
+					scale: fs.scale,
+					squash: fs.squash,
+					seed: i,
+				});
+			});
+		}
+	} else {
+		// все девять
+		PAIRS.forEach((pair, n) =>
+			([0, 1] as const).forEach((j) => {
+				const g = groupFriendState(beat, n, j);
+				let p = poses[j === 0 ? 0 : 2];
+				if (g.air > 0) p = mixPose(p, AIR_POSE, g.air);
+				drawn.push({
+					key: `${n}-${j}`,
+					skin: assets.friends[n][j],
+					slim: pair[j].slim,
+					pose: {...p, yaw: p.yaw + g.spin},
+					pos: [g.x, g.y, g.z],
+					scale: 1,
+					squash: g.squash,
+					seed: 3 + n * 2 + j,
+				});
+			}),
+		);
+	}
+	const hatSway = (d: Drawn) => Math.sin(t * 7 + d.seed) * 0.5 + d.pose.roll * 1.5;
 
 	// облачка при смене пар
 	const bursts = PAIR_BEATS.slice(1).flatMap((pb, i) =>
@@ -118,6 +186,12 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 			{at: beatTime(pb) - 0.06, origin: [side * SLOT_X, 1.4, SLOT_Z] as [number, number, number], seed: 500 + i * 10 + side, colors: SNOW_POOF, shape: 'sphere' as const},
 			{at: beatTime(pb + FALL_BEATS), origin: [side * SLOT_X, 0.1, SLOT_Z] as [number, number, number], seed: 600 + i * 10 + side, colors: i === 1 ? NEON_POOF : SNOW_POOF, shape: 'ring' as const},
 		]),
+	);
+	// снежные кольца там, где все приземляются на удар
+	GROUP_SPOTS.forEach((pair, n) =>
+		pair.forEach(([x, z], j) =>
+			bursts.push({at: beatTime(GROUP_BEAT), origin: [x, 0.1, z], seed: 700 + n * 10 + j, colors: SNOW_POOF, shape: 'ring' as const}),
+		),
 	);
 
 	return (
@@ -140,70 +214,34 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 			<Pc t={t} screen={assets.logo} showAt={SHOW_NEW_AT} />
 			<Spheres t={t} />
 			<NeonStage t={t} on={neon} low={beat >= PC_FROM_BEAT && beat < PC_TO_BEAT + 3} />
-			<Snow t={t} />
+			<Snow t={t} heavy={heavy} />
 
 			{/* тени */}
-			{slots.map((s, i) => {
-				const p = poses[i];
-				const lift = i === 1 ? p.y : p.y + fs.y;
-				const sc = i === 1 ? 1 : fs.scale;
-				return (
-					<mesh key={`sh${i}`} position={[s[0] + p.x, 0.015, s[2] + p.z]} rotation={[-Math.PI / 2, 0, 0]}>
-						<planeGeometry args={[1.5, 1.5]} />
-						<meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.6 * sc * Math.max(0, 1 - lift / 4)} />
-					</mesh>
-				);
-			})}
+			{drawn.map((d) => (
+				<mesh key={`sh-${d.key}`} position={[d.pos[0] + d.pose.x, 0.015, d.pos[2] + d.pose.z]} rotation={[-Math.PI / 2, 0, 0]}>
+					<planeGeometry args={[1.5, 1.5]} />
+					<meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.6 * Math.min(1, d.scale) * Math.max(0, 1 - (d.pos[1] + d.pose.y) / 4)} />
+				</mesh>
+			))}
 
-			{/* я в центре */}
-			<Dancer
-				skin={assets.me}
-				slim={ME.slim}
-				pose={poses[1]}
-				position={slots[1]}
-				glow={glow}
-				glowColor={glowColor}
-				hat={SANTA_HATS}
-				hatSway={hatSway(1)}
-				scale={1.04}
-			/>
-			{/* друзья */}
-			{fs.scale > 0.01
-				? ([0, 2] as const).map((i, j) => {
-						const p = {...poses[i], yaw: poses[i].yaw + fs.spin * (j === 0 ? 1 : -1)};
-						return (
-							<Dancer
-								key={`${k0}-${j}`}
-								skin={skins[j]}
-								slim={pair[j].slim}
-								pose={p}
-								position={[slots[i][0], fs.y, slots[i][2]]}
-								scale={fs.scale}
-								squash={fs.squash}
-								glow={glow}
-								glowColor={glowColor}
-								hat={SANTA_HATS}
-								hatSway={hatSway(i)}
-							/>
-						);
-					})
-				: null}
-
-			{/* титулы */}
-			{([0, 2] as const).map((i, j) => (
-				<TitleCard
-					key={`title${k0}-${j}`}
-					title={pair[j].title!}
-					t={t}
-					from={pairTitleFrom}
-					to={pairTitleFrom + 3.6}
-					position={[slots[i][0] + poses[i].x, titleY + fs.y + poses[i].y, slots[i][2] + poses[i].z]}
-					quaternion={cam.quaternion}
-					width={1.75}
+			{/* я в центре и друзья */}
+			{drawn.map((d) => (
+				<Dancer
+					key={d.key}
+					skin={d.skin}
+					slim={d.slim}
+					pose={d.pose}
+					position={d.pos}
+					scale={d.scale}
+					squash={d.squash}
+					glow={glow}
+					glowColor={glowColor}
+					hat={SANTA_HATS}
+					hatSway={hatSway(d)}
 				/>
 			))}
 
-			{/* пролёт всех титулов перед финалом */}
+			{/* пролёт всех титулов в конце */}
 			<TitleParade t={t} quaternion={cam.quaternion} />
 
 			{/* частицы */}
@@ -225,8 +263,11 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 				/>
 			))}
 			<Burst t={t} at={beatTime(DROP_BEAT)} origin={[0, 0.1, 0]} count={60} seed={77} colors={NEON_POOF} speed={[3, 9]} shape="ring" gravity={-4} drag={2.2} life={[0.4, 0.9]} size={[0.08, 0.2]} />
+			{/* удар на 40-й секунде и второй дроп — большие снежные волны */}
+			<Burst t={t} at={beatTime(GROUP_BEAT)} origin={[0, 0.1, -1]} count={90} seed={78} colors={SNOW_POOF} speed={[4, 12]} shape="ring" gravity={-3} drag={2} life={[0.5, 1.1]} size={[0.09, 0.22]} />
+			<Burst t={t} at={beatTime(GROUP_DROP)} origin={[0, 0.1, -1]} count={90} seed={79} colors={SNOW_POOF} speed={[4, 12]} shape="ring" gravity={-3} drag={2} life={[0.5, 1.1]} size={[0.09, 0.22]} />
 
-			<Bokeh t={t} camPos={cam.position} camQuat={cam.quaternion} />
+			<Bokeh t={t} camPos={cam.position} camQuat={cam.quaternion} heavy={heavy} />
 		</>
 	);
 };

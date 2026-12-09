@@ -1,6 +1,6 @@
 // Тайминг ролика в долях трека и камера.
 import * as THREE from 'three';
-import {BEAT, DROP_BEAT, END_BEAT, PAIR_BEATS, PC_FROM_BEAT, PC_TO_BEAT, beatTime} from './config';
+import {BEAT, DROP_BEAT, END_BEAT, GROUP_BEAT, GROUP_DROP, PAIR_BEATS, PC_FROM_BEAT, PC_TO_BEAT, beatTime} from './config';
 
 export const beatAt = (t: number) => t / BEAT;
 const frac = (v: number) => v - Math.floor(v);
@@ -16,13 +16,18 @@ export const easeInOut = (v: number) => {
 export const easeOut = (v: number) => 1 - Math.pow(1 - clamp01(v), 3);
 export const easeIn = (v: number) => Math.pow(clamp01(v), 3);
 
-// Бочка: в этом треке в каждом такте бьют доли 1–3, четвёртая — пустая
+// Бочка: в этом треке в каждом такте бьют доли 1–3, четвёртая — пустая.
+// После брейка (40 с): удар на GROUP_BEAT, потом только сильные доли тактов,
+// разгон на 104–106, тишина на 107 и второй дроп — бочка на каждую долю.
 export const isKick = (beat: number) => {
 	const i = Math.floor(beat);
 	if (i < 0) return false;
 	if (i < DROP_BEAT) return i % 4 !== 3 && i >= 4;
-	if (i >= END_BEAT) return false;
-	return i % 4 !== 3;
+	if (i < END_BEAT) return i % 4 !== 3;
+	if (i === GROUP_BEAT) return true;
+	if (i > GROUP_BEAT && i < 100) return i % 4 === 0;
+	if (i >= 104 && i <= 106) return true;
+	return i >= GROUP_DROP;
 };
 
 // Импульс 1 -> 0 после каждого удара бочки
@@ -61,6 +66,8 @@ export const flashAt = (t: number) => {
 	for (const p of PAIR_BEATS.slice(1)) hit(p, 0.95, 0.5);
 	for (const s of LOOK_SWITCHES) hit(s, 0.45, 0.28);
 	hit(END_BEAT, 0.6, 0.6);
+	hit(GROUP_BEAT, 1, 0.6);
+	hit(GROUP_DROP, 0.9, 0.5);
 	return Math.min(1, v);
 };
 
@@ -97,7 +104,15 @@ const SHOTS: Shot[] = [
 	{from: 56, to: 60, az: [0.12, 0.34], dist: [10.2, 9.8], y: [1.85, 1.9], ty: [2.6, 2.5], tz: [-2, -1.6], fov: [38, 37]},
 	// четвёртая пара: низкий героический ракурс
 	{from: 60, to: 68, az: [0.04, -0.04], dist: [7.9, 7.3], y: [1.0, 1.15], ty: [2.15, 2.1], tz: [0, 0], fov: [41, 40]},
-	{from: 68, to: 80, az: [0.28, -0.08], dist: [9.2, 7.9], y: [2.5, 2.2], ty: [2.0, 1.95], tz: [0, 0], fov: [37, 36]},
+	{from: 68, to: END_BEAT, az: [0.28, 0.02], dist: [9.2, 8.0], y: [2.5, 2.25], ty: [2.0, 1.95], tz: [0, 0], fov: [37, 36]},
+	// брейк: поза тройки, лёгкий наезд
+	{from: END_BEAT, to: GROUP_BEAT, az: [0.02, 0], dist: [8.0, 7.6], y: [2.25, 2.15], ty: [1.95, 1.9], tz: [0, 0], fov: [36, 35.5]},
+	// удар на 40-й секунде: камера отъезжает, прилетают все — в кадре все девять
+	{from: GROUP_BEAT, to: 86, az: [0, 0.1], dist: [7.6, 13.6], y: [2.15, 4.8], ty: [1.9, 1.35], tz: [0, -1], fov: [35.5, 39], ease: easeOut},
+	{from: 86, to: 98, az: [0.1, -0.14], dist: [13.6, 13.0], y: [4.8, 4.1], ty: [1.35, 1.4], tz: [-1, -1], fov: [39, 39], ease: easeInOut},
+	{from: 98, to: GROUP_DROP, az: [-0.14, -0.04], dist: [13.0, 12.2], y: [4.1, 3.6], ty: [1.4, 1.45], tz: [-1, -1], fov: [39, 38.5]},
+	// второй дроп: склейка чуть ниже и ближе, медленный облёт
+	{from: GROUP_DROP, to: 116, az: [0.06, 0.16], dist: [11.2, 11.8], y: [2.9, 3.3], ty: [1.55, 1.55], tz: [-1, -1], fov: [40, 40]},
 ];
 
 export type CameraState = {position: THREE.Vector3; quaternion: THREE.Quaternion; fov: number};
@@ -124,7 +139,7 @@ export const cameraAt = (t: number): CameraState => {
 	const kick = kickPulse(t);
 	fov -= kick * 0.9;
 	let shake = 0;
-	for (const p of [DROP_BEAT, ...PAIR_BEATS.slice(1)]) {
+	for (const p of [DROP_BEAT, ...PAIR_BEATS.slice(1), GROUP_BEAT, GROUP_DROP]) {
 		const d = (b - p) * BEAT;
 		if (d >= 0 && d < 0.6) shake = Math.max(shake, Math.exp(-d * 7));
 	}

@@ -2,7 +2,7 @@
 // Углы в радианах, сдвиги в блоках. Персонаж смотрит на камеру (+z).
 //   aRf/aLf — рука вперёд-вверх (PI = прямо вверх), aRo/aLo — рука в сторону от тела
 //   (минус — поперёк тела), lRf/lLf — нога вперёд, lRo/lLo — нога в сторону.
-import {BEAT, DROP_BEAT, END_BEAT} from './config';
+import {BEAT, DROP_BEAT, END_BEAT, FINAL_BEAT, GROUP_BEAT, GROUP_DROP} from './config';
 
 export type Pose = {
 	x: number;
@@ -241,6 +241,55 @@ const finale = (b: number, side: -1 | 0 | 1): Pose => {
 	return P({aLf: 0.35, aLo: 1.25, aRf: -0.15, aRo: 0.55, roll: -0.12, hy: 0.45, hr: -0.1 + breathe, lLo: 0.15, lRf: 0.1});
 };
 
+// Fright Funk (Fortnite) — общий танец всех девятерых, как в присланных тиктоках.
+// Фраза на 8 долей на пружинящих ногах:
+//   1 — нога назад, обе руки «метлой» в сторону; 2 — руки вниз;
+//   3 — то же в другую сторону; 4 — руки скрещены перед грудью;
+//   5–6 — «зомби-лапы» у плеч с подёргиванием, мах ногой назад;
+//   7 — рука к голове + мах другой ногой; 8 — руки вниз, подготовка.
+const FF_SWEEP = P({
+	// руки к своей левой стороне, корпус за ними, правая нога назад
+	aRf: 1.5,
+	aRo: -1.15,
+	aLf: 1.42,
+	aLo: 1.2,
+	twist: 0.42,
+	roll: -0.08,
+	lean: 0.12,
+	lRf: -0.85,
+	lLf: 0.08,
+	x: 0.06,
+	hy: 0.3,
+	hp: 0.05,
+});
+const FF_DOWN = P({aRf: 0.35, aRo: 0.28, aLf: 0.35, aLo: 0.28, lean: 0.22, hp: 0.15, lRo: 0.1, lLo: 0.1});
+const FF_CROSS = P({aRf: 1.42, aRo: -0.6, aLf: 1.18, aLo: -0.62, lean: 0.15, hp: 0.12, lRo: 0.1, lLo: 0.1});
+const FF_CLAW = P({aRf: 2.1, aRo: 0.55, aLf: 2.1, aLo: 0.55, lean: 0.06, hp: -0.06, lRo: 0.12, lLo: 0.12});
+const FF_CLAW_KICK: Pose = {...FF_CLAW, lRf: -0.72, lRo: 0, roll: 0.06, hr: 0.1};
+const FF_HEAD = P({aRf: 2.75, aRo: -0.25, aLf: 0.5, aLo: 1.05, lLf: -0.85, roll: 0.1, hr: 0.14, hy: -0.15, lean: 0.1});
+const FF_KEYS = [FF_SWEEP, FF_DOWN, mirrorPose(FF_SWEEP), FF_CROSS, FF_CLAW, FF_CLAW_KICK, FF_HEAD, FF_DOWN];
+
+const frightFunk = (b: number): Pose => {
+	const p = keyed(b, 1, FF_KEYS, 0.5);
+	// после второго дропа — с прыжками и шире
+	const drop = smooth((b - (GROUP_DROP - GROUP_BEAT) + 0.5) / 0.5);
+	const bounce = Math.cos(2 * PI * b);
+	p.y = hop(b, 0.06 + 0.07 * drop) - 0.03;
+	p.lean += 0.07 * (bounce + 1) * 0.5;
+	// «лапы» дёргаются на полудолях
+	const shake = Math.sin(4 * PI * b) * 0.12;
+	p.aRf += shake * (p.aRf > 1.9 ? 1 : 0.3);
+	p.aLf += shake * (p.aLf > 1.9 ? 1 : 0.3);
+	p.twist *= 1 + 0.25 * drop;
+	return p;
+};
+
+// Общая финальная поза: все вскидывают руки
+const groupFinale = (b: number): Pose => {
+	const breathe = Math.sin(b * 1.4) * 0.03;
+	return P({aRo: 2.45, aLo: 2.45, aRf: 0.3, aLf: 0.3, hp: -0.22 + breathe, lRo: 0.2, lLo: 0.2, lean: -0.06});
+};
+
 // ------------------------------------------------------------------ план танца
 type Segment = {
 	from: number; // доля начала
@@ -258,7 +307,9 @@ const PLAN: Segment[] = [
 	{from: 20, move: griddy}, // пара 2: Гридди (TikTok)
 	{from: 40, move: takeTheL, mirror: true}, // пара 3: Take the L (Fortnite)
 	{from: 60, move: orangeJustice, mirror: true}, // пара 4: Orange Justice (Fortnite)
-	{from: END_BEAT, move: finale},
+	{from: END_BEAT, move: finale}, // брейк: поза тройки
+	{from: GROUP_BEAT, move: frightFunk}, // все девять: Fright Funk (Fortnite)
+	{from: FINAL_BEAT, move: groupFinale},
 ];
 const BLEND = 0.3; // доли на переход между движениями
 
@@ -266,7 +317,8 @@ const evalSegment = (i: number, beat: number, side: -1 | 0 | 1) => {
 	const seg = PLAN[i];
 	const b = beat - seg.from;
 	const p = seg.move(b, side);
-	return seg.mirror && side === 1 ? mirrorPose(p) : p;
+	// правый друг танцует зеркально; в позе тройки он — зеркало левого
+	return (seg.mirror || seg.move === finale) && side === 1 ? mirrorPose(p) : p;
 };
 
 // side: -1 — друг слева, 0 — я, 1 — друг справа
@@ -283,7 +335,5 @@ export const dancerPose = (t: number, side: -1 | 0 | 1): Pose => {
 	if (j > 0 && into < BLEND) {
 		pose = mixPose(evalSegment(j - 1, beat, side), pose, smooth(into / BLEND));
 	}
-	// в финале правый друг — зеркало левого
-	if (j === PLAN.length - 1 && side === 1) pose = mirrorPose(pose);
 	return pose;
 };

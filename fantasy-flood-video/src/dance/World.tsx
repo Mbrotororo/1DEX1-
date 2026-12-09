@@ -399,14 +399,17 @@ export const Backdrop: React.FC = () => {
 
 // ---------------------------------------------------------------- снег
 const FLAKES = 2600;
-export const Snow: React.FC<{t: number}> = ({t}) => {
+// в общем танце (heavy -> 1) добавляются ещё хлопья, в том числе ближе к камере
+const FLAKES_HEAVY = 6400;
+const FLAKES_ALL = FLAKES + FLAKES_HEAVY;
+export const Snow: React.FC<{t: number; heavy?: number}> = ({t, heavy = 0}) => {
 	const tex = useMemo(() => radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64, 0.3), []);
 	const seeds = useMemo(() => {
 		const rnd = mulberry32(5150);
-		return Array.from({length: FLAKES}, () => ({
+		return Array.from({length: FLAKES_ALL}, (_, i) => ({
 			x: (rnd() - 0.5) * 34,
 			y: rnd() * 14,
-			z: 8 - rnd() * 26,
+			z: i < FLAKES ? 8 - rnd() * 26 : 13 - rnd() * 31,
 			v: 0.45 + rnd() * 0.7,
 			ph: rnd() * Math.PI * 2,
 			sw: 0.2 + rnd() * 0.5,
@@ -414,7 +417,7 @@ export const Snow: React.FC<{t: number}> = ({t}) => {
 	}, []);
 	const geo = useMemo(() => {
 		const g = new THREE.BufferGeometry();
-		g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(FLAKES * 3), 3));
+		g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(FLAKES_ALL * 3), 3));
 		return g;
 	}, []);
 	const mat = useMemo(
@@ -429,25 +432,30 @@ export const Snow: React.FC<{t: number}> = ({t}) => {
 			}),
 		[tex],
 	);
+	const count = FLAKES + Math.round(FLAKES_HEAVY * heavy);
+	mat.size = 0.09 + 0.03 * heavy;
 	useLayoutEffect(() => {
 		const a = geo.getAttribute('position') as THREE.BufferAttribute;
-		for (let i = 0; i < FLAKES; i++) {
+		geo.setDrawRange(0, count);
+		for (let i = 0; i < count; i++) {
 			const s = seeds[i];
 			let y = (s.y - s.v * t) % 14;
 			if (y < 0) y += 14;
 			a.setXYZ(i, s.x + Math.sin(t * 0.8 + s.ph) * s.sw + t * 0.12, y, s.z + Math.cos(t * 0.6 + s.ph) * s.sw * 0.5);
 		}
 		a.needsUpdate = true;
-	}, [t, geo, seeds]);
+	}, [t, geo, seeds, count]);
 	return <points geometry={geo} material={mat} frustumCulled={false} />;
 };
 
 // Крупные размытые хлопья у самой камеры — дают глубину кадра
-export const Bokeh: React.FC<{t: number; camPos: THREE.Vector3; camQuat: THREE.Quaternion}> = ({t, camPos, camQuat}) => {
+const BOKEH = 26;
+const BOKEH_HEAVY = 34;
+export const Bokeh: React.FC<{t: number; camPos: THREE.Vector3; camQuat: THREE.Quaternion; heavy?: number}> = ({t, camPos, camQuat, heavy = 0}) => {
 	const tex = useMemo(() => radialTexture('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)', 64, 0.5), []);
 	const seeds = useMemo(() => {
 		const rnd = mulberry32(808);
-		return Array.from({length: 26}, () => ({
+		return Array.from({length: BOKEH + BOKEH_HEAVY}, () => ({
 			x: (rnd() - 0.5) * 3.4,
 			y: rnd() * 2.4,
 			d: 1.3 + rnd() * 1.6,
@@ -458,7 +466,7 @@ export const Bokeh: React.FC<{t: number; camPos: THREE.Vector3; camQuat: THREE.Q
 	}, []);
 	return (
 		<group position={camPos} quaternion={camQuat}>
-			{seeds.map((s, i) => {
+			{seeds.slice(0, BOKEH + Math.round(BOKEH_HEAVY * heavy)).map((s, i) => {
 				let y = (s.y - s.v * t) % 2.4;
 				if (y < 0) y += 2.4;
 				return (

@@ -1,14 +1,15 @@
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
-import {TITLES, beatTime, type Title} from './config';
+import {GROUP_DROP, TITLES, beatTime, type Title} from './config';
 import {titleTexture} from './textures';
 import {easeIn} from './timeline';
 
 // Пролёт всех титулов с картинки: два ряда плывут навстречу друг другу —
 // нижний перед танцорами (на уровне ног, лица не закрывает), верхний сзади
-// над головами. Всего 3 секунды, сразу перед финальной позой.
+// над головами. Всего 3 секунды, в самом конце — со второго дропа общего танца.
+// Над игроками титулов больше нет — только этот пролёт.
 
-export const PARADE_FROM = beatTime(68);
+export const PARADE_FROM = beatTime(GROUP_DROP);
 export const PARADE_LEN = 3;
 
 type Row = {titles: Title[]; z: number; y: number; width: number; gap: number; travel: [number, number]};
@@ -16,19 +17,19 @@ type Row = {titles: Title[]; z: number; y: number; width: number; gap: number; t
 const ROWS: Row[] = [
 	{
 		titles: [TITLES.GLADIATOR, TITLES.NO_LIFE, TITLES.RICH_MAN, TITLES.ETERNAL, TITLES.EXPHUNTER, TITLES.BOSS_SLAYER],
-		z: 1.75,
-		y: 0.62,
-		width: 1.45,
-		gap: 0.3,
-		travel: [-2.6, 2.6], // слева направо
+		z: 1.5,
+		y: 0.6,
+		width: 1.75,
+		gap: 0.35,
+		travel: [-3.4, 3.4], // слева направо
 	},
 	{
 		titles: [TITLES.EGGHUNTER, TITLES.CASHFLOW, TITLES.TOP_ONE, TITLES.KILLER, TITLES.OLIGARCH],
-		z: -2.4,
-		y: 3.6,
-		width: 1.6,
-		gap: 0.4,
-		travel: [2.6, -2.6], // справа налево
+		z: -3.2,
+		y: 3.95,
+		width: 1.95,
+		gap: 0.45,
+		travel: [3.4, -3.4], // справа налево
 	},
 ];
 
@@ -69,7 +70,7 @@ export const TitleParade: React.FC<{t: number; quaternion: THREE.Quaternion}> = 
 						<group key={`${r}-${i}`} position={[x, row.y + bob, row.z]} quaternion={quaternion} scale={s}>
 							<mesh renderOrder={31} rotation={[0, 0, Math.sin(t * 1.6 + i * 0.9 + r * 2) * 0.035]}>
 								<planeGeometry args={[row.width, row.width / aspect]} />
-								<meshBasicMaterial map={texture} transparent opacity={Math.min(1, s)} depthWrite={false} toneMapped={false} fog={false} />
+								<meshBasicMaterial map={texture} transparent opacity={Math.min(1, s)} depthWrite={false} depthTest={false} toneMapped={false} fog={false} />
 							</mesh>
 						</group>
 					);
