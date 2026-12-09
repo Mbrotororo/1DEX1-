@@ -3,3 +3,5 @@ out/
 # Звуки Minecraft скачиваются с серверов Mojang командой `npm run sounds`
 public/sounds/
 .DS_Store
+# Трек для танцевального ролика не храним в публичном репозитории — см. README
+public/dance/music.*
