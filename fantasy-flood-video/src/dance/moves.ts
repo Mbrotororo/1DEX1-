@@ -120,12 +120,6 @@ const groove = (b: number): Pose => {
 	return mixPose(base, charge, smooth((b - 6) / 1.6));
 };
 
-// «Хайп»: прыжки и удары кулаком вверх по очереди
-const hype = (b: number): Pose => {
-	const up = P({aRf: 2.9, aRo: 0.15, aLf: -0.45, aLo: 0.35, lRf: 0.45, lLf: -0.1, twist: 0.25, roll: -0.08, hy: 0.15, hp: -0.12});
-	return {...keyed(b, 1, [up, mirrorPose(up)], 0.38), y: hop(b, 0.32)};
-};
-
 // Флосс: руки маятником через тело, бёдра в другую сторону
 const floss = (b: number): Pose => {
 	const s = Math.sin(2 * PI * b);
@@ -175,82 +169,66 @@ const griddy = (b: number): Pose => {
 	return mixPose(walk, eyes, k);
 };
 
-// Шаффл: «бегущий человек» с выбросом ноги вбок
-const shuffle = (b: number): Pose => {
-	const w = Math.sin(2 * PI * b);
-	const side = Math.sin(PI * b);
-	return P({
-		lRf: 0.5 * Math.max(0, w) - 0.25 * Math.max(0, -w),
-		lLf: 0.5 * Math.max(0, -w) - 0.25 * Math.max(0, w),
-		lRo: 0.32 * Math.max(0, side) * Math.abs(w),
-		lLo: 0.32 * Math.max(0, -side) * Math.abs(w),
-		y: hop(b * 2, 0.1),
-		x: 0.16 * side,
-		aRf: 1.0 + 0.35 * w,
-		aLf: 1.0 - 0.35 * w,
-		aRo: 0.35,
-		aLo: 0.35,
-		lean: 0.12,
-		roll: -0.06 * side,
-		hp: 0.08,
+// Take the L (Fortnite): «L» из пальцев у лба, прыжки с ноги на ногу,
+// свободная нога выбрасывается вбок и возвращается
+const takeTheL = (b: number): Pose => {
+	const side = Math.floor(b) % 2 === 0 ? 1 : -1; // какой ногой бьёт эта доля
+	const f = frac(b);
+	const kick = Math.sin(PI * f); // нога: наружу в середине доли, обратно к доле
+	const pose = P({
+		// правая рука — «L» у виска (почти вертикально, чтобы не закрывать лицо),
+		// левая качается внизу
+		aRf: 2.8,
+		aRo: -0.2,
+		aLf: 0.35 + 0.25 * kick,
+		aLo: 0.55,
+		lean: -0.08,
+		roll: 0.1 * side * kick,
+		x: -0.08 * side * kick,
+		hr: 0.12 + 0.06 * side * kick,
+		hp: -0.1,
+		hy: 0.12,
+		y: hop(b, 0.16),
 	});
+	if (side > 0) {
+		pose.lRo = 0.62 * kick;
+		pose.lRf = 0.12 * kick;
+		pose.lLf = -0.08 * kick;
+	} else {
+		pose.lLo = 0.62 * kick;
+		pose.lLf = 0.12 * kick;
+		pose.lRf = -0.08 * kick;
+	}
+	return pose;
 };
 
-// Качание: корпус из стороны в сторону, руки большими дугами, колено вбок
-const swing = (b: number): Pose => {
-	const s = Math.sin(PI * b);
-	const c = Math.cos(PI * b);
-	return P({
-		x: 0.2 * s,
-		roll: -0.16 * s,
-		lean: -0.05,
-		aRf: 0.75 + 0.5 * c,
-		aLf: 0.75 - 0.5 * c,
-		aRo: 0.5 + 0.55 * s,
-		aLo: 0.5 - 0.55 * s,
-		lRo: 0.42 * Math.max(0, s) * Math.abs(Math.sin(2 * PI * b)),
-		lLo: 0.42 * Math.max(0, -s) * Math.abs(Math.sin(2 * PI * b)),
-		y: hop(b, 0.06),
-		hr: 0.12 * s,
-		hy: 0.1 * s,
+// Orange Justice (Fortnite): согнутые руки широко гребут через тело из
+// стороны в сторону, корпус пружинит, нога выставляется вперёд-вбок
+const orangeJustice = (b: number): Pose => {
+	const left = P({
+		aRf: 0.95,
+		aRo: -0.55,
+		aLf: 0.3,
+		aLo: 0.95,
+		twist: 0.32,
+		roll: -0.1,
+		lean: 0.2,
+		lRf: 0.45,
+		lRo: 0.28,
+		lLf: -0.12,
+		x: -0.1,
+		hy: 0.25,
+		hp: 0.12,
 	});
-};
-
-// Шаг с указанием пальцем вверх и хлопком
-const pointStep = (b: number): Pose => {
-	const point = P({aRf: 2.3, aRo: 0.55, aLf: -0.15, aLo: 0.55, lRo: 0.38, roll: 0.1, hy: -0.2, hp: -0.18, x: -0.08});
-	const clap = P({aRf: 1.25, aRo: -0.32, aLf: 1.25, aLo: -0.32, lean: 0.08, hp: 0.12});
-	const low = P({aRf: 0.5, aRo: 0.7, aLf: 0.5, aLo: 0.7, lean: 0.2, hp: 0.2, lRf: 0.25, lLf: -0.2});
-	return {...keyed(b, 1, [point, clap, mirrorPose(point), low], 0.36), y: hop(b, 0.12)};
-};
-
-// Вращение на 360° и поза руками вверх
-const spin = (b: number): Pose => {
-	const prep = P({lean: 0.25, aRf: 0.6, aRo: 0.9, aLf: 0.6, aLo: 0.9, hp: 0.25});
-	const out = P({aRo: 1.45, aLo: 1.45, y: 0.18});
-	const v = P({aRo: 2.45, aLo: 2.45, aRf: 0.2, aLf: 0.2, hp: -0.25, lRo: 0.2, lLo: 0.2});
-	const k = smooth((b - 0.6) / 0.6);
-	const turn = smooth((b - 1) / 2);
-	let p = mixPose(prep, out, k);
-	p.yaw = turn * 2 * PI;
-	p.y = Math.sin(PI * clamp01((b - 1) / 2)) * 0.35;
-	p = mixPose(p, v, smooth((b - 3) / 0.35));
+	const right = mirrorPose(left);
+	const p = keyed(b, 1, [left, right], 0.55);
+	// пружинка: присед на долю, вверх между долями; руки чуть подкачивают
+	const bounce = Math.cos(2 * PI * b);
+	p.y = hop(b, 0.1) - 0.03;
+	p.lean += 0.08 * (bounce + 1) * 0.5;
+	p.aRf += 0.18 * bounce;
+	p.aLf += 0.18 * bounce;
 	return p;
-};
-
-// Связка руками в стиле тикток-танцев: смена позы каждые полдоли
-const waves = (b: number): Pose => {
-	const keys = [
-		P({aRf: 1.4, aRo: -0.65, aLo: 0.3, roll: -0.08, hy: 0.2}),
-		P({aLf: 1.4, aLo: -0.65, aRo: 0.3, roll: 0.08, hy: -0.2}),
-		P({aRf: 2.85, aRo: 0.35, aLf: 2.85, aLo: 0.35, hp: -0.2, y: 0.1}),
-		P({aRf: -0.2, aRo: 0.6, aLf: -0.2, aLo: 0.6, lean: 0.12}),
-		P({aRo: 1.3, aLo: 0.25, roll: 0.2, x: -0.12, hr: 0.15}),
-		P({aLo: 1.3, aRo: 0.25, roll: -0.2, x: 0.12, hr: -0.15}),
-		P({aRf: 0.55, aRo: 0.65, lean: 0.25, hp: 0.25, lRf: 0.3}),
-		P({aRf: 1.5, aRo: -0.36, aLf: 1.5, aLo: -0.36, hp: 0.05}),
-	];
-	return {...keyed(b, 0.5, keys, 0.5), y: hop(b, 0.06)};
 };
 
 // Финал: центр — руки вверх, друзья показывают на центр
@@ -273,22 +251,15 @@ type Segment = {
 	ripple?: number;
 };
 
+// На каждую пару — свой танец: смена пары = смена танца
 const PLAN: Segment[] = [
-	{from: 0, move: groove, mirror: true},
-	{from: DROP_BEAT, move: hype, mirror: true},
-	{from: 16, move: floss, mirror: true},
-	{from: 24, move: griddy},
-	{from: 32, move: shuffle, mirror: true},
-	{from: 40, move: swing, mirror: true},
-	{from: 48, move: pointStep, mirror: true},
-	{from: 56, move: spin, ripple: 0.18},
-	{from: 60, move: waves, mirror: true},
-	{from: 64, move: griddy},
-	{from: 68, move: hype, mirror: true},
-	{from: 72, move: floss, mirror: true},
+	{from: 0, move: groove, mirror: true}, // вступление до дропа
+	{from: DROP_BEAT, move: floss, mirror: true}, // пара 1: Флосс (Fortnite)
+	{from: 20, move: griddy}, // пара 2: Гридди (TikTok)
+	{from: 40, move: takeTheL, mirror: true}, // пара 3: Take the L (Fortnite)
+	{from: 60, move: orangeJustice, mirror: true}, // пара 4: Orange Justice (Fortnite)
 	{from: END_BEAT, move: finale},
 ];
-
 const BLEND = 0.3; // доли на переход между движениями
 
 const evalSegment = (i: number, beat: number, side: -1 | 0 | 1) => {
