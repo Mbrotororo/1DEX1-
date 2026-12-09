@@ -9,7 +9,7 @@ export const PLAYER_SCALE = (1.25 * 0.9375) / 16;
 const TEX = 64;
 
 // Раскладка UV как в игре: (u, v) — левый верхний угол развёртки части тела
-const skinBox = (w: number, h: number, d: number, u: number, v: number, inflate = 0) => {
+export const skinBox = (w: number, h: number, d: number, u: number, v: number, inflate = 0) => {
 	const geo = new THREE.BoxGeometry(w + inflate * 2, h + inflate * 2, d + inflate * 2);
 	const rect = (x: number, y: number, rw: number, rh: number, flipY = false) => {
 		const x1 = x / TEX;
