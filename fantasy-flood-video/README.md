@@ -101,10 +101,10 @@ ffmpeg -ss 27.218 -t 40 -i ural_mountains_Slowed.m4a \
 | Что | Где |
 | --- | --- |
 | Друзья, их скины и титулы, тайминг смен, шапки | `src/dance/config.ts` |
-| Скины друзей | `public/dance/friends/*.png` — нарисованы по превью их роликов, можно заменить настоящими (64×64) |
+| Скины друзей | `public/dance/friends/*.png` — оригинальные скины 64×64; тонкие руки — флаг `slim` в `config.ts` |
 | Танцы и порядок движений | `src/dance/moves.ts` |
 | Камера, вспышки, смена стилей | `src/dance/timeline.ts` |
 | Ёлки, небо, снег, неоновые панели | `src/dance/World.tsx` |
 | Логотип HW и превращение в кубики | `src/dance/Logo.tsx`, картинки `public/dance/hw-*.png` |
 | ПК | `src/dance/Pc.tsx` |
-| Сферы | `src/dance/Spheres.tsx`, текстуры — `src/dance/textures.ts` |
+| Сферы | `src/dance/Spheres.tsx` (полёт, хоровод), модели из вокселей — `src/dance/sphereModels.ts` |

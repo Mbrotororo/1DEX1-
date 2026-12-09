@@ -131,50 +131,6 @@ export const blockTextures = () => ({
 	stone: noiseTex(['#2a3a4c', '#223142', '#324559', '#1b2836'], 15),
 });
 
-// ---------------------------------------------------------------- сферы
-// Пять сфер с картинки (I–V): кубы-головы с внешним «объёмным» слоем.
-const SPHERE_STYLES: {base: string[]; vein: string[]; veinShape: 'none' | 'diag' | 'cross' | 'blob'}[] = [
-	{base: ['#e9e9ec', '#d4d4d8', '#c4c4c8', '#f4f4f6', '#b8b8bd'], vein: [], veinShape: 'none'},
-	{base: ['#6d6d72', '#59595e', '#828287', '#4a4a4f', '#93939a'], vein: ['#e21bd0', '#ff3bea', '#b40fa6'], veinShape: 'diag'},
-	{base: ['#6d6d72', '#59595e', '#828287', '#4a4a4f', '#93939a'], vein: ['#f4f4f4', '#ffffff', '#dcdcdc'], veinShape: 'diag'},
-	{base: ['#6d6d72', '#59595e', '#828287', '#4a4a4f', '#93939a'], vein: ['#e0441a', '#ff5a22', '#b8320f'], veinShape: 'blob'},
-	{base: ['#f4b6cc', '#ffd0e0', '#e89ab6', '#fbe4ec', '#ffffff'], vein: ['#13607a', '#0e4f66', '#1a7896'], veinShape: 'cross'},
-];
-
-export const SPHERE_COUNT = SPHERE_STYLES.length;
-
-export const sphereTextures = () =>
-	SPHERE_STYLES.map((style, i) => {
-		const S = 16;
-		const make = (outer: boolean) => {
-			const c = canvas(S, S);
-			const g = c.getContext('2d')!;
-			const rnd = mulberry32(300 + i * 7 + (outer ? 1 : 0));
-			for (let y = 0; y < S; y++) {
-				for (let x = 0; x < S; x++) {
-					let vein = false;
-					if (style.veinShape === 'diag') {
-						const d = Math.abs(((x + y * 0.8 + Math.sin(y * 0.9) * 2) % 9) - 4.5);
-						vein = d < 1.3;
-					} else if (style.veinShape === 'cross') {
-						vein = Math.abs(x - 7.5) < 1.6 || Math.abs(y - 7.5) < 1.6;
-					} else if (style.veinShape === 'blob') {
-						vein = Math.sin(x * 0.7 + 1) * Math.cos(y * 0.6) + Math.sin((x + y) * 0.45) > 0.85;
-					}
-					const palette = vein ? style.vein : style.base;
-					if (outer) {
-						// внешний слой — только часть пикселей, остальное прозрачно
-						if (rnd() < 0.55 && !vein) continue;
-					}
-					g.fillStyle = palette[Math.floor(rnd() * palette.length)];
-					g.fillRect(x, y, 1, 1);
-				}
-			}
-			return pixelTex(c);
-		};
-		return {inner: make(false), outer: make(true), glow: style.vein[0] ?? '#ffffff'};
-	});
-
 // ---------------------------------------------------------------- титулы
 // Стеклянная табличка как на картинке титулов: тёмное полупрозрачное стекло,
 // светлая кромка, пиксельная надпись с градиентом слева направо.

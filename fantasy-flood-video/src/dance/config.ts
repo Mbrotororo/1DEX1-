@@ -54,8 +54,8 @@ export type Dancer = {
 // Ты — всегда в центре. Титул CASHFLOW висит над головой ~3.7 сек после дропа.
 export const ME: Dancer = {nick: '1DEX1', skin: 'skin.png', slim: true, title: TITLES.CASHFLOW};
 
-// 8 друзей, выходят парами: [слева, справа]. Скины срисованы с превью их роликов
-// (scripts/paint-skins.py) — замени файлы в public/dance/friends/ на настоящие.
+// 8 друзей, выходят парами: [слева, справа]. Скины — оригинальные файлы
+// 64×64 в public/dance/friends/ (у SMYRF тонкие руки — slim).
 export const PAIRS: [Dancer, Dancer][] = [
 	[
 		{nick: '_3AKO_ (Zako)', skin: 'dance/friends/zako.png', slim: false, title: TITLES.KILLER},
@@ -71,7 +71,7 @@ export const PAIRS: [Dancer, Dancer][] = [
 	],
 	[
 		{nick: 'Bloodu455', skin: 'dance/friends/bloodu455.png', slim: false, title: TITLES.TOP_ONE},
-		{nick: 'SMYRF', skin: 'dance/friends/smyrf.png', slim: false, title: TITLES.OLIGARCH},
+		{nick: 'SMYRF', skin: 'dance/friends/smyrf.png', slim: true, title: TITLES.OLIGARCH},
 	],
 ];
 

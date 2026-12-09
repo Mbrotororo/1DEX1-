@@ -10,8 +10,7 @@
     "still": "remotion still FloodVideo out/frame.png",
     "typecheck": "tsc --noEmit",
     "dance:dev": "remotion studio",
-    "dance:render": "remotion render DanceVideo out/1dex1-dance.mp4",
-    "dance:skins": "python3 scripts/paint-skins.py"
+    "dance:render": "remotion render DanceVideo out/1dex1-dance.mp4"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
