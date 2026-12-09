@@ -63,6 +63,8 @@ const FLOATERS = (() => {
 	}));
 })();
 
+const ORBIT_CLEAR = 5.6; // радиус, ближе которого парящие сферы не подходят к хороводу
+
 export const Spheres: React.FC<{t: number}> = ({t}) => {
 	const glowTex = useMemo(() => radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64, 0.2), []);
 	const mats = useMemo(() => Array.from({length: SPHERE_COUNT}, (_, i) => sphereMaterials(i)), []);
@@ -79,14 +81,29 @@ export const Spheres: React.FC<{t: number}> = ({t}) => {
 		<group>
 			{FLOATERS.map((f, i) => {
 				const bob = Math.sin(t * 1.2 + f.ph) * 0.25;
-				// во время ПК парящие сферы поднимаются выше, чтобы не мешать хороводу
+				let x = f.p[0] + Math.sin(t * 0.4 + f.ph) * 0.3;
+				let y = f.p[1] + bob;
+				let z = f.p[2];
+				// во время ПК парящие сферы рядом с хороводом отходят наружу и чуть вверх,
+				// чтобы не пересекаться с кружащими сферами
+				if (orbitK > 0) {
+					const dx = x - center.x;
+					const dz = (z - center.z) / 0.75;
+					const d = Math.hypot(dx, dz);
+					if (d < ORBIT_CLEAR && Math.abs(y - center.y) < 2.4) {
+						const push = (ORBIT_CLEAR - d) * orbitK;
+						x += (dx / d) * push;
+						z += (dz / d) * push * 0.75;
+						y += 0.5 * orbitK;
+					}
+				}
 				return (
 					<SphereHead
 						key={i}
 						kind={f.kind}
 						mats={mats[f.kind]}
 						glowTex={glowTex}
-						position={[f.p[0] + Math.sin(t * 0.4 + f.ph) * 0.3, f.p[1] + bob, f.p[2]]}
+						position={[x, y, z]}
 						rotation={[t * f.spin[0] + f.ph, t * f.spin[1], t * f.spin[2]]}
 						size={f.size * (1 + k * 0.06)}
 						glow={0.8 + k * 0.6}
