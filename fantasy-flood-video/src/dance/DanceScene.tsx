@@ -10,6 +10,7 @@ import {NEUTRAL, dancerPose, mixPose, type Pose} from './moves';
 import {Pc} from './Pc';
 import {Spheres} from './Spheres';
 import {TitleCard} from './TitleCard';
+import {TitleParade} from './TitleParade';
 import {beatAt, cameraAt, easeIn, isNeon, kickPulse, pairIndex} from './timeline';
 import {Backdrop, Bokeh, Floor, Gifts, NeonStage, Sky, Snow, Trees} from './World';
 import {radialTexture} from './textures';
@@ -201,6 +202,9 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 					width={1.75}
 				/>
 			))}
+
+			{/* пролёт всех титулов перед финалом */}
+			<TitleParade t={t} quaternion={cam.quaternion} />
 
 			{/* частицы */}
 			{bursts.map((b) => (

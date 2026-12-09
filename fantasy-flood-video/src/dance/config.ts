@@ -39,6 +39,8 @@ export const TITLES = {
 	TOP_ONE: {name: 'TOP ONE', colors: ['#25e6f0', '#7f7ef3', '#e410e6']},
 	KILLER: {name: 'KILLER', colors: ['#e40c56', '#e10b29', '#e30a0d']},
 	OLIGARCH: {name: 'OLIGARCH', colors: ['#df3119', '#ba1090', '#dd0f80']},
+	ETERNAL: {name: 'ETERNAL', colors: ['#17ee52', '#15f087', '#19ee88']},
+	EGGHUNTER: {name: 'EGGHUNTER', colors: ['#950ae6', '#be0ce7', '#e60c85']},
 } satisfies Record<string, Title>;
 
 export type Dancer = {
@@ -60,7 +62,7 @@ export const ME: Dancer = {nick: '1DEX1', skin: 'skin.png', slim: true};
 export const PAIRS: [Dancer, Dancer][] = [
 	[
 		{nick: '_3AKO_ (Zako)', skin: 'dance/friends/zako.png', slim: false, title: TITLES.KILLER},
-		{nick: 'Нефор', skin: 'dance/friends/nefor.png', slim: false, title: TITLES.NO_LIFE},
+		{nick: 'Нефор', skin: 'dance/friends/nefor.png', slim: false, title: TITLES.CASHFLOW},
 	],
 	[
 		{nick: 'BAIN', skin: 'dance/friends/bain.png', slim: false, title: TITLES.GLADIATOR},
