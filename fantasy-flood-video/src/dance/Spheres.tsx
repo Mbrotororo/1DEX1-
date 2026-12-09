@@ -63,7 +63,12 @@ const FLOATERS = (() => {
 	}));
 })();
 
-const ORBIT_CLEAR = 5.6; // радиус, ближе которого парящие сферы не подходят к хороводу
+// кольцо хоровода наклонено: спереди сферы проходят над крышей ПК, сзади — за ним,
+// чтобы не закрывать стекло
+const ORBIT_R = 3.8;
+const ORBIT_SQUASH = 0.92; // кольцо чуть сплюснуто по глубине
+const ORBIT_TILT = 3.2;
+const ORBIT_CLEAR = 6.4; // радиус, ближе которого парящие сферы не подходят к хороводу
 
 export const Spheres: React.FC<{t: number}> = ({t}) => {
 	const glowTex = useMemo(() => radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64, 0.2), []);
@@ -88,12 +93,12 @@ export const Spheres: React.FC<{t: number}> = ({t}) => {
 				// чтобы не пересекаться с кружащими сферами
 				if (orbitK > 0) {
 					const dx = x - center.x;
-					const dz = (z - center.z) / 0.75;
+					const dz = (z - center.z) / ORBIT_SQUASH;
 					const d = Math.hypot(dx, dz);
-					if (d < ORBIT_CLEAR && Math.abs(y - center.y) < 2.4) {
+					if (d < ORBIT_CLEAR && Math.abs(y - center.y) < ORBIT_TILT + 1) {
 						const push = (ORBIT_CLEAR - d) * orbitK;
 						x += (dx / d) * push;
-						z += (dz / d) * push * 0.75;
+						z += (dz / d) * push * ORBIT_SQUASH;
 						y += 0.5 * orbitK;
 					}
 				}
@@ -113,14 +118,14 @@ export const Spheres: React.FC<{t: number}> = ({t}) => {
 			{orbitK > 0
 				? Array.from({length: SPHERE_COUNT}, (_, i) => {
 						const a = (t - PC_FROM) * 0.9 + (i / SPHERE_COUNT) * Math.PI * 2;
-						const r = 3.2 * orbitK;
+						const r = ORBIT_R * orbitK;
 						return (
 							<SphereHead
 								key={`orbit${i}`}
 								kind={i}
 								mats={mats[i]}
 								glowTex={glowTex}
-								position={[center.x + Math.cos(a) * r, center.y + Math.sin(a * 2) * 0.5, center.z + Math.sin(a) * r * 0.75]}
+								position={[center.x + Math.cos(a) * r, center.y + Math.sin(a) * ORBIT_TILT * orbitK, center.z + Math.sin(a) * r * ORBIT_SQUASH]}
 								rotation={[t * 0.8 + i, t * 1.3, 0]}
 								size={0.75 * orbitK}
 								glow={1 + k}

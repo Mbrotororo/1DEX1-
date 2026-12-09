@@ -48,11 +48,12 @@ export type Dancer = {
 	skin: string;
 	// true — тонкие руки (Alex), false — обычные (Steve)
 	slim: boolean;
-	title: Title;
+	// титул над головой; у тебя титула нет
+	title?: Title;
 };
 
-// Ты — всегда в центре. Титул CASHFLOW висит над головой ~3.7 сек после дропа.
-export const ME: Dancer = {nick: '1DEX1', skin: 'skin.png', slim: true, title: TITLES.CASHFLOW};
+// Ты — всегда в центре, без титула.
+export const ME: Dancer = {nick: '1DEX1', skin: 'skin.png', slim: true};
 
 // 8 друзей, выходят парами: [слева, справа]. Скины — оригинальные файлы
 // 64×64 в public/dance/friends/ (у SMYRF тонкие руки — slim).

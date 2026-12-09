@@ -206,3 +206,139 @@ export const starsTexture = () => {
 	t.colorSpace = THREE.SRGBColorSpace;
 	return t;
 };
+
+// ---------------------------------------------------------------- ПК
+// Мелкие детали корпуса по фото: рёбра радиаторов, сотовая решётка,
+// RGB-подсветка оперативки, текстолит платы, оплётка кабелей.
+export const pcTextures = () => {
+	const wrap = (t: THREE.Texture, rx: number, ry: number) => {
+		t.wrapS = THREE.RepeatWrapping;
+		t.wrapT = THREE.RepeatWrapping;
+		t.repeat.set(rx, ry);
+		return t;
+	};
+
+	// рёбра: полоски вдоль, в обе стороны
+	const fins = (vertical: boolean) => {
+		const c = canvas(32, 32);
+		const g = c.getContext('2d')!;
+		g.fillStyle = '#0f1217';
+		g.fillRect(0, 0, 32, 32);
+		for (let i = 0; i < 32; i += 4) {
+			const grad = vertical ? g.createLinearGradient(i, 0, i + 3, 0) : g.createLinearGradient(0, i, 0, i + 3);
+			grad.addColorStop(0, '#5a6170');
+			grad.addColorStop(0.5, '#2c313b');
+			grad.addColorStop(1, '#171a20');
+			g.fillStyle = grad;
+			if (vertical) g.fillRect(i, 0, 3, 32);
+			else g.fillRect(0, i, 32, 3);
+		}
+		return smoothTex(c);
+	};
+
+	// соты: светлая латунная сетка с тёмными шестигранными дырами
+	const honey = (() => {
+		const S = 128;
+		const c = canvas(S, S);
+		const g = c.getContext('2d')!;
+		g.fillStyle = '#b9a473';
+		g.fillRect(0, 0, S, S);
+		const r = 7.2;
+		const w = r * Math.sqrt(3);
+		g.fillStyle = '#0c0d10';
+		for (let row = -1; row < S / (r * 1.5) + 1; row++) {
+			for (let col = -1; col < S / w + 1; col++) {
+				const cx = col * w + (row % 2 ? w / 2 : 0);
+				const cy = row * r * 1.5;
+				g.beginPath();
+				for (let k = 0; k < 6; k++) {
+					const a = Math.PI / 6 + (k * Math.PI) / 3;
+					const px = cx + Math.cos(a) * (r - 1.6);
+					const py = cy + Math.sin(a) * (r - 1.6);
+					if (k === 0) g.moveTo(px, py);
+					else g.lineTo(px, py);
+				}
+				g.closePath();
+				g.fill();
+			}
+		}
+		return smoothTex(c);
+	})();
+
+	// радуга для RGB-планок
+	const rgb = (() => {
+		const c = canvas(8, 128);
+		const g = c.getContext('2d')!;
+		const grad = g.createLinearGradient(0, 0, 0, 128);
+		['#ff3b6b', '#ff9a2e', '#ffe14a', '#4dff8a', '#3fd4ff', '#6a5bff', '#ff4fd8'].forEach((col, i, a) => grad.addColorStop(i / (a.length - 1), col));
+		g.fillStyle = grad;
+		g.fillRect(0, 0, 8, 128);
+		return smoothTex(c);
+	})();
+
+	// текстолит платы: тёмный, с дорожками, мелкими элементами и надписями-штрихами
+	const pcb = (() => {
+		const S = 256;
+		const c = canvas(S, S);
+		const g = c.getContext('2d')!;
+		g.fillStyle = '#121722';
+		g.fillRect(0, 0, S, S);
+		const rnd = mulberry32(4242);
+		g.strokeStyle = 'rgba(70,95,130,0.35)';
+		g.lineWidth = 1;
+		for (let i = 0; i < 70; i++) {
+			let x = rnd() * S;
+			let y = rnd() * S;
+			g.beginPath();
+			g.moveTo(x, y);
+			for (let k = 0; k < 3; k++) {
+				if (rnd() < 0.5) x += (rnd() - 0.5) * 80;
+				else y += (rnd() - 0.5) * 80;
+				g.lineTo(x, y);
+			}
+			g.stroke();
+		}
+		for (let i = 0; i < 90; i++) {
+			const w = 2 + Math.floor(rnd() * 6);
+			const h = 2 + Math.floor(rnd() * 4);
+			g.fillStyle = rnd() < 0.25 ? '#8f97a6' : rnd() < 0.5 ? '#2a3240' : '#1c222d';
+			g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), w, h);
+		}
+		for (let i = 0; i < 40; i++) {
+			g.fillStyle = '#b39a55';
+			g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 2, 2);
+		}
+		return smoothTex(c);
+	})();
+
+	// оплётка кабелей и трубок СВО: тёмная «косичка»
+	const braid = (() => {
+		const c = canvas(32, 32);
+		const g = c.getContext('2d')!;
+		g.fillStyle = '#0d0f13';
+		g.fillRect(0, 0, 32, 32);
+		g.lineWidth = 3;
+		for (let i = -32; i < 64; i += 6) {
+			g.strokeStyle = '#2b2f38';
+			g.beginPath();
+			g.moveTo(i, 0);
+			g.lineTo(i + 32, 32);
+			g.stroke();
+			g.strokeStyle = '#1c1f26';
+			g.beginPath();
+			g.moveTo(i + 32, 0);
+			g.lineTo(i, 32);
+			g.stroke();
+		}
+		return c;
+	})();
+
+	return {
+		finsV: (rx: number, ry: number) => wrap(fins(true), rx, ry),
+		finsH: (rx: number, ry: number) => wrap(fins(false), rx, ry),
+		honey: wrap(honey, 3, 3),
+		rgb,
+		pcb,
+		braid: (rx: number, ry: number) => wrap(smoothTex(braid), rx, ry),
+	};
+};

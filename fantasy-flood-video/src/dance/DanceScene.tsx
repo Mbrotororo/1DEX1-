@@ -107,10 +107,9 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 		[SLOT_X, 0, SLOT_Z],
 	];
 
-	// титулы: друзьям — при выходе пары, мне — сразу после дропа
+	// титулы друзей — при выходе пары
 	const titleY = DANCER_TOP + 0.95;
 	const pairTitleFrom = beatTime(PAIR_BEATS[k0]) + (k0 === 0 ? 0.35 : FALL_BEATS * BEAT + 0.15);
-	const meTitleFrom = beatTime(DROP_BEAT) + 0.15;
 
 	// облачка при смене пар
 	const bursts = PAIR_BEATS.slice(1).flatMap((pb, i) =>
@@ -190,19 +189,10 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 				: null}
 
 			{/* титулы */}
-			<TitleCard
-				title={ME.title}
-				t={t}
-				from={meTitleFrom}
-				to={meTitleFrom + 3.7}
-				position={[poses[1].x, titleY + poses[1].y, poses[1].z + 0.1]}
-				quaternion={cam.quaternion}
-				width={1.75}
-			/>
 			{([0, 2] as const).map((i, j) => (
 				<TitleCard
 					key={`title${k0}-${j}`}
-					title={pair[j].title}
+					title={pair[j].title!}
 					t={t}
 					from={pairTitleFrom}
 					to={pairTitleFrom + 3.6}
