@@ -1,0 +1,233 @@
+import React, {useLayoutEffect, useMemo, useRef} from 'react';
+import * as THREE from 'three';
+import {mulberry32} from '../lib/rng';
+
+// Искры и частицы ударов. Всё считается от момента удара: где и куда летит
+// каждая искра, знает только номер вспышки и её зерно — кадры детерминированы.
+//
+//  clash  — металл о металл: сноп раскалённых искр во все стороны + вспышка
+//  armor  — удар по броне: искры веером от брони + крит-частицы Minecraft
+//  shield — удар в щит: искры + щепки
+//  magic  — зачарованное оружие: голубые «магические криты»
+export type BurstKind = 'clash' | 'armor' | 'shield' | 'magic';
+export type Burst = {t: number; pos: THREE.Vector3; dir: THREE.Vector3; kind: BurstKind; power?: number; seed: number};
+
+const G = 15; // гравитация искр, блоков/с²
+const LIFE = 1.0; // сколько живёт вспышка целиком
+
+type Particle = {
+	v: THREE.Vector3; // начальная скорость
+	life: number;
+	type: 'streak' | 'crit' | 'chip' | 'magic';
+	size: number;
+	drag: number;
+	grav: number;
+};
+
+const recipe: Record<BurstKind, {streak: number; crit: number; chip: number; magic: number; cone: number; speed: [number, number]; flash: number}> = {
+	clash: {streak: 70, crit: 10, chip: 0, magic: 0, cone: 1.6, speed: [4, 12], flash: 1.3},
+	armor: {streak: 38, crit: 16, chip: 0, magic: 0, cone: 0.9, speed: [3, 9], flash: 0.8},
+	shield: {streak: 34, crit: 0, chip: 14, magic: 0, cone: 1.0, speed: [3, 9], flash: 0.9},
+	magic: {streak: 0, crit: 0, chip: 0, magic: 26, cone: 1.4, speed: [1.2, 3.5], flash: 0},
+};
+
+// случайное направление в конусе вокруг dir
+const inCone = (dir: THREE.Vector3, cone: number, rnd: () => number, out: THREE.Vector3) => {
+	const up = Math.abs(dir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+	const a = new THREE.Vector3().crossVectors(dir, up).normalize();
+	const b = new THREE.Vector3().crossVectors(dir, a).normalize();
+	const th = Math.acos(1 - rnd() * (1 - Math.cos(Math.min(Math.PI, cone))));
+	const ph = rnd() * Math.PI * 2;
+	return out
+		.copy(dir)
+		.multiplyScalar(Math.cos(th))
+		.addScaledVector(a, Math.sin(th) * Math.cos(ph))
+		.addScaledVector(b, Math.sin(th) * Math.sin(ph));
+};
+
+const build = (b: Burst): Particle[] => {
+	const r = recipe[b.kind];
+	const rnd = mulberry32(b.seed * 7919 + 17);
+	const pw = b.power ?? 1;
+	const dir = b.dir.clone().normalize();
+	const list: Particle[] = [];
+	const d = new THREE.Vector3();
+	for (let i = 0; i < Math.round(r.streak * pw); i++) {
+		inCone(dir, r.cone, rnd, d);
+		const sp = r.speed[0] + (r.speed[1] - r.speed[0]) * Math.pow(rnd(), 0.7);
+		list.push({v: d.clone().multiplyScalar(sp * (0.8 + 0.4 * pw)), life: 0.16 + 0.42 * rnd(), type: 'streak', size: 1, drag: 1.2, grav: G});
+	}
+	for (let i = 0; i < Math.round(r.crit * pw); i++) {
+		inCone(dir, 1.3, rnd, d);
+		list.push({v: d.clone().multiplyScalar(1.5 + 3 * rnd()), life: 0.35 + 0.35 * rnd(), type: 'crit', size: 0.06 + 0.05 * rnd(), drag: 3.5, grav: 2});
+	}
+	for (let i = 0; i < r.chip; i++) {
+		inCone(dir, 1.1, rnd, d);
+		list.push({v: d.clone().multiplyScalar(2 + 3 * rnd()), life: 0.5 + 0.4 * rnd(), type: 'chip', size: 0.05 + 0.04 * rnd(), drag: 1, grav: G * 0.8});
+	}
+	for (let i = 0; i < r.magic; i++) {
+		inCone(new THREE.Vector3(0, 1, 0).add(dir).normalize(), 1.4, rnd, d);
+		list.push({v: d.clone().multiplyScalar(r.speed[0] + (r.speed[1] - r.speed[0]) * rnd()), life: 0.6 + 0.5 * rnd(), type: 'magic', size: 0.05 + 0.05 * rnd(), drag: 2.5, grav: -0.6});
+	}
+	return list;
+};
+
+// положение с сопротивлением воздуха: v·(1-e^(-k t))/k, гравитация — отдельно
+const travel = (p: Particle, a: number, out: THREE.Vector3) => {
+	const k = p.drag;
+	const f = (1 - Math.exp(-k * a)) / k;
+	out.copy(p.v).multiplyScalar(f);
+	out.y -= 0.5 * p.grav * a * a;
+	return out;
+};
+const speedAt = (p: Particle, a: number, out: THREE.Vector3) => {
+	out.copy(p.v).multiplyScalar(Math.exp(-p.drag * a));
+	out.y -= p.grav * a;
+	return out;
+};
+
+// цвет раскалённой искры: белый -> жёлтый -> оранжевый -> тёмно-красный
+const heat = (k: number, out: THREE.Color) => {
+	if (k < 0.2) return out.setRGB(1, 1, 0.85).multiplyScalar(4);
+	if (k < 0.5) return out.setRGB(1, 0.8 - (k - 0.2) * 0.8, 0.35 - (k - 0.2)).multiplyScalar(3);
+	return out.setRGB(1, 0.5 - (k - 0.5) * 0.6, 0.05).multiplyScalar(2.2 * (1 - (k - 0.5) * 1.6));
+};
+
+const MAX = 1600;
+const FLASH_MAX = 4;
+const dummy = new THREE.Object3D();
+const Z = new THREE.Vector3(0, 0, 1);
+
+// мягкое пятно для вспышки
+const flashTexture = () => {
+	const c = document.createElement('canvas');
+	c.width = 64;
+	c.height = 64;
+	const g = c.getContext('2d')!;
+	const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+	gr.addColorStop(0, 'rgba(255,255,255,1)');
+	gr.addColorStop(0.2, 'rgba(255,240,200,0.9)');
+	gr.addColorStop(0.5, 'rgba(255,170,60,0.35)');
+	gr.addColorStop(1, 'rgba(255,120,0,0)');
+	g.fillStyle = gr;
+	g.fillRect(0, 0, 64, 64);
+	const tex = new THREE.CanvasTexture(c);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	return tex;
+};
+
+export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
+	const streakRef = useRef<THREE.InstancedMesh>(null);
+	const bitRef = useRef<THREE.InstancedMesh>(null);
+	const built = useMemo(() => bursts.map((b) => ({b, ps: build(b)})), [bursts]);
+	const geo = useMemo(() => {
+		const g = new THREE.BoxGeometry(1, 1, 1);
+		g.translate(0, 0, -0.5); // штрих тянется назад от головы искры
+		return g;
+	}, []);
+	const cube = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+	const add = useMemo(() => new THREE.MeshBasicMaterial({blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false}), []);
+	const bitMat = useMemo(() => new THREE.MeshBasicMaterial({toneMapped: false, fog: false}), []);
+	const flashTex = useMemo(flashTexture, []);
+	const flashMats = useMemo(
+		() => Array.from({length: FLASH_MAX}, () => new THREE.SpriteMaterial({map: flashTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false})),
+		[flashTex],
+	);
+
+	// цвета инстансов задаём сразу, чтобы шейдер с цветами собрался заранее
+	useLayoutEffect(() => {
+		for (const m of [streakRef.current, bitRef.current]) {
+			if (!m) continue;
+			for (let i = 0; i < MAX; i++) m.setColorAt(i, new THREE.Color(0, 0, 0));
+			if (m.instanceColor) m.instanceColor.needsUpdate = true;
+		}
+	}, []);
+
+	const active = built.filter(({b}) => t >= b.t && t < b.t + LIFE);
+	const flashes = active.filter(({b}) => recipe[b.kind].flash > 0 && t - b.t < 0.16).slice(0, FLASH_MAX);
+
+	useLayoutEffect(() => {
+		const sm = streakRef.current;
+		const bm = bitRef.current;
+		if (!sm || !bm) return;
+		let ns = 0;
+		let nb = 0;
+		const p = new THREE.Vector3();
+		const v = new THREE.Vector3();
+		const c = new THREE.Color();
+		for (const {b, ps} of active) {
+			const a = t - b.t;
+			for (const pt of ps) {
+				if (a > pt.life) continue;
+				const k = a / pt.life;
+				travel(pt, a, p).add(b.pos);
+				if (pt.type === 'streak') {
+					if (ns >= MAX) continue;
+					speedAt(pt, a, v);
+					const sp = v.length();
+					const len = Math.min(0.45, Math.max(0.04, sp * 0.028));
+					dummy.position.copy(p);
+					dummy.quaternion.setFromUnitVectors(Z, v.normalize());
+					const th = 0.026 * (1 - k * 0.5);
+					dummy.scale.set(th, th, len);
+					dummy.updateMatrix();
+					sm.setMatrixAt(ns, dummy.matrix);
+					sm.setColorAt(ns, heat(k, c));
+					ns++;
+				} else {
+					if (nb >= MAX) continue;
+					dummy.position.copy(p);
+					dummy.rotation.set(a * 9 + pt.size * 50, a * 7, 0);
+					const s = pt.size * (pt.type === 'magic' ? 1 - k : 1 - k * k);
+					dummy.scale.setScalar(Math.max(0.001, s));
+					dummy.updateMatrix();
+					bm.setMatrixAt(nb, dummy.matrix);
+					if (pt.type === 'crit') c.setRGB(1, 0.92, 0.7).multiplyScalar(1.6 - k);
+					else if (pt.type === 'chip') c.set('#8a6038');
+					else
+						c.setRGB(0.35, 0.85, 1)
+							.lerp(new THREE.Color(0.75, 0.45, 1), k)
+							.multiplyScalar(2 - k);
+					bm.setColorAt(nb, c);
+					nb++;
+				}
+			}
+		}
+		sm.count = ns;
+		bm.count = nb;
+		sm.instanceMatrix.needsUpdate = true;
+		bm.instanceMatrix.needsUpdate = true;
+		if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
+		if (bm.instanceColor) bm.instanceColor.needsUpdate = true;
+	});
+
+	return (
+		<group>
+			<instancedMesh ref={streakRef} args={[geo, add, MAX]} frustumCulled={false} />
+			<instancedMesh ref={bitRef} args={[cube, bitMat, MAX]} frustumCulled={false} />
+			{flashMats.map((mat, i) => {
+				const f = flashes[i];
+				if (!f) return null;
+				const a = (t - f.b.t) / 0.16;
+				const r = recipe[f.b.kind].flash * (f.b.power ?? 1);
+				mat.opacity = Math.pow(1 - a, 1.5);
+				return <sprite key={i} material={mat} position={f.b.pos} scale={r * (0.6 + 0.8 * a)} />;
+			})}
+		</group>
+	);
+};
+
+// Свет вспышки: тёплая подсветка бойцов в момент удара. Всегда 2 источника,
+// чтобы шейдеры не пересобирались, когда вспышек нет.
+export const FlashLights: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
+	const lit = bursts.filter((b) => recipe[b.kind].flash > 0 && t >= b.t && t < b.t + 0.3).slice(0, 2);
+	return (
+		<>
+			{[0, 1].map((i) => {
+				const b = lit[i];
+				const a = b ? (t - b.t) / 0.3 : 1;
+				return <pointLight key={i} position={b ? b.pos : [0, -50, 0]} color="#ffb060" intensity={b ? 14 * Math.pow(1 - a, 2) * (b.power ?? 1) : 0} distance={4.5} decay={1.6} />;
+			})}
+		</>
+	);
+};

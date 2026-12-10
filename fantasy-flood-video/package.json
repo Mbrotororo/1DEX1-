@@ -10,12 +10,17 @@
     "still": "remotion still FloodVideo out/frame.png",
     "typecheck": "tsc --noEmit",
     "dance:dev": "remotion studio",
-    "dance:render": "remotion render DanceVideo out/1dex1-dance.mp4"
+    "dance:render": "remotion render DanceVideo out/1dex1-dance.mp4",
+    "war:sounds": "node scripts/fetch-war-sounds.mjs",
+    "war:skins": "node scripts/fetch-war-skins.mjs",
+    "war:textures": "node scripts/fetch-war-textures.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "@remotion/cli": "4.0.542",
     "@remotion/three": "4.0.542",
+    "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remotion": "4.0.542",

@@ -192,17 +192,32 @@ const CABLE_24: V3[] = [
 ];
 
 export const Pc: React.FC<{t: number; screen: THREE.Texture; showAt: number}> = ({t, screen, showAt}) => {
-	const mats = useMemo(() => makeMats(screen), [screen]);
-	const glow = useMemo(() => radialTexture('rgba(80,220,255,1)', 'rgba(40,160,255,0)', 128, 0.25), []);
 	const appear = pcAppear(t, showAt);
 	if (appear <= 0) return null;
-
-	const k = kickPulse(t);
-	mats.neon.color.set(NEON).multiplyScalar(1 + k * 0.5);
-	mats.halo.opacity = 0.09 + k * 0.07;
 	const flash = Math.max(0, 1 - (t - PC_FROM - showAt) / 0.5);
 	const scale = PC_SCALE * (0.85 + 0.15 * appear);
 	const yaw = -0.5 + Math.sin((t - PC_FROM) * 0.4) * 0.3;
+	return (
+		<group position={PC_POS} rotation={[0, yaw, 0]} scale={scale}>
+			<PcBody t={t} screen={screen} appear={appear} pulse={kickPulse(t)} flash={flash} standH={PC_POS.y / PC_SCALE} />
+		</group>
+	);
+};
+
+// Сам ПК (в своих единицах, низ корпуса в нуле); standH — высота скалы-подставки
+export const PcBody: React.FC<{t: number; screen: THREE.Texture; appear: number; pulse: number; flash: number; standH: number}> = ({
+	t,
+	screen,
+	appear,
+	pulse,
+	flash,
+	standH,
+}) => {
+	const mats = useMemo(() => makeMats(screen), [screen]);
+	const glow = useMemo(() => radialTexture('rgba(80,220,255,1)', 'rgba(40,160,255,0)', 128, 0.25), []);
+	const k = pulse;
+	mats.neon.color.set(NEON).multiplyScalar(1 + k * 0.5);
+	mats.halo.opacity = 0.09 + k * 0.07;
 	// RGB-оперативка «переливается»
 	const rgbTex = mats.rgb.map!;
 	rgbTex.wrapT = THREE.RepeatWrapping;
@@ -220,10 +235,10 @@ export const Pc: React.FC<{t: number; screen: THREE.Texture; showAt: number}> = 
 			edges.push({rot: [-PI / 2, 0, 0], pos: [(sx * W) / 2, sy * H, 0], scl: [sx, 1, sy ? 1 : -1], len: D, mat: mats.aluDark});
 
 	return (
-		<group position={PC_POS} rotation={[0, yaw, 0]} scale={scale}>
+		<group>
 			{/* подставка: скала со снегом, как на фото */}
-			<Box size={[W + 1.2, PC_POS.y / PC_SCALE, D + 1.2]} pos={[0, -PC_POS.y / PC_SCALE / 2, 0]} mat={mats.rock} />
-			<Box size={[W + 1.35, 0.22, D + 1.35]} pos={[0, -0.1, 0]} mat={mats.snow} />
+			{standH > 0 ? <Box size={[W + 1.2, standH, D + 1.2]} pos={[0, -standH / 2, 0]} mat={mats.rock} /> : null}
+			{standH > 0 ? <Box size={[W + 1.35, 0.22, D + 1.35]} pos={[0, -0.1, 0]} mat={mats.snow} /> : null}
 
 			{/* рама с фасками */}
 			{edges.map((ed, i) => (

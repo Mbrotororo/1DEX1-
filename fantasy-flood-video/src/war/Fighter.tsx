@@ -1,0 +1,166 @@
+import React, {useMemo} from 'react';
+import * as THREE from 'three';
+import {armorMaterial, armorTexture, glintMaterial} from './armor';
+import {bendable, limbBox, type BendU} from './body';
+import type {ItemModel} from './items';
+import {ELBOW_Y, KNEE_Y, trs, type RigMats} from './rig';
+import {WEAPONS, spinFor, type FighterDef, type WeaponId} from './roster';
+
+// Боец: части тела с двумя слоями скина, броня, оружие в руках.
+// Каждая часть ставится по своей мировой матрице из rig.ts, руки и ноги
+// сгибаются в локте и колене.
+
+type PartGeo = {base: THREE.BufferGeometry; over: THREE.BufferGeometry; armor: THREE.BufferGeometry};
+
+const part = (w: number, h: number, d: number, u: number, v: number, ou: number, ov: number, dy: number, armorInflate: number, armorW = w, segs = 1): PartGeo => {
+	const base = limbBox(w, h, d, u, v, 0, segs);
+	const over = limbBox(w, h, d, ou, ov, w >= 8 && h >= 8 && d >= 8 ? 0.5 : 0.26, segs);
+	// броня всегда в «широкой» развёртке
+	const armor = limbBox(armorW, h, d, u, v, armorInflate, segs);
+	for (const g of [base, over, armor]) g.translate(0, dy, 0);
+	return {base, over, armor};
+};
+
+const SEGS = 12;
+const makeParts = (slim: boolean) => {
+	const aw = slim ? 3 : 4;
+	return {
+		head: part(8, 8, 8, 0, 0, 32, 0, 4, 1.0),
+		body: part(8, 12, 4, 16, 16, 16, 32, 6, 1.0),
+		armR: part(aw, 12, 4, 40, 16, 40, 32, -4, 1.0, 4, SEGS),
+		armL: part(aw, 12, 4, 32, 48, 48, 48, -4, 1.0, 4, SEGS),
+		legR: part(4, 12, 4, 0, 16, 0, 32, -6, 0.6, 4, SEGS),
+		legL: part(4, 12, 4, 16, 48, 0, 48, -6, 0.6, 4, SEGS),
+	};
+};
+
+export type FighterAssets = {skins: Record<string, THREE.Texture>; items: Partial<Record<WeaponId, ItemModel>>};
+
+export type FighterLook = {
+	hurt: number; // 0..1 красная вспышка
+	glow: number; // 0..1 свечение оружия
+	alpha: number; // 0..1 видимость
+	gold?: number; // золотое сияние (тотем)
+	time: number;
+};
+
+type Lit = THREE.MeshLambertMaterial | THREE.MeshPhongMaterial;
+type MatSet = {base: Lit; over: Lit; armor: Lit; glint: THREE.ShaderMaterial | null};
+
+const Part: React.FC<{m: THREE.Matrix4; geo: PartGeo; mats: MatSet; armored: boolean}> = ({m, geo, mats, armored}) => {
+	const x = trs(m);
+	return (
+		<group position={x.position} quaternion={x.quaternion} scale={x.scale}>
+			<mesh geometry={geo.base} material={mats.base} />
+			<mesh geometry={geo.over} material={mats.over} />
+			{armored ? <mesh geometry={geo.armor} material={mats.armor} /> : null}
+			{armored && mats.glint ? <mesh geometry={geo.armor} material={mats.glint} /> : null}
+		</group>
+	);
+};
+
+// Материалы предметов с текстурой (трезубец, щит) — по одному на текстуру
+const texMats = new Map<THREE.Texture, {item: THREE.MeshLambertMaterial; aura: THREE.MeshBasicMaterial}>();
+const texMat = (map: THREE.Texture) => {
+	let m = texMats.get(map);
+	if (!m) {
+		m = {
+			item: new THREE.MeshLambertMaterial({map, alphaTest: 0.5}),
+			aura: new THREE.MeshBasicMaterial({map, color: '#5fb8ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth, fog: false}),
+		};
+		texMats.set(map, m);
+	}
+	return m;
+};
+
+const Held: React.FC<{m: THREE.Matrix4; id: WeaponId; assets: FighterAssets; look: FighterLook; mats: {item: THREE.Material; aura: THREE.MeshBasicMaterial; glint: THREE.Material | null}}> = ({
+	m,
+	id,
+	assets,
+	look,
+	mats,
+}) => {
+	const def = WEAPONS[id];
+	const model = assets.items[id];
+	if (!model) return null;
+	const x = trs(m);
+	const tm = model.map ? texMat(model.map) : null;
+	if (tm) tm.aura.opacity = mats.aura.opacity;
+	return (
+		<group position={x.position} quaternion={x.quaternion} scale={x.scale}>
+			<group rotation={[0, spinFor(def), 0]}>
+				<mesh geometry={model.geo} material={tm ? tm.item : mats.item} />
+				{def.aura && look.glow > 0.01 ? <mesh geometry={model.geo} material={tm ? tm.aura : mats.aura} /> : null}
+				{mats.glint && def.kind !== 'shield' ? <mesh geometry={model.geo} material={mats.glint} /> : null}
+			</group>
+		</group>
+	);
+};
+
+const LIMBS = ['armR', 'armL', 'legR', 'legL'] as const;
+
+export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: RigMats; look: FighterLook; dropped?: boolean}> = ({def, assets, mats, look, dropped}) => {
+	const parts = useMemo(() => makeParts(def.slim), [def.slim]);
+	const skin = assets.skins[def.skin];
+	const m = useMemo(() => {
+		const armorTex = armorTexture(def.armor);
+		// свой набор материалов у каждой конечности: у каждой свой угол сгиба
+		const set = (joint: number): MatSet => ({
+			base: bendable(new THREE.MeshLambertMaterial({map: skin}), joint),
+			over: bendable(new THREE.MeshLambertMaterial({map: skin, alphaTest: 0.5, side: THREE.DoubleSide}), joint),
+			armor: bendable(armorMaterial(def.armor, armorTex), joint),
+			glint: def.armor.enchanted ? glintMaterial('#8a4dff', armorTex, 0.24, joint) : null,
+		});
+		const sets = {core: set(0), armR: set(ELBOW_Y), armL: set(ELBOW_Y), legR: set(KNEE_Y), legL: set(KNEE_Y)};
+		const item = new THREE.MeshLambertMaterial({vertexColors: true});
+		const aura = new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth, fog: false});
+		const itemGlint = def.enchant ? glintMaterial('#8a4dff', null, 0.4) : null;
+		return {sets, item, aura, itemGlint};
+	}, [skin, def]);
+
+	// красная вспышка урона и золото тотема
+	const red = look.hurt;
+	const gold = look.gold ?? 0;
+	for (const s of Object.values(m.sets)) {
+		for (const mat of [s.base, s.over, s.armor]) {
+			mat.color.setRGB(1, 1 - 0.28 * red, 1 - 0.28 * red);
+			mat.emissive.setRGB(0.14 * red + 0.55 * gold, 0.42 * gold, 0.08 * gold);
+			mat.opacity = look.alpha;
+			mat.transparent = look.alpha < 0.999;
+		}
+		if (s.glint) s.glint.uniforms.uTime.value = look.time;
+	}
+	for (const limb of LIMBS) {
+		const s = m.sets[limb];
+		for (const mat of [s.base, s.over, s.armor]) (mat.userData.bend as BendU).uBend.value = mats.bend[limb];
+		if (s.glint) s.glint.uniforms.uBend.value = mats.bend[limb];
+	}
+	m.aura.opacity = look.glow * 0.65;
+	if (m.itemGlint) (m.itemGlint as THREE.ShaderMaterial).uniforms.uTime.value = look.time;
+	if (look.alpha <= 0.01) return null;
+
+	const a = def.armor;
+	const itemMats = {item: m.item, aura: m.aura, glint: m.itemGlint};
+	return (
+		<group>
+			<Part m={mats.legR} geo={parts.legR} mats={m.sets.legR} armored={Boolean(a.legs || a.boots)} />
+			<Part m={mats.legL} geo={parts.legL} mats={m.sets.legL} armored={Boolean(a.legs || a.boots)} />
+			<Part m={mats.body} geo={parts.body} mats={m.sets.core} armored={Boolean(a.chest || a.legs)} />
+			<Part m={mats.head} geo={parts.head} mats={{...m.sets.core, glint: null}} armored={false} />
+			<Part m={mats.armR} geo={parts.armR} mats={m.sets.armR} armored={Boolean(a.chest)} />
+			<Part m={mats.armL} geo={parts.armL} mats={m.sets.armL} armored={Boolean(a.chest)} />
+			{def.right && !dropped ? <Held m={mats.handR} id={def.right} assets={assets} look={look} mats={itemMats} /> : null}
+			{def.left ? <Held m={mats.handL} id={def.left} assets={assets} look={look} mats={itemMats} /> : null}
+		</group>
+	);
+};
+
+// Оружие отдельно от бойца (выпало из руки, лежит или воткнуто в снег).
+// Матрица уже включает разворот предмета (spinFor), см. stage.droppedAt.
+export const FreeItem: React.FC<{m: THREE.Matrix4; id: WeaponId; assets: FighterAssets}> = ({m, id, assets}) => {
+	const model = assets.items[id];
+	const mat = useMemo(() => new THREE.MeshLambertMaterial({vertexColors: true}), []);
+	if (!model) return null;
+	const x = trs(m);
+	return <mesh geometry={model.geo} material={model.map ? texMat(model.map).item : mat} position={x.position} quaternion={x.quaternion} scale={x.scale} />;
+};

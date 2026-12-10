@@ -1,0 +1,92 @@
+// Текстуры предметов Minecraft для фильма «Война серверов»: булава,
+// незеритовые меч и топор, лук, стрела, тотем, трезубец и щит — 1 в 1 как в
+// игре. Достаются из официального клиента игры (серверы Mojang) в
+// public/war/mc/ и в репозиторий не кладутся — это ассеты Mojang.
+//
+// Запуск: npm run war:textures
+import {mkdir, writeFile, access} from 'node:fs/promises';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {inflateRawSync} from 'node:zlib';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, 'public', 'war', 'mc');
+const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
+
+// путь в клиенте -> имя файла в public/war/mc
+export const MC_TEXTURES = {
+	'assets/minecraft/textures/item/mace.png': 'mace.png',
+	'assets/minecraft/textures/item/netherite_sword.png': 'netherite_sword.png',
+	'assets/minecraft/textures/item/netherite_axe.png': 'netherite_axe.png',
+	'assets/minecraft/textures/item/bow.png': 'bow.png',
+	'assets/minecraft/textures/item/arrow.png': 'arrow.png',
+	'assets/minecraft/textures/item/totem_of_undying.png': 'totem_of_undying.png',
+	'assets/minecraft/textures/entity/trident/trident.png': 'trident.png',
+	'assets/minecraft/textures/entity/shield/shield_base_nopattern.png': 'shield.png',
+};
+
+const exists = (p) =>
+	access(p).then(
+		() => true,
+		() => false,
+	);
+
+const getJson = async (url) => {
+	const res = await fetch(url);
+	if (!res.ok) throw new Error(`${res.status} ${url}`);
+	return res.json();
+};
+
+// Минимальное чтение zip (jar): центральный каталог -> нужные файлы
+const unzip = (buf, wanted) => {
+	let eocd = buf.length - 22;
+	while (eocd >= 0 && buf.readUInt32LE(eocd) !== 0x06054b50) eocd--;
+	if (eocd < 0) throw new Error('это не zip');
+	const count = buf.readUInt16LE(eocd + 10);
+	let p = buf.readUInt32LE(eocd + 16);
+	const out = {};
+	for (let i = 0; i < count; i++) {
+		const method = buf.readUInt16LE(p + 10);
+		const size = buf.readUInt32LE(p + 20);
+		const nameLen = buf.readUInt16LE(p + 28);
+		const extraLen = buf.readUInt16LE(p + 30);
+		const commentLen = buf.readUInt16LE(p + 32);
+		const local = buf.readUInt32LE(p + 42);
+		const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+		if (wanted.includes(name)) {
+			const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+			const data = buf.subarray(start, start + size);
+			out[name] = method === 0 ? data : inflateRawSync(data);
+		}
+		p += 46 + nameLen + extraLen + commentLen;
+	}
+	return out;
+};
+
+const names = Object.keys(MC_TEXTURES);
+const missing = [];
+for (const n of names) if (!(await exists(join(OUT, MC_TEXTURES[n])))) missing.push(n);
+if (missing.length === 0) {
+	console.log(`Текстуры Minecraft уже на месте (${names.length} шт.)`);
+} else {
+	console.log('Скачиваю клиент Minecraft с серверов Mojang, чтобы достать текстуры...');
+	const manifest = await getJson(MANIFEST);
+	const release = manifest.versions.find((v) => v.id === manifest.latest.release);
+	const version = await getJson(release.url);
+	const res = await fetch(version.downloads.client.url);
+	if (!res.ok) throw new Error(`${res.status} client.jar`);
+	const files = unzip(Buffer.from(await res.arrayBuffer()), missing);
+	await mkdir(OUT, {recursive: true});
+	let failed = 0;
+	for (const n of missing) {
+		if (!files[n]) {
+			console.warn(`  нет в клиенте: ${n}`);
+			failed++;
+			continue;
+		}
+		await writeFile(join(OUT, MC_TEXTURES[n]), files[n]);
+		console.log(`  ${MC_TEXTURES[n]}`);
+	}
+	if (failed) process.exit(1);
+	console.log(`Текстуры Minecraft на месте (${names.length} шт., версия ${release.id})`);
+}
