@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {hash3} from '../lib/rng';
+import {Aurora, SPAWN_CURTAINS} from './Aurora';
 import {radialTexture} from './textures';
 import {Voxels} from './voxels';
 
@@ -534,9 +535,10 @@ const skyVertex = `varying vec3 vDir; void main(){ vDir = normalize(position); g
 const skyFragment = `varying vec3 vDir;
 void main(){
 	float h = clamp(vDir.y, -0.1, 1.0);
-	vec3 top = vec3(0.66, 0.74, 0.82);
-	vec3 hor = vec3(0.90, 0.93, 0.95);
-	vec3 c = mix(hor, top, pow(max(h, 0.0), 0.6));
+	// вечернее небо: тёмно-синее вверху, светлое у горизонта — на нём видно сияние
+	vec3 top = vec3(0.005, 0.012, 0.045);
+	vec3 hor = vec3(0.46, 0.54, 0.68);
+	vec3 c = mix(hor, top, pow(max(h, 0.0), 0.38));
 	gl_FragColor = vec4(c, 1.0);
 	#include <colorspace_fragment>
 }`;
@@ -562,6 +564,7 @@ export const SpawnWorld: React.FC<{t: number; logo: THREE.Texture}> = ({t, logo}
 			<mesh material={skyMat} renderOrder={-10}>
 				<sphereGeometry args={[400, 32, 16]} />
 			</mesh>
+			<Aurora t={t} curtains={SPAWN_CURTAINS} />
 			{/* земля: текстура блоков у площади и простой снег до горизонта */}
 			<mesh position={[GROUND.x0 + GROUND.w / 2, 0, GROUND.z0 + GROUND.d / 2]} rotation={[-Math.PI / 2, 0, 0]}>
 				<planeGeometry args={[GROUND.w, GROUND.d]} />

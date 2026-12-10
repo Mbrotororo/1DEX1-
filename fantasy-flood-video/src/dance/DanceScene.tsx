@@ -29,6 +29,7 @@ import {Dancer} from './Dancer';
 import {CubeMorph, HwLogo, SHOW_NEW_AT, type LogoAssets} from './Logo';
 import {NEUTRAL, dancerPose, mixPose, type Pose} from './moves';
 import {Pc} from './Pc';
+import {Aurora, STAGE_CURTAINS} from './Aurora';
 import {Spheres} from './Spheres';
 import {SPAWN_FOG, SpawnWorld} from './Spawn';
 import {hash3} from '../lib/rng';
@@ -283,6 +284,7 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 			) : (
 				<>
 					<Sky t={t} dim={neon ? 0.35 : intro} />
+					<Aurora t={t} curtains={STAGE_CURTAINS} dim={neon ? 0.45 : intro} />
 					<hemisphereLight args={['#bfe3ff', '#1a2a3a', (0.55 * bright + 0.12) * Math.PI]} />
 					<directionalLight position={[-3, 7, 6]} color="#d8ecff" intensity={(1.05 * bright + 0.18 + neon * 0.32 + k * 0.12) * Math.PI} />
 					{/* тёплый свет от логотипа */}

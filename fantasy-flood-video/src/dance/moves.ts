@@ -271,16 +271,124 @@ const FF_KEYS = [FF_SWEEP, FF_DOWN, mirrorPose(FF_SWEEP), FF_CROSS, FF_CLAW, FF_
 
 const frightFunk = (b: number): Pose => {
 	const p = keyed(b, 1, FF_KEYS, 0.5);
-	// после второго дропа — с прыжками и шире
-	const drop = smooth((b - (GROUP_DROP - GROUP_BEAT) + 0.5) / 0.5);
 	const bounce = Math.cos(2 * PI * b);
-	p.y = hop(b, 0.06 + 0.07 * drop) - 0.03;
+	p.y = hop(b, 0.06) - 0.03;
 	p.lean += 0.07 * (bounce + 1) * 0.5;
 	// «лапы» дёргаются на полудолях
 	const shake = Math.sin(4 * PI * b) * 0.12;
 	p.aRf += shake * (p.aRf > 1.9 ? 1 : 0.3);
 	p.aLf += shake * (p.aLf > 1.9 ? 1 : 0.3);
-	p.twist *= 1 + 0.25 * drop;
+	return p;
+};
+
+// Gangnam Style: «скачка» — запястья скрещены перед грудью, подскоки с ноги на
+// ногу по два на долю; вторые 4 доли — «лассо»: правая рука крутит над головой
+const gangnam = (b: number): Pose => {
+	const bar = frac(b / 8) * 8;
+	const right = Math.floor(b) % 2 === 0; // какая нога скачет эту долю
+	const lift = Math.pow(Math.sin(PI * frac(b * 2)), 2);
+	const bob = Math.sin(4 * PI * b);
+	const sway = Math.sin(PI * b);
+	const legs = {y: hop(b * 2, 0.07) - 0.02, x: 0.06 * sway, roll: -0.06 * sway};
+	const horse = P({...legs, aRf: 1.2 + 0.16 * bob, aRo: -0.5, aLf: 1.12 + 0.16 * bob, aLo: -0.52, lean: 0.16, hp: 0.1});
+	const spin = 2 * PI * b;
+	const lasso = P({
+		...legs,
+		aRf: 2.75 + 0.18 * Math.sin(spin),
+		aRo: 0.3 + 0.4 * Math.cos(spin),
+		aLf: 1.25,
+		aLo: -0.55,
+		lean: 0.06,
+		hp: -0.06,
+		hy: 0.14 * sway,
+	});
+	const p = mixPose(horse, lasso, smooth((bar - 3.7) / 0.3) * (1 - smooth((bar - 7.7) / 0.3)));
+	if (right) {
+		p.lRf = 0.5 * lift;
+		p.lRo = 0.1;
+	} else {
+		p.lLf = 0.5 * lift;
+		p.lLo = 0.1;
+	}
+	return p;
+};
+
+// Hype (Fortnite): руки «мельницей» крутятся перед грудью, корпус качается;
+// вторые 4 доли — руки по очереди выстреливают вверх, прыжки с ноги на ногу
+const HYPE_UP = P({aRf: 3.0, aRo: 0.25, aLf: 1.0, aLo: 0.4, roll: 0.12, x: -0.1, lLo: 0.42, lLf: 0.1, hr: 0.1, hp: -0.12, lean: -0.04});
+const HYPE_KEYS = [HYPE_UP, mirrorPose(HYPE_UP)];
+const hype = (b: number): Pose => {
+	const bar = frac(b / 8) * 8;
+	const ang = 4 * PI * b; // два оборота на долю
+	const sway = Math.sin(PI * b);
+	const mill = P({
+		aRf: 1.35 + 0.5 * Math.sin(ang),
+		aRo: -0.3 + 0.2 * Math.cos(ang),
+		aLf: 1.35 - 0.5 * Math.sin(ang),
+		aLo: -0.3 - 0.2 * Math.cos(ang),
+		lean: 0.2,
+		twist: 0.22 * sway,
+		x: 0.05 * sway,
+		hp: 0.1,
+		hy: 0.12 * sway,
+		y: hop(b, 0.05) - 0.03,
+		lRo: 0.14,
+		lLo: 0.14,
+	});
+	const pump = keyed(b, 1, HYPE_KEYS, 0.4);
+	pump.y = hop(b, 0.16);
+	return mixPose(mill, pump, smooth((bar - 3.75) / 0.25) * (1 - smooth((bar - 7.75) / 0.25)));
+};
+
+// Default Dance (Fortnite): руки по диагонали — одна вверх, другая вниз — с шагом
+// в сторону; потом колени по очереди вверх, а противоположная рука бьёт к колену
+const DD_POINT = P({aRf: 2.55, aRo: 0.75, aLf: 0.25, aLo: 0.62, roll: -0.1, x: 0.1, lLo: 0.32, hy: -0.25, hp: -0.12, lean: 0.04});
+const DD_KNEE = P({lRf: 0.95, aLf: 0.85, aLo: -0.55, aRf: -0.45, aRo: 0.3, lean: 0.22, twist: -0.22, hp: 0.16, hy: -0.1});
+const DD_KEYS = [DD_POINT, mirrorPose(DD_POINT), DD_POINT, mirrorPose(DD_POINT), DD_KNEE, mirrorPose(DD_KNEE), DD_KNEE, mirrorPose(DD_KNEE)];
+const defaultDance = (b: number): Pose => {
+	const p = keyed(b, 1, DD_KEYS, 0.45);
+	const bar = frac(b / 8) * 8;
+	const knees = smooth((bar - 3.6) / 0.4) * (1 - smooth((bar - 7.6) / 0.4));
+	p.y = hop(b, 0.04 + 0.08 * knees) - 0.02;
+	p.lean += 0.05 * (Math.cos(2 * PI * b) + 1) * 0.5;
+	return p;
+};
+
+// Electro Shuffle (Fortnite): ноги «шаффлом» — пятка-носок с разворотом стопы и
+// скольжением вбок, руки вместе метут перед грудью из стороны в сторону
+const electroShuffle = (b: number): Pose => {
+	const s = Math.sin(PI * b); // мах рук: в одну сторону за долю
+	const step = Math.sin(2 * PI * b);
+	return P({
+		aRf: 1.45 - 0.2 * Math.abs(s),
+		aRo: 0.15 + 0.75 * s,
+		aLf: 1.45 - 0.2 * Math.abs(s),
+		aLo: 0.15 - 0.75 * s,
+		twist: -0.3 * s,
+		hy: -0.22 * s,
+		hp: 0.08,
+		lean: 0.12,
+		lRf: 0.38 * step,
+		lLf: -0.38 * step,
+		lRo: 0.18 * Math.max(0, step),
+		lLo: 0.18 * Math.max(0, -step),
+		x: 0.2 * Math.sin((PI * b) / 4) + 0.04 * s, // медленный дрейф вбок
+		y: hop(b * 2, 0.045) - 0.02,
+		roll: 0.05 * s,
+	});
+};
+
+// Toosie Slide: «правая нога вверх, скольжение; левая вверх, скольжение;
+// крест-накрест», руки согнуты у груди
+const TS_RUP = P({aRf: 1.0, aRo: 0.35, aLf: 1.0, aLo: 0.35, lRf: 0.75, lRo: 0.1, roll: -0.06, lean: 0.06, hp: 0.12, hy: -0.15});
+const TS_SLIDE = P({aRf: 1.0, aRo: 0.35, aLf: 0.7, aLo: 0.7, x: 0.22, lLo: 0.35, roll: 0.1, twist: 0.2, hy: 0.25});
+const TS_CROSS = P({aRf: 1.2, aRo: -0.62, aLf: 1.25, aLo: -0.6, lRo: -0.2, lLo: -0.2, twist: 0.15, lean: 0.1, hp: 0.1});
+const TS_OPEN = P({aRf: 0.5, aRo: 0.7, aLf: 0.5, aLo: 0.7, lRo: 0.25, lLo: 0.25, hp: -0.06});
+const TS_KEYS = [TS_RUP, TS_SLIDE, mirrorPose(TS_RUP), mirrorPose(TS_SLIDE), TS_CROSS, TS_OPEN, mirrorPose(TS_CROSS), TS_OPEN];
+const toosieSlide = (b: number): Pose => {
+	const p = keyed(b, 1, TS_KEYS, 0.5);
+	p.y += hop(b, 0.04) - 0.02;
+	p.lean += 0.05 * (Math.cos(2 * PI * b) + 1) * 0.5;
 	return p;
 };
 
@@ -308,7 +416,13 @@ const PLAN: Segment[] = [
 	{from: 40, move: takeTheL, mirror: true}, // пара 3: Take the L (Fortnite)
 	{from: 60, move: orangeJustice}, // пара 4: Orange Justice (Fortnite) — все трое одинаково
 	{from: END_BEAT, move: finale}, // брейк: поза тройки
-	{from: GROUP_BEAT, move: frightFunk}, // все вместе: Fright Funk (Fortnite), потом и на спавне
+	// все вместе: каждые 16 долей — новый танец, ни один не повторяется
+	{from: GROUP_BEAT, move: frightFunk}, // Fright Funk (Fortnite)
+	{from: GROUP_BEAT + 16, move: gangnam}, // Gangnam Style
+	{from: GROUP_DROP, move: hype}, // дроп: Hype (Fortnite), на нём телепорт на спавн
+	{from: GROUP_DROP + 16, move: defaultDance}, // Default Dance (Fortnite)
+	{from: GROUP_DROP + 32, move: electroShuffle}, // Electro Shuffle (Fortnite)
+	{from: GROUP_DROP + 48, move: toosieSlide}, // Toosie Slide
 	{from: FINAL_BEAT, move: groupFinale},
 ];
 const BLEND = 0.3; // доли на переход между движениями
