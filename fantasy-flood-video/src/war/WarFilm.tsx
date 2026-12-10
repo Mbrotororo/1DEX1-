@@ -4,7 +4,7 @@ import {AbsoluteFill} from 'remotion';
 import {useWarAssets} from './assets';
 import {LineupScene} from './LineupScene';
 import {Sfx} from './Sfx';
-import {TestScene} from './TestScene';
+import {FieldPreview, TestScene} from './TestScene';
 import {SFX} from './testDuel';
 
 export const WAR_FPS = 30;
@@ -33,6 +33,19 @@ export const WarLineup: React.FC = () => {
 			{assets ? (
 				<ThreeCanvas width={WAR_W} height={WAR_H} flat camera={{fov: 40, near: 0.1, far: 900}} gl={{antialias: true}}>
 					<LineupScene assets={assets} />
+				</ThreeCanvas>
+			) : null}
+		</AbsoluteFill>
+	);
+};
+
+export const WarField: React.FC = () => {
+	const assets = useWarAssets();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#000'}}>
+			{assets ? (
+				<ThreeCanvas width={WAR_W} height={WAR_H} flat camera={{fov: 50, near: 0.1, far: 900}} gl={{antialias: true}}>
+					<FieldPreview assets={assets} />
 				</ThreeCanvas>
 			) : null}
 		</AbsoluteFill>

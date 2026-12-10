@@ -4,10 +4,14 @@ import {staticFile, useDelayRender} from 'remotion';
 import {imageTexture} from '../lib/textures';
 import type {FighterAssets} from './Fighter';
 import type {WindAssets} from './Wind';
+import {ANIM_TEX, BLOCK_TEX, buildAtlas, type TexName} from './blocks';
+import type {BattlefieldAssets} from './Battlefield';
 import {MC_GRIP, artFromImage, buildItem, shieldModel, spriteItem, tridentModel, type ItemModel} from './items';
 import {ALL_FIGHTERS, WEAPONS, type WeaponId} from './roster';
 
-export type WarAssets = FighterAssets & WindAssets & {logo: THREE.Texture; letters: THREE.Texture; hwLogoImg: HTMLImageElement; totem: ItemModel; arrow: ItemModel};
+export type WarAssets = FighterAssets &
+	WindAssets &
+	BattlefieldAssets & {snowTex: THREE.Texture} & {logo: THREE.Texture; letters: THREE.Texture; hwLogoImg: HTMLImageElement; totem: ItemModel; arrow: ItemModel};
 
 const loadImage = (src: string) =>
 	new Promise<HTMLImageElement>((resolve, reject) => {
@@ -30,6 +34,23 @@ const normalizeSkin = (img: HTMLImageElement) => {
 	return c as unknown as HTMLImageElement;
 };
 
+// Снежинка: маленький квадрат с мягкими краями
+const flakeTexture = () => {
+	const c = document.createElement('canvas');
+	c.width = 8;
+	c.height = 8;
+	const g = c.getContext('2d')!;
+	g.fillStyle = 'rgba(255,255,255,0.55)';
+	g.fillRect(1, 1, 6, 6);
+	g.fillStyle = '#fff';
+	g.fillRect(2, 2, 4, 4);
+	const tex = new THREE.CanvasTexture(c);
+	tex.magFilter = THREE.NearestFilter;
+	tex.minFilter = THREE.NearestFilter;
+	tex.generateMipmaps = false;
+	return tex;
+};
+
 // Ванильные предметы Minecraft (public/war/mc, npm run war:textures)
 const MC_FILES = ['mace', 'netherite_sword', 'netherite_axe', 'bow', 'arrow', 'totem_of_undying', 'trident', 'shield', 'wind_charge'] as const;
 const GUST = Array.from({length: 12}, (_, i) => `gust_${i}`);
@@ -49,10 +70,18 @@ export const useWarAssets = () => {
 			Promise.all(imageWeapons.map((w) => loadImage(staticFile(`war/weapons/${w}.png`)))),
 			Promise.all(MC_FILES.map((f) => loadImage(staticFile(`war/mc/${f}.png`)))),
 			Promise.all([...GUST, ...SMALL_GUST].map((f) => loadImage(staticFile(`war/mc/${f}.png`)))),
+			Promise.all([...BLOCK_TEX, ...ANIM_TEX].map((f) => loadImage(staticFile(`war/mc/block/${f}.png`)))),
+			Promise.all(['moon', 'sun', 'clouds'].map((f) => loadImage(staticFile(`war/mc/env/${f}.png`)))),
 			loadImage(staticFile('dance/hw-logo.png')),
 			loadImage(staticFile('dance/hw-letters.png')),
 		])
-			.then(([skinImgs, weaponImgs, mcImgs, gustImgs, logo, letters]) => {
+			.then(([skinImgs, weaponImgs, mcImgs, gustImgs, blockImgs, envImgs, logo, letters]) => {
+				const blockImg = Object.fromEntries(BLOCK_TEX.map((f, i) => [f, blockImgs[i]])) as Record<TexName, HTMLImageElement>;
+				const animTex = (i: number) => {
+					const tx = imageTexture(blockImgs[BLOCK_TEX.length + i], true);
+					tx.wrapT = THREE.RepeatWrapping;
+					return tx;
+				};
 				const mc = Object.fromEntries(MC_FILES.map((f, i) => [f, mcImgs[i]])) as Record<(typeof MC_FILES)[number], HTMLImageElement>;
 				const sprite = (f: keyof typeof MC_GRIP, diag = true) => spriteItem(artFromImage(mc[f]), [...MC_GRIP[f]], diag, SPRITE_SCALE);
 				const skins: Record<string, THREE.Texture> = {};
@@ -78,6 +107,14 @@ export const useWarAssets = () => {
 					gust: gustImgs.slice(0, GUST.length).map((im) => imageTexture(im, true)),
 					smallGust: gustImgs.slice(GUST.length).map((im) => imageTexture(im, true)),
 					windCharge: spriteItem(artFromImage(mc.wind_charge), [8, 8], false),
+					atlas: buildAtlas(blockImg),
+					portalTex: animTex(ANIM_TEX.indexOf('nether_portal')),
+					fireTex: animTex(ANIM_TEX.indexOf('campfire_fire')),
+					moon: imageTexture(envImgs[0], true),
+					sun: imageTexture(envImgs[1], true),
+					clouds: imageTexture(envImgs[2], true),
+					flake: flakeTexture(),
+					snowTex: imageTexture(blockImg.snow, true),
 				});
 			})
 			.catch((err) => cancelRender(err));

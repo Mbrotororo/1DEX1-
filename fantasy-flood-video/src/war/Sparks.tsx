@@ -125,9 +125,35 @@ const flashTexture = () => {
 	return tex;
 };
 
-export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
+// Комья снега — кубики с кусочком настоящей текстуры снега (4×4 пикселя из 16×16),
+// как частицы разбитого блока в игре
+const SNOW_MAX = 600;
+const snowChunkMaterial = (map: THREE.Texture | undefined) => {
+	const m = new THREE.MeshLambertMaterial({map: map ?? null, color: map ? '#ffffff' : '#e4ebf6'});
+	m.onBeforeCompile = (sh) => {
+		sh.vertexShader = sh.vertexShader
+			.replace('#include <common>', '#include <common>\nattribute vec2 uvOff;')
+			.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = vMapUv * 0.25 + uvOff;\n#endif');
+	};
+	m.customProgramCacheKey = () => 'snow-chunk';
+	return m;
+};
+
+export const Sparks: React.FC<{bursts: Burst[]; t: number; snowTex?: THREE.Texture}> = ({bursts, t, snowTex}) => {
 	const streakRef = useRef<THREE.InstancedMesh>(null);
 	const bitRef = useRef<THREE.InstancedMesh>(null);
+	const snowRef = useRef<THREE.InstancedMesh>(null);
+	const snowGeo = useMemo(() => {
+		const g = new THREE.BoxGeometry(1, 1, 1);
+		const off = new Float32Array(SNOW_MAX * 2);
+		for (let i = 0; i < SNOW_MAX; i++) {
+			off[i * 2] = Math.floor(((i * 7919) % 13) * 0.999) / 16;
+			off[i * 2 + 1] = Math.floor(((i * 104729) % 13) * 0.999) / 16;
+		}
+		g.setAttribute('uvOff', new THREE.InstancedBufferAttribute(off, 2));
+		return g;
+	}, []);
+	const snowMat = useMemo(() => snowChunkMaterial(snowTex), [snowTex]);
 	const built = useMemo(() => bursts.map((b) => ({b, ps: build(b)})), [bursts]);
 	const geo = useMemo(() => {
 		const g = new THREE.BoxGeometry(1, 1, 1);
@@ -158,9 +184,11 @@ export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
 	useLayoutEffect(() => {
 		const sm = streakRef.current;
 		const bm = bitRef.current;
-		if (!sm || !bm) return;
+		const wm = snowRef.current;
+		if (!sm || !bm || !wm) return;
 		let ns = 0;
 		let nb = 0;
+		let nw = 0;
 		const p = new THREE.Vector3();
 		const v = new THREE.Vector3();
 		const c = new THREE.Color();
@@ -183,6 +211,16 @@ export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
 					sm.setMatrixAt(ns, dummy.matrix);
 					sm.setColorAt(ns, heat(k, c));
 					ns++;
+				} else if (pt.type === 'snow') {
+					if (nw >= SNOW_MAX) continue;
+					dummy.position.copy(p);
+					// упавший ком лежит на снегу и тает
+					if (dummy.position.y < pt.size * 0.5) dummy.position.y = pt.size * 0.5;
+					dummy.rotation.set(a * 6 + pt.size * 40, a * 5, 0);
+					dummy.scale.setScalar(Math.max(0.001, pt.size * (1 - k * k)));
+					dummy.updateMatrix();
+					wm.setMatrixAt(nw, dummy.matrix);
+					nw++;
 				} else {
 					if (nb >= MAX) continue;
 					dummy.position.copy(p);
@@ -193,7 +231,6 @@ export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
 					bm.setMatrixAt(nb, dummy.matrix);
 					if (pt.type === 'crit') c.setRGB(1, 0.92, 0.7).multiplyScalar(1.6 - k);
 					else if (pt.type === 'chip') c.set('#8a6038');
-					else if (pt.type === 'snow') c.setRGB(0.86, 0.9, 0.97).multiplyScalar(0.8 + 0.25 * ((pt.size * 1000) % 1));
 					else
 						c.setRGB(0.35, 0.85, 1)
 							.lerp(new THREE.Color(0.75, 0.45, 1), k)
@@ -205,6 +242,8 @@ export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
 		}
 		sm.count = ns;
 		bm.count = nb;
+		wm.count = nw;
+		wm.instanceMatrix.needsUpdate = true;
 		sm.instanceMatrix.needsUpdate = true;
 		bm.instanceMatrix.needsUpdate = true;
 		if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
@@ -215,6 +254,7 @@ export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
 		<group>
 			<instancedMesh ref={streakRef} args={[geo, add, MAX]} frustumCulled={false} />
 			<instancedMesh ref={bitRef} args={[cube, bitMat, MAX]} frustumCulled={false} />
+			<instancedMesh ref={snowRef} args={[snowGeo, snowMat, SNOW_MAX]} frustumCulled={false} />
 			{flashMats.map((mat, i) => {
 				const f = flashes[i];
 				if (!f) return null;

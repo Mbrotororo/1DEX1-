@@ -13,6 +13,47 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'war', 'mc');
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 
+export const BLOCKS = [
+	'snow',
+	'grass_block_snow',
+	'dirt',
+	'coarse_dirt',
+	'stone',
+	'cobblestone',
+	'mossy_cobblestone',
+	'andesite',
+	'gravel',
+	'stone_bricks',
+	'cracked_stone_bricks',
+	'chiseled_stone_bricks',
+	'polished_andesite',
+	'deepslate_bricks',
+	'spruce_log',
+	'spruce_log_top',
+	'spruce_leaves',
+	'spruce_planks',
+	'obsidian',
+	'crying_obsidian',
+	'nether_portal',
+	'netherrack',
+	'crimson_nylium',
+	'crimson_nylium_side',
+	'magma',
+	'packed_ice',
+	'ice',
+	'blue_ice',
+	'powder_snow',
+	'campfire_fire',
+	'campfire_log_lit',
+	'campfire_log',
+	'glowstone',
+	'lantern',
+	'gold_block',
+	'polished_blackstone_bricks',
+	'blackstone',
+	'blackstone_top',
+];
+
 // путь в клиенте -> имя файла в public/war/mc
 export const MC_TEXTURES = {
 	'assets/minecraft/textures/item/mace.png': 'mace.png',
@@ -27,6 +68,12 @@ export const MC_TEXTURES = {
 	// вихрь при взрыве заряда ветра: 12 кадров большого и 7 малого
 	...Object.fromEntries(Array.from({length: 12}, (_, i) => [`assets/minecraft/textures/particle/gust_${i}.png`, `gust_${i}.png`])),
 	...Object.fromEntries(Array.from({length: 7}, (_, i) => [`assets/minecraft/textures/particle/small_gust_${i}.png`, `small_gust_${i}.png`])),
+	// блоки поля боя: снег, камень, ели, постамент, портал FunTime, костры
+	...Object.fromEntries(BLOCKS.map((b) => [`assets/minecraft/textures/block/${b}.png`, `block/${b}.png`])),
+	// небо: луна, солнце и облака игры
+	'assets/minecraft/textures/environment/celestial/moon/full_moon.png': 'env/moon.png',
+	'assets/minecraft/textures/environment/celestial/sun.png': 'env/sun.png',
+	'assets/minecraft/textures/environment/clouds.png': 'env/clouds.png',
 };
 
 const exists = (p) =>
@@ -88,6 +135,7 @@ if (missing.length === 0) {
 			failed++;
 			continue;
 		}
+		await mkdir(dirname(join(OUT, MC_TEXTURES[n])), {recursive: true});
 		await writeFile(join(OUT, MC_TEXTURES[n]), files[n]);
 		console.log(`  ${MC_TEXTURES[n]}`);
 	}

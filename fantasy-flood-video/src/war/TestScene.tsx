@@ -8,6 +8,9 @@ import {FlashLights, Sparks} from './Sparks';
 import {droppedAt, hurtAt, matsAt} from './stage';
 import {ACTORS, BURSTS, CHARGES, GUSTS} from './testDuel';
 import {Wind} from './Wind';
+import {Battlefield, FieldLights, type Mood} from './Battlefield';
+
+const MOOD: Mood = {dawn: 0, portal: 1, snow: 0.6, aurora: 1};
 
 // Проверочная сцена: два поединка на снегу (см. testDuel.ts)
 export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
@@ -22,15 +25,8 @@ export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 	});
 	return (
 		<>
-			<color attach="background" args={['#1c2740']} />
-			<fog attach="fog" args={['#1c2740', 9, 26]} />
-			<hemisphereLight args={['#b8d0ff', '#3a4660', 0.75 * Math.PI]} />
-			<directionalLight position={[-4, 7, 5]} intensity={1.25 * Math.PI} color="#fff2e0" />
-			<directionalLight position={[5, 3, -4]} intensity={0.45 * Math.PI} color="#7fa8ff" />
-			<mesh rotation={[-Math.PI / 2, 0, 0]}>
-				<planeGeometry args={[80, 80]} />
-				<meshLambertMaterial color="#aebdcc" />
-			</mesh>
+			<FieldLights mood={MOOD} />
+			<Battlefield t={t} assets={assets} mood={MOOD} cam={camera.position} />
 			{ACTORS.map((a) => {
 				const drop = droppedAt(a, t);
 				return (
@@ -41,8 +37,36 @@ export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 				);
 			})}
 			<Wind gusts={GUSTS} charges={CHARGES} t={t} assets={assets} />
-			<Sparks bursts={BURSTS} t={t} />
+			<Sparks bursts={BURSTS} t={t} snowTex={assets.snowTex} />
 			<FlashLights bursts={BURSTS} t={t} />
+		</>
+	);
+};
+
+// Обзор поля боя с нескольких точек (кадр = точка), для проверки мира
+const VIEWS: [number, number, number, number, number, number][] = [
+	[0, 30, 75, 0, 2, 10],
+	[24, 9, 2, 0, 4, -18],
+	[-10, 5, 40, 0, 4, 56],
+	[0, 3, 12, 0, 1.5, 0],
+	[-30, 14, -10, 10, 0, 20],
+	[5, 2.2, -5, -6, 4, -24],
+];
+export const FieldPreview: React.FC<{assets: WarAssets; dawn?: number}> = ({assets, dawn = 0}) => {
+	const frame = useCurrentFrame();
+	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+	const v = VIEWS[frame % VIEWS.length];
+	const mood: Mood = {dawn: frame >= VIEWS.length ? 1 : dawn, portal: 1, snow: 0.6, aurora: 1};
+	useLayoutEffect(() => {
+		camera.position.set(v[0], v[1], v[2]);
+		camera.lookAt(v[3], v[4], v[5]);
+		camera.fov = 50;
+		camera.updateProjectionMatrix();
+	});
+	return (
+		<>
+			<FieldLights mood={mood} />
+			<Battlefield t={frame / 30} assets={assets} mood={mood} cam={camera.position} />
 		</>
 	);
 };
