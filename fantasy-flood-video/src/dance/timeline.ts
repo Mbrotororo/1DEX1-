@@ -1,6 +1,6 @@
 // Тайминг ролика в долях трека и камера.
 import * as THREE from 'three';
-import {BEAT, DROP_BEAT, END_BEAT, GROUP_BEAT, GROUP_DROP, PAIR_BEATS, PC_FROM_BEAT, PC_TO_BEAT, beatTime} from './config';
+import {BEAT, DROP_BEAT, END_BEAT, GROUP_BEAT, GROUP_DROP, PAIR_BEATS, PC_FROM_BEAT, PC_TO_BEAT, SPAWN_BEAT, beatTime} from './config';
 
 export const beatAt = (t: number) => t / BEAT;
 const frac = (v: number) => v - Math.floor(v);
@@ -27,6 +27,7 @@ export const isKick = (beat: number) => {
 	if (i === GROUP_BEAT) return true;
 	if (i > GROUP_BEAT && i < 100) return i % 4 === 0;
 	if (i >= 104 && i <= 106) return true;
+	if (i === 170 || i === 171) return false; // тишина перед концом
 	return i >= GROUP_DROP;
 };
 
@@ -68,6 +69,7 @@ export const flashAt = (t: number) => {
 	hit(END_BEAT, 0.6, 0.6);
 	hit(GROUP_BEAT, 1, 0.6);
 	hit(GROUP_DROP, 0.9, 0.5);
+	hit(SPAWN_BEAT, 1, 0.7); // телепорт на спавн
 	return Math.min(1, v);
 };
 
@@ -112,7 +114,21 @@ const SHOTS: Shot[] = [
 	{from: 86, to: 98, az: [0.1, -0.14], dist: [13.6, 13.0], y: [4.8, 4.1], ty: [1.35, 1.4], tz: [-1, -1], fov: [39, 39], ease: easeInOut},
 	{from: 98, to: GROUP_DROP, az: [-0.14, -0.04], dist: [13.0, 12.2], y: [4.1, 3.6], ty: [1.4, 1.45], tz: [-1, -1], fov: [39, 38.5]},
 	// второй дроп: склейка чуть ниже и ближе, медленный облёт
-	{from: GROUP_DROP, to: 116, az: [0.06, 0.16], dist: [11.2, 11.8], y: [2.9, 3.3], ty: [1.55, 1.55], tz: [-1, -1], fov: [40, 40]},
+	{from: GROUP_DROP, to: SPAWN_BEAT, az: [0.06, 0.16], dist: [11.2, 11.8], y: [2.9, 3.3], ty: [1.55, 1.55], tz: [-1, -1], fov: [40, 40]},
+	// спавн: все появляются из лучей портала
+	{from: SPAWN_BEAT, to: 120, az: [0.05, 0.12], dist: [12.5, 13.5], y: [2.6, 3.2], ty: [2.0, 2.2], tz: [-1.2, -1.2], fov: [42, 41]},
+	// кран вверх и назад: открывается весь спавн — лиса, надпись, ёлка
+	{from: 120, to: 128, az: [0.12, 0.3], dist: [13.5, 30], y: [3.2, 13], ty: [2.2, 12], tz: [-1.2, -14], fov: [41, 48], ease: easeInOut},
+	// облёт слева
+	{from: 128, to: 136, az: [-0.5, -0.2], dist: [17, 15], y: [5.5, 3.8], ty: [2.4, 1.9], tz: [-1.2, -1.2], fov: [40, 40], ease: easeInOut},
+	// низкий план, проезд вдоль первого ряда
+	{from: 136, to: 144, az: [0.32, -0.3], dist: [10.8, 10.4], y: [1.2, 1.4], ty: [2.3, 2.3], tz: [-0.8, -0.8], fov: [44, 44]},
+	// сверху справа
+	{from: 144, to: 152, az: [0.62, 0.28], dist: [18, 16], y: [8, 5.8], ty: [1.6, 1.8], tz: [-1.2, -1.2], fov: [40, 40], ease: easeInOut},
+	// фронтальный наезд
+	{from: 152, to: 160, az: [-0.12, 0.1], dist: [16, 13.8], y: [3.6, 3.1], ty: [2.0, 2.0], tz: [-1.2, -1.2], fov: [40, 40]},
+	// финал: пролёт титулов, общая поза, лёгкий отъезд
+	{from: 160, to: 174, az: [0.06, -0.04], dist: [14.6, 18], y: [3.3, 3.0], ty: [2.0, 5.2], tz: [-1.2, -1.2], fov: [40, 44], ease: easeInOut},
 ];
 
 export type CameraState = {position: THREE.Vector3; quaternion: THREE.Quaternion; fov: number};
@@ -139,7 +155,7 @@ export const cameraAt = (t: number): CameraState => {
 	const kick = kickPulse(t);
 	fov -= kick * 0.9;
 	let shake = 0;
-	for (const p of [DROP_BEAT, ...PAIR_BEATS.slice(1), GROUP_BEAT, GROUP_DROP]) {
+	for (const p of [DROP_BEAT, ...PAIR_BEATS.slice(1), GROUP_BEAT, GROUP_DROP, SPAWN_BEAT]) {
 		const d = (b - p) * BEAT;
 		if (d >= 0 && d < 0.6) shake = Math.max(shake, Math.exp(-d * 7));
 	}

@@ -2,7 +2,7 @@ import {ThreeCanvas} from '@remotion/three';
 import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, interpolate, staticFile, useCurrentFrame, useDelayRender} from 'remotion';
 import {imageTexture} from '../lib/textures';
-import {DANCE_DURATION_S, DANCE_FPS, DANCE_HEIGHT, DANCE_WIDTH, ME, MUSIC_FILE, MUSIC_VOLUME, PAIRS} from './config';
+import {DANCE_DURATION_S, DANCE_FPS, DANCE_HEIGHT, DANCE_WIDTH, ME, MUSIC_FILE, MUSIC_VOLUME, NEW_FRIENDS, PAIRS} from './config';
 import {DanceScene, type DanceAssets} from './DanceScene';
 import {flashAt, kickPulse} from './timeline';
 
@@ -33,7 +33,7 @@ const useAssets = () => {
 	const [handle] = useState(() => delayRender('Загрузка скинов и логотипа'));
 
 	useEffect(() => {
-		const files = [ME.skin, ...PAIRS.flatMap((p) => [p[0].skin, p[1].skin]), 'dance/hw-logo.png', 'dance/hw-letters.png'];
+		const files = [ME.skin, ...PAIRS.flatMap((p) => [p[0].skin, p[1].skin]), ...NEW_FRIENDS.map((f) => f.skin), 'dance/hw-logo.png', 'dance/hw-letters.png'];
 		Promise.all(files.map((f) => loadImage(staticFile(f))))
 			.then((imgs) => {
 				const skin = (img: HTMLImageElement) => imageTexture(normalizeSkin(img) as HTMLImageElement, true);
@@ -41,6 +41,7 @@ const useAssets = () => {
 				setAssets({
 					me: skin(imgs[0]),
 					friends,
+					extra: NEW_FRIENDS.map((_, i) => skin(imgs[1 + PAIRS.length * 2 + i])),
 					logo: imageTexture(imgs[imgs.length - 2], false),
 					letters: imageTexture(imgs[imgs.length - 1], false),
 				});

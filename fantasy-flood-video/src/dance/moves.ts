@@ -302,13 +302,13 @@ type Segment = {
 
 // На каждую пару — свой танец: смена пары = смена танца
 const PLAN: Segment[] = [
-	{from: 0, move: groove, mirror: true}, // вступление до дропа
-	{from: DROP_BEAT, move: floss, mirror: true}, // пара 1: Флосс (Fortnite)
+	{from: 0, move: groove}, // вступление до дропа
+	{from: DROP_BEAT, move: floss}, // пара 1: Флосс (Fortnite) — все трое одинаково
 	{from: 20, move: griddy}, // пара 2: Гридди (TikTok)
 	{from: 40, move: takeTheL, mirror: true}, // пара 3: Take the L (Fortnite)
-	{from: 60, move: orangeJustice, mirror: true}, // пара 4: Orange Justice (Fortnite)
+	{from: 60, move: orangeJustice}, // пара 4: Orange Justice (Fortnite) — все трое одинаково
 	{from: END_BEAT, move: finale}, // брейк: поза тройки
-	{from: GROUP_BEAT, move: frightFunk}, // все девять: Fright Funk (Fortnite)
+	{from: GROUP_BEAT, move: frightFunk}, // все вместе: Fright Funk (Fortnite), потом и на спавне
 	{from: FINAL_BEAT, move: groupFinale},
 ];
 const BLEND = 0.3; // доли на переход между движениями

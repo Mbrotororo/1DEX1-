@@ -1,15 +1,15 @@
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
-import {GROUP_DROP, TITLES, beatTime, type Title} from './config';
+import {FINAL_BEAT, TITLES, beatTime, type Title} from './config';
 import {titleTexture} from './textures';
 import {easeIn} from './timeline';
 
 // Пролёт всех титулов с картинки: два ряда плывут навстречу друг другу —
 // нижний перед танцорами (на уровне ног, лица не закрывает), верхний сзади
-// над головами. Всего 3 секунды, в самом конце — со второго дропа общего танца.
-// Над игроками титулов больше нет — только этот пролёт.
+// над головами. Всего 3 секунды, в самом конце ролика — на спавне, перед
+// общей финальной позой. Над игроками титулов нет — только этот пролёт.
 
-export const PARADE_FROM = beatTime(GROUP_DROP);
+export const PARADE_FROM = beatTime(FINAL_BEAT) - 2.6;
 export const PARADE_LEN = 3;
 
 type Row = {titles: Title[]; z: number; y: number; width: number; gap: number; travel: [number, number]};
@@ -19,17 +19,17 @@ const ROWS: Row[] = [
 		titles: [TITLES.GLADIATOR, TITLES.NO_LIFE, TITLES.RICH_MAN, TITLES.ETERNAL, TITLES.EXPHUNTER, TITLES.BOSS_SLAYER],
 		z: 1.5,
 		y: 0.6,
-		width: 1.75,
-		gap: 0.35,
-		travel: [-3.4, 3.4], // слева направо
+		width: 2.0,
+		gap: 0.45,
+		travel: [-4.2, 4.2], // слева направо
 	},
 	{
 		titles: [TITLES.EGGHUNTER, TITLES.CASHFLOW, TITLES.TOP_ONE, TITLES.KILLER, TITLES.OLIGARCH],
-		z: -3.2,
-		y: 3.95,
-		width: 1.95,
-		gap: 0.45,
-		travel: [3.4, -3.4], // справа налево
+		z: -4.2,
+		y: 4.1,
+		width: 2.2,
+		gap: 0.5,
+		travel: [4.2, -4.2], // справа налево
 	},
 ];
 

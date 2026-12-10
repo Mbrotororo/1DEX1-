@@ -3,21 +3,41 @@ import React, {useLayoutEffect, useMemo} from 'react';
 import * as THREE from 'three';
 import {useCurrentFrame} from 'remotion';
 import {Burst} from '../scene/Particles';
-import {BEAT, DANCE_FPS, DROP_BEAT, END_BEAT, GROUP_BEAT, GROUP_DROP, GROUP_SPOTS, ME, PAIRS, PAIR_BEATS, PC_FROM_BEAT, PC_TO_BEAT, SANTA_HATS, SLOT_X, SLOT_Z, beatTime} from './config';
+import {
+	BEAT,
+	DANCE_FPS,
+	DROP_BEAT,
+	END_BEAT,
+	GROUP_BEAT,
+	GROUP_DROP,
+	GROUP_SPOTS,
+	ME,
+	NEW_FRIENDS,
+	PAIRS,
+	PAIR_BEATS,
+	PC_FROM_BEAT,
+	PC_TO_BEAT,
+	SANTA_HATS,
+	SLOT_X,
+	SLOT_Z,
+	SPAWN_BEAT,
+	SPAWN_SPOTS,
+	SPAWN_SPOTS_NEW,
+	beatTime,
+} from './config';
 import {Dancer} from './Dancer';
 import {CubeMorph, HwLogo, SHOW_NEW_AT, type LogoAssets} from './Logo';
 import {NEUTRAL, dancerPose, mixPose, type Pose} from './moves';
 import {Pc} from './Pc';
 import {Spheres} from './Spheres';
+import {SPAWN_FOG, SpawnWorld} from './Spawn';
+import {hash3} from '../lib/rng';
 import {TitleParade} from './TitleParade';
-import {beatAt, cameraAt, easeIn, isNeon, kickPulse, pairIndex, smooth} from './timeline';
+import {beatAt, cameraAt, easeIn, easeOut, isNeon, kickPulse, pairIndex, smooth} from './timeline';
 import {Backdrop, Bokeh, Floor, Gifts, NeonStage, Sky, Snow, Trees} from './World';
 import {radialTexture} from './textures';
 
-export type DanceAssets = LogoAssets & {
-	me: THREE.Texture;
-	friends: [THREE.Texture, THREE.Texture][];
-};
+export type DanceAssets = LogoAssets & {me: THREE.Texture; friends: [THREE.Texture, THREE.Texture][]; extra: THREE.Texture[]};
 
 const AIR_POSE: Pose = {...NEUTRAL, aRo: 2.55, aLo: 2.55, aRf: 0.2, aLf: 0.2, lRf: 0.35, lLf: -0.25, hp: -0.25};
 
@@ -73,28 +93,69 @@ const groupFriendState = (beat: number, pair: number, j: number) => {
 	if (pair === PAIRS.length - 1) {
 		// пара 4 уже на сцене — прыжок дугой со своего места
 		const k = smooth(u);
-		return {
-			x: side * SLOT_X + (sx - side * SLOT_X) * k,
-			y: 4 * 1.15 * u * (1 - u),
-			z: SLOT_Z + (sz - SLOT_Z) * k,
-			spin: 0,
-			squash: 1,
-			air: Math.min(1, u * 3),
-		};
+		return {x: side * SLOT_X + (sx - side * SLOT_X) * k, y: 4 * 1.15 * u * (1 - u), z: SLOT_Z + (sz - SLOT_Z) * k, spin: 0, squash: 1, air: Math.min(1, u * 3)};
 	}
 	return {x: sx, y: GROUP_FALL_H * (1 - u * u), z: sz, spin: (1 - u) * (1 - u) * Math.PI * 2 * side, squash: 1, air: 1};
 };
 
-type Drawn = {
-	key: string;
-	skin: THREE.Texture;
-	slim: boolean;
-	pose: Pose;
-	pos: [number, number, number];
-	scale: number;
-	squash: number;
-	seed: number;
+// Телепорт на спавн: перед SPAWN_BEAT все вытягиваются в тонкий луч и
+// исчезают во вспышке, на спавне — вырастают из луча на своих местах
+const TP_OUT = 0.7; // доли
+const TP_IN = 0.8;
+const teleport = (beat: number) => {
+	if (beat < SPAWN_BEAT - TP_OUT) return {k: 1, squash: 1, lift: 0};
+	if (beat < SPAWN_BEAT) {
+		const u = easeIn((beat - SPAWN_BEAT + TP_OUT) / TP_OUT);
+		return {k: 1 - 0.78 * u, squash: 1 + 2.4 * u, lift: 0.5 * u};
+	}
+	const u = (beat - SPAWN_BEAT) / TP_IN;
+	if (u >= 1) return {k: 1, squash: 1, lift: 0};
+	const e = easeOut(u);
+	return {k: 0.22 + 0.78 * e, squash: 1 + 2.4 * (1 - e) - 0.12 * Math.sin(u * Math.PI), lift: 0.5 * (1 - e)};
 };
+
+// Фиолетовые частицы портала вокруг каждого, кто телепортируется
+const PORTAL = ['#b04cff', '#e08cff', '#ffffff', '#7a3cff'];
+const PER_CENTER = 40;
+const PortalSwirl: React.FC<{t: number; centers: [number, number, number][]; on: number}> = ({t, centers, on}) => {
+	const tex = useMemo(() => radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64, 0.25), []);
+	const geo = useMemo(() => {
+		const g = new THREE.BufferGeometry();
+		const n = 16 * PER_CENTER;
+		g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+		const col = new Float32Array(n * 3);
+		const c = new THREE.Color();
+		for (let i = 0; i < n; i++) {
+			c.set(PORTAL[Math.floor(hash3(i, 3, 1, 5) * PORTAL.length)]);
+			col.set([c.r, c.g, c.b], i * 3);
+		}
+		g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+		return g;
+	}, []);
+	const mat = useMemo(() => new THREE.PointsMaterial({size: 0.24, map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}), [tex]);
+	mat.opacity = on;
+	useLayoutEffect(() => {
+		const a = geo.getAttribute('position') as THREE.BufferAttribute;
+		centers.forEach((c, ci) => {
+			for (let j = 0; j < PER_CENTER; j++) {
+				const i = ci * PER_CENTER + j;
+				const h1 = hash3(i, 1, 0, 7);
+				const h2 = hash3(i, 2, 0, 7);
+				const h3 = hash3(i, 3, 0, 7);
+				const ang = h1 * Math.PI * 2 + t * (3 + h2 * 2.5);
+				const r = 0.5 + h2 * 0.45;
+				const y = ((h3 + t * (0.7 + h1 * 0.6)) % 1) * 2.7;
+				a.setXYZ(i, c[0] + Math.cos(ang) * r, c[1] + y, c[2] + Math.sin(ang) * r);
+			}
+		});
+		a.needsUpdate = true;
+		geo.setDrawRange(0, centers.length * PER_CENTER);
+	}, [t, centers, geo]);
+	if (on <= 0.01) return null;
+	return <points geometry={geo} material={mat} frustumCulled={false} />;
+};
+
+type Drawn = {key: string; skin: THREE.Texture; slim: boolean; pose: Pose; pos: [number, number, number]; scale: number; squash: number; seed: number};
 
 export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 	const frame = useCurrentFrame();
@@ -123,8 +184,9 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 	const heavy = smooth((beat - GROUP_BEAT + 0.5) / 6);
 
 	const fog = useMemo(() => new THREE.FogExp2('#0d2433', 0.03), []);
-	fog.color.set(neon ? '#090a1c' : '#0f2a3a');
-	fog.density = neon ? 0.05 : 0.028 + heavy * 0.005;
+	const spawnFog = beat >= SPAWN_BEAT;
+	fog.color.set(spawnFog ? SPAWN_FOG : neon ? '#090a1c' : '#0f2a3a');
+	fog.density = spawnFog ? 0.0105 : neon ? 0.05 : 0.028 + heavy * 0.005;
 	useLayoutEffect(() => {
 		scene.fog = fog;
 	}, [scene, fog]);
@@ -158,26 +220,41 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 				});
 			});
 		}
-	} else {
-		// все девять
+	} else if (beat < SPAWN_BEAT) {
+		// все девять на сцене
 		PAIRS.forEach((pair, n) =>
 			([0, 1] as const).forEach((j) => {
 				const g = groupFriendState(beat, n, j);
 				let p = poses[j === 0 ? 0 : 2];
 				if (g.air > 0) p = mixPose(p, AIR_POSE, g.air);
-				drawn.push({
-					key: `${n}-${j}`,
-					skin: assets.friends[n][j],
-					slim: pair[j].slim,
-					pose: {...p, yaw: p.yaw + g.spin},
-					pos: [g.x, g.y, g.z],
-					scale: 1,
-					squash: g.squash,
-					seed: 3 + n * 2 + j,
-				});
+				drawn.push({key: `${n}-${j}`, skin: assets.friends[n][j], slim: pair[j].slim, pose: {...p, yaw: p.yaw + g.spin}, pos: [g.x, g.y, g.z], scale: 1, squash: g.squash, seed: 3 + n * 2 + j});
 			}),
 		);
+	} else {
+		// спавн: все девять и ещё четверо
+		PAIRS.forEach((pair, n) =>
+			([0, 1] as const).forEach((j) => {
+				const [x, z] = SPAWN_SPOTS[n][j];
+				drawn.push({key: `s${n}-${j}`, skin: assets.friends[n][j], slim: pair[j].slim, pose: poses[j === 0 ? 0 : 2], pos: [x, 0, z], scale: 1, squash: 1, seed: 3 + n * 2 + j});
+			}),
+		);
+		NEW_FRIENDS.forEach((f, i) => {
+			const [x, z] = SPAWN_SPOTS_NEW[i];
+			drawn.push({key: `n${i}`, skin: assets.extra[i], slim: f.slim, pose: poses[i % 2 === 0 ? 0 : 2], pos: [x, 0, z], scale: 1, squash: 1, seed: 20 + i});
+		});
 	}
+	// телепорт: вытягивание в луч и появление
+	const tp = teleport(beat);
+	if (tp.k !== 1 || tp.squash !== 1) {
+		for (const d of drawn) {
+			d.scale *= tp.k;
+			d.squash *= tp.squash;
+			d.pos = [d.pos[0], d.pos[1] + tp.lift, d.pos[2]];
+		}
+	}
+	const onSpawn = beat >= SPAWN_BEAT;
+	const portalOn = beat < SPAWN_BEAT ? smooth((beat - SPAWN_BEAT + 1.3) / 1.0) : 1 - smooth((beat - SPAWN_BEAT - 0.4) / 1.2);
+	const portalCenters = drawn.map((d) => [d.pos[0], 0, d.pos[2]] as [number, number, number]);
 	const hatSway = (d: Drawn) => Math.sin(t * 7 + d.seed) * 0.5 + d.pose.roll * 1.5;
 
 	// облачка при смене пар
@@ -187,34 +264,46 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 			{at: beatTime(pb + FALL_BEATS), origin: [side * SLOT_X, 0.1, SLOT_Z] as [number, number, number], seed: 600 + i * 10 + side, colors: i === 1 ? NEON_POOF : SNOW_POOF, shape: 'ring' as const},
 		]),
 	);
-	// снежные кольца там, где все приземляются на удар
-	GROUP_SPOTS.forEach((pair, n) =>
-		pair.forEach(([x, z], j) =>
-			bursts.push({at: beatTime(GROUP_BEAT), origin: [x, 0.1, z], seed: 700 + n * 10 + j, colors: SNOW_POOF, shape: 'ring' as const}),
-		),
+	// кольца портала там, где все появляются на спавне
+	[...SPAWN_SPOTS.flat(), ...SPAWN_SPOTS_NEW, [0, 0] as [number, number]].forEach(([x, z], i) =>
+		bursts.push({at: beatTime(SPAWN_BEAT) + 0.05, origin: [x, 0.1, z], seed: 900 + i, colors: NEON_POOF, shape: 'ring' as const}),
 	);
+	// снежные кольца там, где все приземляются на удар
+	GROUP_SPOTS.forEach((pair, n) => pair.forEach(([x, z], j) => bursts.push({at: beatTime(GROUP_BEAT), origin: [x, 0.1, z], seed: 700 + n * 10 + j, colors: SNOW_POOF, shape: 'ring' as const})));
 
 	return (
 		<>
-			<Sky t={t} dim={neon ? 0.35 : intro} />
-			<hemisphereLight args={['#bfe3ff', '#1a2a3a', (0.55 * bright + 0.12) * Math.PI]} />
-			<directionalLight position={[-3, 7, 6]} color="#d8ecff" intensity={(1.05 * bright + 0.18 + neon * 0.32 + k * 0.12) * Math.PI} />
-			{/* тёплый свет от логотипа */}
-			<pointLight position={[0, 4.5, -5]} color="#ff9a4a" intensity={(1.3 * bright + 0.2) * (1 + k * 0.4)} distance={16} decay={1} />
-			{/* контровой неон */}
-			<directionalLight position={[-6, 3, -5]} color="#b45cff" intensity={(0.35 + neon * 1.6) * Math.PI} />
-			<directionalLight position={[6, 3, -5]} color="#43d9ff" intensity={(0.3 + neon * 1.4) * Math.PI} />
+			{onSpawn ? (
+				<>
+					{/* новогодний спавн днём: ровный белый свет */}
+					<hemisphereLight args={['#ffffff', '#b9c6d3', 1.05 * Math.PI]} />
+					<directionalLight position={[-4, 9, 7]} color="#ffffff" intensity={(1.25 + k * 0.1) * Math.PI} />
+					<SpawnWorld t={t} logo={assets.logo} />
+				</>
+			) : (
+				<>
+					<Sky t={t} dim={neon ? 0.35 : intro} />
+					<hemisphereLight args={['#bfe3ff', '#1a2a3a', (0.55 * bright + 0.12) * Math.PI]} />
+					<directionalLight position={[-3, 7, 6]} color="#d8ecff" intensity={(1.05 * bright + 0.18 + neon * 0.32 + k * 0.12) * Math.PI} />
+					{/* тёплый свет от логотипа */}
+					<pointLight position={[0, 4.5, -5]} color="#ff9a4a" intensity={(1.3 * bright + 0.2) * (1 + k * 0.4)} distance={16} decay={1} />
+					{/* контровой неон */}
+					<directionalLight position={[-6, 3, -5]} color="#b45cff" intensity={(0.35 + neon * 1.6) * Math.PI} />
+					<directionalLight position={[6, 3, -5]} color="#43d9ff" intensity={(0.3 + neon * 1.4) * Math.PI} />
 
-			<Floor t={t} neon={neon} />
-			<Backdrop />
-			<Trees t={t} />
-			<Gifts />
-			<HwLogo t={t} assets={assets} dim={neon ? 0.5 : intro} />
-			<CubeMorph t={t} assets={assets} />
-			<Pc t={t} screen={assets.logo} showAt={SHOW_NEW_AT} />
-			<Spheres t={t} />
-			<NeonStage t={t} on={neon} low={beat >= PC_FROM_BEAT && beat < PC_TO_BEAT + 3} />
+					<Floor t={t} neon={neon} />
+					<Backdrop />
+					<Trees t={t} />
+					<Gifts />
+					<HwLogo t={t} assets={assets} dim={neon ? 0.5 : intro} />
+					<CubeMorph t={t} assets={assets} />
+					<Pc t={t} screen={assets.logo} showAt={SHOW_NEW_AT} />
+					<Spheres t={t} />
+					<NeonStage t={t} on={neon} low={beat >= PC_FROM_BEAT && beat < PC_TO_BEAT + 3} />
+				</>
+			)}
 			<Snow t={t} heavy={heavy} />
+			<PortalSwirl t={t} centers={portalCenters} on={portalOn} />
 
 			{/* тени */}
 			{drawn.map((d) => (
@@ -226,19 +315,7 @@ export const DanceScene: React.FC<{assets: DanceAssets}> = ({assets}) => {
 
 			{/* я в центре и друзья */}
 			{drawn.map((d) => (
-				<Dancer
-					key={d.key}
-					skin={d.skin}
-					slim={d.slim}
-					pose={d.pose}
-					position={d.pos}
-					scale={d.scale}
-					squash={d.squash}
-					glow={glow}
-					glowColor={glowColor}
-					hat={SANTA_HATS}
-					hatSway={hatSway(d)}
-				/>
+				<Dancer key={d.key} skin={d.skin} slim={d.slim} pose={d.pose} position={d.pos} scale={d.scale} squash={d.squash} glow={glow} glowColor={glowColor} hat={SANTA_HATS} hatSway={hatSway(d)} />
 			))}
 
 			{/* пролёт всех титулов в конце */}
