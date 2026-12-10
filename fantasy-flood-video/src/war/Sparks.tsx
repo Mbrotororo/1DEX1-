@@ -9,7 +9,8 @@ import {mulberry32} from '../lib/rng';
 //  armor  — удар по броне: искры веером от брони + крит-частицы Minecraft
 //  shield — удар в щит: искры + щепки
 //  magic  — зачарованное оружие: голубые «магические криты»
-export type BurstKind = 'clash' | 'armor' | 'shield' | 'magic';
+//  smash  — удар булавой с высоты: снег кольцом во все стороны
+export type BurstKind = 'clash' | 'armor' | 'shield' | 'magic' | 'smash';
 export type Burst = {t: number; pos: THREE.Vector3; dir: THREE.Vector3; kind: BurstKind; power?: number; seed: number};
 
 const G = 15; // гравитация искр, блоков/с²
@@ -18,17 +19,18 @@ const LIFE = 1.0; // сколько живёт вспышка целиком
 type Particle = {
 	v: THREE.Vector3; // начальная скорость
 	life: number;
-	type: 'streak' | 'crit' | 'chip' | 'magic';
+	type: 'streak' | 'crit' | 'chip' | 'magic' | 'snow';
 	size: number;
 	drag: number;
 	grav: number;
 };
 
-const recipe: Record<BurstKind, {streak: number; crit: number; chip: number; magic: number; cone: number; speed: [number, number]; flash: number}> = {
+const recipe: Record<BurstKind, {streak: number; crit: number; chip: number; magic: number; snow?: number; cone: number; speed: [number, number]; flash: number}> = {
 	clash: {streak: 70, crit: 10, chip: 0, magic: 0, cone: 1.6, speed: [4, 12], flash: 1.3},
 	armor: {streak: 38, crit: 16, chip: 0, magic: 0, cone: 0.9, speed: [3, 9], flash: 0.8},
 	shield: {streak: 34, crit: 0, chip: 14, magic: 0, cone: 1.0, speed: [3, 9], flash: 0.9},
 	magic: {streak: 0, crit: 0, chip: 0, magic: 26, cone: 1.4, speed: [1.2, 3.5], flash: 0},
+	smash: {streak: 0, crit: 0, chip: 0, magic: 0, snow: 110, cone: 1.35, speed: [2.5, 8], flash: 0},
 };
 
 // случайное направление в конусе вокруг dir
@@ -68,6 +70,13 @@ const build = (b: Burst): Particle[] => {
 	for (let i = 0; i < r.magic; i++) {
 		inCone(new THREE.Vector3(0, 1, 0).add(dir).normalize(), 1.4, rnd, d);
 		list.push({v: d.clone().multiplyScalar(r.speed[0] + (r.speed[1] - r.speed[0]) * rnd()), life: 0.6 + 0.5 * rnd(), type: 'magic', size: 0.05 + 0.05 * rnd(), drag: 2.5, grav: -0.6});
+	}
+	// снег из-под булавы: кольцом в стороны и вверх, крупные и мелкие комья
+	for (let i = 0; i < Math.round((r.snow ?? 0) * pw); i++) {
+		inCone(dir, r.cone, rnd, d);
+		d.y *= 0.75;
+		const sp = r.speed[0] + (r.speed[1] - r.speed[0]) * rnd();
+		list.push({v: d.clone().multiplyScalar(sp), life: 0.55 + 0.45 * rnd(), type: 'snow', size: 0.05 + 0.11 * Math.pow(rnd(), 2), drag: 1.6, grav: G * 0.9});
 	}
 	return list;
 };
@@ -184,6 +193,7 @@ export const Sparks: React.FC<{bursts: Burst[]; t: number}> = ({bursts, t}) => {
 					bm.setMatrixAt(nb, dummy.matrix);
 					if (pt.type === 'crit') c.setRGB(1, 0.92, 0.7).multiplyScalar(1.6 - k);
 					else if (pt.type === 'chip') c.set('#8a6038');
+					else if (pt.type === 'snow') c.setRGB(0.86, 0.9, 0.97).multiplyScalar(0.8 + 0.25 * ((pt.size * 1000) % 1));
 					else
 						c.setRGB(0.35, 0.85, 1)
 							.lerp(new THREE.Color(0.75, 0.45, 1), k)

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import {CHOP, FALL_FWD, GUARD, GUARD_HEAVY, GUARD_SHIELD, HURT, KNEEL, MACE_SLAM, MACE_UP, PIERCED, RECOIL, SHIELD_BLOCK, SLASH_H, WIND_H, WIND_O, at, type Key} from './anim';
+import {CHOP, FALL_FWD, GUARD, GUARD_HEAVY, GUARD_SHIELD, HURT, KNEEL, LOOK_UP, PIERCED, RECOIL, SHIELD_BLOCK, SLASH_H, WIND_H, WIND_O, at, type Key} from './anim';
+import {maceJump} from './moves';
+import type {SfxEvent} from './Sfx';
 import {mixP} from './rig';
 import {ALL_FIGHTERS} from './roster';
-import {clashBurst, hitBurst, shieldFace, type Actor} from './stage';
+import {chestAt, clashBurst, hitBurst, shieldFace, type Actor} from './stage';
 import type {Burst} from './Sparks';
 
 // Проверочный поединок (6 с): 1DEX1 против Аквыча, на фоне BAIN держит щитом
@@ -16,12 +18,17 @@ export const CLASH_F = 0.68;
 const MID_H = mixP(WIND_H, SLASH_H, CLASH_F);
 const CUT_H = mixP(WIND_H, SLASH_H, 0.66);
 
-export const DUR = 6;
+export const DUR = 6.6;
 export const T_CLASH = 1.0;
-export const T_SLAM = 2.3;
-export const T_CUT = 3.32;
 export const T_SHIELD = [1.45, 2.85];
 export const T_KILL = 3.45;
+
+const AK_POS = new THREE.Vector3(-0.35, 0, 0.3);
+const AK_FACING = -Math.PI / 2;
+// Аквыч: заряд ветра под ноги, взлёт с сальто, удар булавой сверху по 1DEX1
+export const AK_JUMP = maceJump(def('akvych'), AK_POS, AK_FACING, {t0: 1.6, z0: -0.5, z1: 0.6, height: 3.2});
+export const T_SLAM = AK_JUMP.tSmash;
+export const T_CUT = T_SLAM + 1.02;
 
 const k = (t: number, p: Key['p'], e?: Key['e']): Key => ({t, p, e});
 
@@ -37,22 +44,23 @@ export const ME: Actor = {
 		k(T_CLASH, MID_H, 'in'),
 		k(1.3, at(RECOIL, {z: -0.15}), 'out'),
 		k(1.75, at(GUARD, {z: -0.1})),
-		k(2.12, at(GUARD, {z: -0.05})),
-		k(T_SLAM + 0.02, at(GUARD, {z: -0.05})),
+		k(AK_JUMP.tBurst + 0.1, at(GUARD, {z: -0.1})),
+		k(AK_JUMP.tBurst + 0.45, at(LOOK_UP, {z: -0.15})),
+		k(T_SLAM + 0.02, at(LOOK_UP, {z: -0.15})),
 		k(T_SLAM + 0.3, at(HURT, {z: -0.75}), 'out'),
-		k(2.85, at(GUARD, {z: -0.7})),
-		k(3.0, at(WIND_H, {z: -0.6})),
+		k(T_SLAM + 0.55, at(GUARD, {z: -0.7})),
+		k(T_CUT - 0.32, at(WIND_H, {z: -0.6})),
 		k(T_CUT, at(CUT_H, {z: 0.15}), 'in'),
-		k(3.55, at(SLASH_H, {z: 0.25}), 'out'),
-		k(4.1, at(GUARD, {z: 0.15})),
+		k(T_CUT + 0.23, at(SLASH_H, {z: 0.25}), 'out'),
+		k(T_CUT + 0.8, at(GUARD, {z: 0.15})),
 		k(DUR, at(GUARD, {z: 0.15})),
 	],
 };
 
 export const AKVYCH: Actor = {
 	def: def('akvych'),
-	pos: new THREE.Vector3(-0.35, 0, 0.3),
-	facing: -Math.PI / 2,
+	pos: AK_POS,
+	facing: AK_FACING,
 	hits: [T_CUT],
 	keys: [
 		k(0, GUARD_HEAVY),
@@ -60,14 +68,11 @@ export const AKVYCH: Actor = {
 		k(0.72, WIND_H),
 		k(T_CLASH, MID_H, 'in'),
 		k(1.3, at(RECOIL, {z: -0.15}), 'out'),
-		k(1.62, at(GUARD_HEAVY, {z: -0.1})),
-		k(1.98, at(MACE_UP, {y: 0.45, z: 0.25}), 'out'),
-		k(T_SLAM, at(MACE_SLAM, {y: 0, z: 0.6}), 'in'),
-		k(2.6, at(MACE_SLAM, {z: 0.62}), 'out'),
-		k(3.0, at(GUARD_HEAVY, {z: 0.55})),
-		k(T_CUT + 0.02, at(GUARD_HEAVY, {z: 0.55})),
+		k(1.55, at(GUARD_HEAVY, {z: -0.5})),
+		...AK_JUMP.keys,
+		k(T_CUT + 0.02, at(GUARD_HEAVY, {z: 0.6})),
 		k(T_CUT + 0.3, at(HURT, {z: -0.1}), 'out'),
-		k(3.9, at(GUARD_HEAVY, {z: -0.05})),
+		k(T_CUT + 0.9, at(GUARD_HEAVY, {z: -0.05})),
 		k(DUR, at(GUARD_HEAVY, {z: -0.05})),
 	],
 };
@@ -127,8 +132,33 @@ const shieldHit = (t: number): Burst[] => {
 
 export const BURSTS: Burst[] = [
 	...clashBurst(ME, AKVYCH, T_CLASH, 1.25),
-	...hitBurst(AKVYCH, ME, T_SLAM, 'armor', 0.82, undefined, 1.2),
+	...hitBurst(AKVYCH, ME, T_SLAM, 'armor', 0.82, undefined, 1.4),
+	{t: T_SLAM, pos: chestAt(ME, T_SLAM).setY(0.05), dir: new THREE.Vector3(0, 1, 0), kind: 'smash', power: 1, seed: 77},
 	...hitBurst(ME, AKVYCH, T_CUT, 'armor', 0.7),
 	...T_SHIELD.flatMap(shieldHit),
 	...hitBurst(BAIN, RAIDER, T_KILL, 'armor', 0.85, undefined, 1.1),
+];
+
+export const GUSTS = AK_JUMP.gusts;
+export const CHARGES = AK_JUMP.charge ? [AK_JUMP.charge] : [];
+
+// Звуки поединка (Minecraft)
+export const SFX: SfxEvent[] = [
+	{t: 0.75, s: 'entity/player/attack/sweep1', v: 0.6},
+	{t: T_CLASH, s: 'entity/player/attack/strong1'},
+	{t: T_CLASH, s: 'block/chain/break1', v: 0.8, pitch: 0.8},
+	...T_SHIELD.map((t, i) => ({t, s: `item/shield/block${i + 1}`})),
+	{t: AK_JUMP.charge!.t0, s: 'random/bow', v: 0.5, pitch: 1.2},
+	{t: AK_JUMP.tBurst, s: 'entity/wind_charge/wind_burst1'},
+	{t: T_SLAM - 0.3, s: 'item/mace/smash_air1', v: 0.5},
+	{t: T_SLAM, s: 'item/mace/smash_ground_heavy'},
+	{t: T_SLAM, s: 'damage/hit1', v: 0.8},
+	{t: T_KILL, s: 'entity/player/attack/strong2'},
+	{t: T_KILL, s: 'damage/hit2', v: 0.8},
+	{t: 3.95, s: 'dig/snow1', v: 0.6},
+	{t: 4.15, s: 'step/snow2', v: 0.7},
+	{t: 5.1, s: 'damage/fallbig', v: 0.5},
+	{t: 5.1, s: 'dig/snow3', v: 0.8},
+	{t: T_CUT - 0.3, s: 'entity/player/attack/sweep2', v: 0.7},
+	{t: T_CUT, s: 'entity/player/attack/crit1'},
 ];

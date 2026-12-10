@@ -1,6 +1,6 @@
 // Текстуры предметов Minecraft для фильма «Война серверов»: булава,
-// незеритовые меч и топор, лук, стрела, тотем, трезубец и щит — 1 в 1 как в
-// игре. Достаются из официального клиента игры (серверы Mojang) в
+// незеритовые меч и топор, лук, стрела, тотем, трезубец и щит, заряд ветра и
+// его вихрь (частицы gust) — 1 в 1 как в игре. Достаются из официального клиента игры (серверы Mojang) в
 // public/war/mc/ и в репозиторий не кладутся — это ассеты Mojang.
 //
 // Запуск: npm run war:textures
@@ -23,6 +23,10 @@ export const MC_TEXTURES = {
 	'assets/minecraft/textures/item/totem_of_undying.png': 'totem_of_undying.png',
 	'assets/minecraft/textures/entity/trident/trident.png': 'trident.png',
 	'assets/minecraft/textures/entity/shield/shield_base_nopattern.png': 'shield.png',
+	'assets/minecraft/textures/item/wind_charge.png': 'wind_charge.png',
+	// вихрь при взрыве заряда ветра: 12 кадров большого и 7 малого
+	...Object.fromEntries(Array.from({length: 12}, (_, i) => [`assets/minecraft/textures/particle/gust_${i}.png`, `gust_${i}.png`])),
+	...Object.fromEntries(Array.from({length: 7}, (_, i) => [`assets/minecraft/textures/particle/small_gust_${i}.png`, `small_gust_${i}.png`])),
 };
 
 const exists = (p) =>

@@ -6,7 +6,8 @@ import type {WarAssets} from './assets';
 import {Fighter, FreeItem} from './Fighter';
 import {FlashLights, Sparks} from './Sparks';
 import {droppedAt, hurtAt, matsAt} from './stage';
-import {ACTORS, BURSTS} from './testDuel';
+import {ACTORS, BURSTS, CHARGES, GUSTS} from './testDuel';
+import {Wind} from './Wind';
 
 // Проверочная сцена: два поединка на снегу (см. testDuel.ts)
 export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
@@ -14,8 +15,8 @@ export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 	const t = frame / 30;
 	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
 	useLayoutEffect(() => {
-		camera.position.set(0.4 + Math.sin(t * 0.25) * 0.5, 2.3, 9.2);
-		camera.lookAt(0.4, 1.0, -0.8);
+		camera.position.set(0.4 + Math.sin(t * 0.25) * 0.5, 2.6, 10.2);
+		camera.lookAt(0.4, 1.4, -0.8);
 		camera.fov = 40;
 		camera.updateProjectionMatrix();
 	});
@@ -39,6 +40,7 @@ export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 					</React.Fragment>
 				);
 			})}
+			<Wind gusts={GUSTS} charges={CHARGES} t={t} assets={assets} />
 			<Sparks bursts={BURSTS} t={t} />
 			<FlashLights bursts={BURSTS} t={t} />
 		</>

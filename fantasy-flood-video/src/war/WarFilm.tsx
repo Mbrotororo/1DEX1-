@@ -3,7 +3,9 @@ import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {useWarAssets} from './assets';
 import {LineupScene} from './LineupScene';
+import {Sfx} from './Sfx';
 import {TestScene} from './TestScene';
+import {SFX} from './testDuel';
 
 export const WAR_FPS = 30;
 export const WAR_W = 1920;
@@ -18,6 +20,7 @@ export const WarTest: React.FC = () => {
 					<TestScene assets={assets} />
 				</ThreeCanvas>
 			) : null}
+			<Sfx events={SFX} fps={WAR_FPS} />
 		</AbsoluteFill>
 	);
 };
