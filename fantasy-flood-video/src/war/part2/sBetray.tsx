@@ -90,7 +90,7 @@ export const sBetray = (() => {
 		.key(9.9, {...KNEEL, hp: -0.35, lean: 0.12, aRf: 0.4, eR: 1.2, aLf: 0.5, eL: 1.3}, 'io')
 		.hold(12.6)
 		.key(13.2, {...KNEEL, hp: 0.2, lean: 0.35, aRf: 0.3, eR: 0.9, aLf: 0.3, eL: 0.9}, 'io')
-		.key(14.0, {...FALL_FWD, z: 0.45}, 'in');
+		.key(14.0, {...FALL_FWD, z: 0.45, aRf: 0.1, aRo: 0.45, eR: 0.05}, 'in');
 	kis.a.drop = {t: 13.5};
 	kis.a.deadAt = 13.3;
 	st.sound(14.0, 'damage/fallbig', 0.8);

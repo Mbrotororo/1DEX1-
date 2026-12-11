@@ -42,9 +42,10 @@ const sstep = (a: number, b: number, t: number) => {
 	return k * k * (3 - 2 * k);
 };
 
-// снег на лежащем теле: плоские слои (как snow layer) на туловище, голове, руках и ногах
-type Slab = {part: 'body' | 'head' | 'armR' | 'armL' | 'legR' | 'legL'; c: THREE.Vector3; yaw: number; w: number; l: number; seed: number};
-const PARTS: [Slab['part'], number, number, number, number][] = [
+// Снег на лежащем теле: «сугроб» из кубиков 11 см (как в Minecraft) повторяет
+// форму тела — сверху слой снега, по бокам наметено от земли.
+type Part = 'body' | 'head' | 'armR' | 'armL' | 'legR' | 'legL';
+const PARTS: [Part, number, number, number, number][] = [
 	// часть, центр по Y (пиксели), длина, ширина, половина толщины
 	['body', 6, 12, 8, 2],
 	['head', 4, 8, 8, 4],
@@ -53,21 +54,102 @@ const PARTS: [Slab['part'], number, number, number, number][] = [
 	['legR', -6, 12, 4, 2],
 	['legL', -6, 12, 4, 2],
 ];
-const slabsFor = (a: Actor, t: number, seed: number): Slab[] => {
+type Foot = {part: Part; cx: number; cz: number; ux: number; uz: number; hl: number; hw: number; top: number};
+const footprint = (a: Actor, t: number): Foot[] => {
 	const m = matsAt(a, t);
-	const out: Slab[] = [];
-	PARTS.forEach(([part, cy, len, wid, half], i) => {
+	const out: Foot[] = [];
+	for (const [part, cy, len, wid, half] of PARTS) {
 		const mm = m[part];
 		const s = new THREE.Vector3().setFromMatrixScale(mm).x;
 		const c = new THREE.Vector3(0, cy, 0).applyMatrix4(mm);
 		const o = new THREE.Vector3().setFromMatrixPosition(mm);
 		const u = new THREE.Vector3(0, 1, 0).applyMatrix4(mm).sub(o).normalize();
-		if (Math.abs(u.y) > 0.55 || c.y > 0.6) return; // конечность поднята — снег не лежит
-		c.y += half * s;
-		out.push({part, c, yaw: Math.atan2(u.x, u.z), w: wid * s * 1.2, l: len * s * 1.05, seed: seed + i});
-	});
+		if (Math.abs(u.y) > 0.55 || c.y > 0.6) continue; // конечность поднята — снег не лежит
+		const h = Math.hypot(u.x, u.z);
+		out.push({part, cx: c.x, cz: c.z, ux: u.x / h, uz: u.z / h, hl: (len * s) / 2, hw: (wid * s) / 2, top: c.y + half * s});
+	}
 	return out;
 };
+const GROUND = 0.06;
+const CELL = 0.11;
+const DRIFT = 0.34;
+type Cell = {x: number; z: number; y0: number; top: number; k: number; n: number; owner: Part};
+const hash = (i: number, j: number, s: number) => {
+	let h = Math.imul(i * 374761393 + j * 668265263 + s * 2147483647, 1274126177);
+	h = Math.imul(h ^ (h >>> 13), 1103515245);
+	return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const snowField = (a: Actor, seed: number): Cell[] => {
+	const fs = footprint(a, 0);
+	if (fs.length === 0) return [];
+	const r = 1.3;
+	const x0 = Math.min(...fs.map((f) => f.cx)) - r;
+	const x1 = Math.max(...fs.map((f) => f.cx)) + r;
+	const z0 = Math.min(...fs.map((f) => f.cz)) - r;
+	const z1 = Math.max(...fs.map((f) => f.cz)) + r;
+	const out: Cell[] = [];
+	for (let i = 0, x = Math.floor(x0 / CELL) * CELL; x < x1; x += CELL, i++)
+		for (let j = 0, z = Math.floor(z0 / CELL) * CELL; z < z1; z += CELL, j++) {
+			const px = x + CELL / 2;
+			const pz = z + CELL / 2;
+			let top = -1;
+			let owner: Part = 'body';
+			let dmin = 9;
+			let near: Foot = fs[0];
+			for (const f of fs) {
+				const dx = px - f.cx;
+				const dz = pz - f.cz;
+				const ea = Math.max(0, Math.abs(dx * f.ux + dz * f.uz) - f.hl);
+				const eb = Math.max(0, Math.abs(-dx * f.uz + dz * f.ux) - f.hw);
+				const d = Math.hypot(ea, eb);
+				if (d === 0 && f.top > top) {
+					top = f.top;
+					owner = f.part;
+				}
+				if (d < dmin) {
+					dmin = d;
+					near = f;
+				}
+			}
+			const n = hash(Math.round(px / CELL), Math.round(pz / CELL), seed);
+			if (top > 0) out.push({x: px, z: pz, y0: top - 0.06, top, k: 1, n, owner});
+			else if (dmin < DRIFT) {
+				const k = Math.pow(1 - dmin / DRIFT, 1.5);
+				const y = GROUND + (near.top - GROUND) * k * (0.75 + 0.2 * n);
+				if (y - GROUND > 0.02) out.push({x: px, z: pz, y0: GROUND - 0.03, top: y, k, n, owner: near.part});
+			}
+		}
+	return out;
+};
+
+// сугроб: кубики растут (снег идёт), над спиной вздрагивают, над рукой и головой разлетаются
+const SnowHeap: React.FC<{cells: Cell[]; t: number; tex: THREE.Texture; heave?: (t: number) => number; gone?: Partial<Record<Part, number>>}> = ({cells, t, tex, heave, gone}) => {
+	const mesh = useMemo(() => {
+		const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({map: tex}), cells.length);
+		m.frustumCulled = false;
+		return m;
+	}, [cells, tex]);
+	const depth = 0.05 + 0.0025 * t;
+	const hv = heave ? heave(t) : 0;
+	cells.forEach((c, i) => {
+		const g = gone?.[c.owner];
+		if (g !== undefined && t >= g) {
+			M4.makeScale(0, 0, 0);
+		} else {
+			const lift = c.owner === 'body' ? hv * c.k : c.owner === 'legR' || c.owner === 'legL' || c.owner === 'armL' ? hv * 0.35 * c.k : 0;
+			const y1 = c.top + depth * (0.6 + 0.8 * c.n) * c.k + lift;
+			const y0 = c.y0 + lift * 0.5;
+			M4.compose(V3.set(c.x, (y0 + y1) / 2, c.z), Q0, S3.set(CELL, y1 - y0, CELL));
+		}
+		mesh.setMatrixAt(i, M4);
+	});
+	mesh.instanceMatrix.needsUpdate = true;
+	return <primitive object={mesh} />;
+};
+const M4 = new THREE.Matrix4();
+const V3 = new THREE.Vector3();
+const S3 = new THREE.Vector3();
+const Q0 = new THREE.Quaternion();
 
 export const sEnd = (() => {
 	const st = new Stage();
@@ -95,17 +177,18 @@ export const sEnd = (() => {
 		.key(21.1, K0, 'io')
 		.key(21.35, {...K0, lean: K0.lean - 0.14}, 'io')
 		.key(21.8, {...K0, lean: K0.lean - 0.04}, 'io')
-		// пальцы находят кинжал
-		.key(GRIP - 0.3, {...K0, lean: K0.lean - 0.04, aRf: K0.aRf + 0.12, eR: K0.eR + 0.2}, 'io')
-		.key(GRIP + 0.12, {...K0, lean: K0.lean - 0.04, aRf: K0.aRf + 0.22, eR: K0.eR + 0.75}, 'out')
+		// пальцы находят кинжал — рука приподнимается из снега вместе с ним
+		.key(GRIP - 0.3, {...K0, lean: K0.lean - 0.04, aRf: K0.aRf + 0.05}, 'io')
+		.key(GRIP + 0.12, {...K0, lean: K0.lean - 0.04, aRf: K0.aRf - 0.25, eR: K0.eR + 0.15}, 'out')
 		.hold(23.0)
-		// голова чуть приподнимается из снега
-		.key(23.5, {...K0, lean: K0.lean - 0.06, aRf: K0.aRf + 0.22, eR: K0.eR + 0.75, hy: K0.hy - 0.2, hp: K0.hp - 0.3}, 'io')
+		// голова поворачивается и приподнимается из снега
+		.key(23.5, {...K0, lean: K0.lean - 0.06, aRf: K0.aRf - 0.25, eR: K0.eR + 0.15, hy: 1.4, hp: -0.45}, 'io')
 		.hold(LEN);
-	const kSlabs = slabsFor(kis.a, 0, 100);
-	const bodySlabs = covered.flatMap((a, i) => slabsFor(a, 0, 200 + i * 10));
-	const heave = (t: number) => Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 19.6) / 0.6)))) * 0.05 + Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 21.1) / 0.6)))) * 0.08;
-	const goneAt: Partial<Record<Slab['part'], number>> = {armR: GRIP, head: 23.1};
+	const kCells = snowField(kis.a, 100);
+	const bodyCells = covered.map((a, i) => snowField(a, 200 + i));
+	const bump = (t: number, t0: number) => Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (t - t0) / 0.6))));
+	const heave = (t: number) => bump(t, 19.6) * 0.04 + bump(t, 21.1) * 0.065;
+	const goneAt: Partial<Record<Part, number>> = {armR: GRIP, head: 23.1};
 
 	const hk = () => chestAt(kis.a, 21.3).add(v3(0, 0.12, 0));
 	st.burst(() => [
@@ -238,23 +321,12 @@ export const sEnd = (() => {
 		const it = itemAt(t);
 		const c = itemC(t);
 		const d = camera.position.distanceTo(c);
-		const h = 0.06 + 0.003 * t;
-		const slab = (sl: Slab, extra = 0) => {
-			const gone = goneAt[sl.part];
-			if (gone !== undefined && t >= gone) return null;
-			const j = ((sl.seed * 37) % 7) / 7;
-			const hh = h * (0.8 + 0.4 * j);
-			return (
-				<mesh key={sl.seed} position={[sl.c.x, sl.c.y + hh / 2 + extra, sl.c.z]} rotation={[0, sl.yaw, 0]}>
-					<boxGeometry args={[sl.w, hh, sl.l]} />
-					<meshLambertMaterial map={assets.snowTex} />
-				</mesh>
-			);
-		};
 		return (
 			<group>
-				{kSlabs.map((sl) => slab(sl, sl.part === 'body' ? heave(t) : 0))}
-				{bodySlabs.map((sl) => slab(sl))}
+				<SnowHeap cells={kCells} t={t} tex={assets.snowTex} heave={heave} gone={goneAt} />
+				{bodyCells.map((cs, i) => (
+					<SnowHeap key={i} cells={cs} t={t} tex={assets.snowTex} />
+				))}
 				{it ? (
 					<group position={it.pos} rotation={[0, it.yaw, 0]} scale={ITEM_K}>
 						<PcBody t={t} screen={assets.logo} appear={1} pulse={0.3 + 0.15 * Math.sin(t * 2.2)} flash={0} standH={0} />
@@ -272,7 +344,7 @@ export const sEnd = (() => {
 
 	const hd = (p: Puppet) => (t: number) => headAt(p.a, t);
 	const hBl = hd(bl);
-	const hKis = hd(kis);
+	const eyeAt = (t: number) => new THREE.Vector3(0, 4, 4.2).applyMatrix4(matsAt(kis.a, t).head);
 	const shots = cuts(b, LEN, [
 		// с верхнего яруса: Bloodu поднимается по ступеням, позади — тела в снегу
 		[0, fn((t) => cam(v3(-1.7, 4.5, -16.4), hBl(t), 40))],
@@ -285,21 +357,21 @@ export const sEnd = (() => {
 		// выбивает ПК
 		[6.4, fixed(v3(-3.3, 4.7, -15.0), v3(-3.2, 4.7, -15.1), v3(0.0, 4.2, -17.0), v3(0.0, 4.1, -17.1), 42)],
 		// предмет на камне — прыгает в руку
-		[BRK + 0.6, fixed(v3(-1.7, 4.0, -15.4), v3(-1.65, 4.0, -15.45), v3(0.15, 3.7, -16.9), v3(0.15, 3.75, -16.9), 40)],
+		[BRK + 0.6, fn((t) => cam(v3(-1.9, 3.5, -17.95), itemC(t).lerp(v3(0.15, 3.35, -17.5), 0.5), 40))],
 		// оборачивается с ПК в руке; позади пустой постамент и логотип
 		[9.9, fn((t) => cam(v3(1.1, 4.2, -13.9), hBl(t).lerp(itemC(t), 0.4), 38))],
 		// общий план с поля: спускается
 		[11.4, fixed(v3(7.0, 1.7, -3.6), v3(6.8, 1.75, -3.9), v3(0.9, 2.4, -13.0), v3(1.2, 1.9, -12.0), 42)],
 		// проходит мимо тела Дедлонели
-		[14.6, fn((t) => cam(v3(7.6, 1.1, -11.4), hBl(t), 40))],
+		[14.6, fn((t) => cam(v3(8.2, 1.3, -4.2), hBl(t), 40))],
 		// от Кислоты: Bloodu уходит в метель — а снег над Кислотой вздрагивает
 		[18.4, fixed(v3(-0.75, 0.62, -9.3), v3(-0.7, 0.62, -9.25), v3(3.2, 0.9, -4.2), v3(3.4, 0.9, -3.6), 40)],
 		// снег на спине
-		[20.9, fixed(v3(0.4, 1.3, -9.5), v3(0.42, 1.28, -9.45), v3(1.0, 0.3, -7.85), v3(1.0, 0.3, -7.85), 38)],
+		[20.9, fixed(v3(0.35, 1.25, -9.55), v3(0.4, 1.1, -9.4), v3(0.9, 0.3, -7.9), v3(0.9, 0.3, -7.9), 38)],
 		// рука сжимает кинжал
-		[21.7, fn(() => cam(weaponSeg(kis.a, GRIP)[0].add(v3(-0.35, 0.45, -0.55)), weaponSeg(kis.a, GRIP)[0], 36))],
+		[21.7, fixed(v3(1.25, 0.62, -9.3), v3(1.22, 0.6, -9.25), v3(0.95, 0.12, -8.5), v3(0.95, 0.14, -8.5), 36)],
 		// глаза открываются
-		[22.9, fn((t) => cam(hKis(t).add(v3(-0.15, 0.32, -0.75)), hKis(t), 34))],
+		[22.9, fn((t) => cam(v3(-0.5, 0.32, -7.12), eyeAt(t), 34))],
 	]);
 	const mood = (t: number) => {
 		const k = sstep(14, LEN, t);
