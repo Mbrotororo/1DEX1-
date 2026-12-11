@@ -137,7 +137,7 @@ export const sGather = (() => {
 		// «Они придут за ПК.»
 		[SPEAK - 0.6, calmActor(bl.a, [1.7, -0.45, 0.1], [1.5, -0.4, 0.06], 34)],
 		// поднимает лук
-		[RAISE - 0.8, fixed(BL_SPOT.clone().add(v3(1.3, 0.5, 1.6)), BL_SPOT.clone().add(v3(1.2, 0.45, 1.5)), BL_SPOT.clone().add(v3(0, 2.4, 0)), BL_SPOT.clone().add(v3(0, 2.9, 0)), 46)],
+		[RAISE - 0.8, fixed(BL_SPOT.clone().add(v3(2.4, 0.7, 2.9)), BL_SPOT.clone().add(v3(2.2, 0.65, 2.7)), BL_SPOT.clone().add(v3(0, 1.9, 0)), BL_SPOT.clone().add(v3(0, 2.4, 0)), 48)],
 		// строй поднимает оружие: из-за спины Bloodu
 		[RAISE + 0.3, fixed(BL_SPOT.clone().add(v3(-1.2, 2.6, -2.8)), BL_SPOT.clone().add(v3(-1.0, 3.2, -3.4)), C.clone().add(v3(0, 1.5, 0)), C.clone().add(v3(0, 1.8, 0)), 50)],
 		// кран вверх: строй вокруг ПК
