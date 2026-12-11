@@ -6,13 +6,14 @@ import {useWarAssets} from '../assets';
 import {Sfx} from '../Sfx';
 import {SceneView} from '../film/View';
 import {scene} from '../film/scene';
-import {cam, cuts, fixed, fn, goTo, pair} from '../film/common';
+import {cam, cuts, fixed, fn, goTo} from '../film/common';
 import {v3} from '../film/kit';
 import {DAY, END_T} from '../part2/common';
 import type {FighterDef} from '../roster';
 import {looseAt} from '../sever';
 import {chestAt, headAt} from '../stage';
 import {P3_ARMY, P3_FUNTIME, P3_HOLYWORLD} from './army';
+import {calmPair, smooth} from './calm';
 import {LiveStage} from './live';
 
 // Пробный ролик «живого» боя третьей части (≈18 с, 720p): семь схваток
@@ -118,12 +119,12 @@ export const LIVE_SCENE = scene('p3-live', LEN, B, {
 	shots: cuts(B, LEN, [
 		// общий план с юга: бой на площади, за ним — HOLY WORLD над горами
 		[0, fixed(v3(9, 2.8, 17), v3(6, 2.5, 15.5), v3(-1, 1.6, -4), v3(-1, 1.6, -4), 44)],
-		[3.2, pair(S.h1.a, S.f1.a, {from: [0.3, 5.4, 0.8], to: [0.5, 4.8, 0.65], fov: 34})],
+		[3.2, calmPair(S.h1.a, S.f1.a, {from: [0.3, 5.4, 0.8], to: [0.5, 4.8, 0.65], fov: 34})],
 		// три четверти на лицо нашего: глаза следят за Blaze, моргает
-		[5.6, pair(S.h1.a, S.f1.a, {from: [1.7, 2.9, 0.35], to: [1.5, 2.6, 0.3], fov: 28, lookK: 0.2, lookY: 0.3})],
-		[7.5, pair(S.h5.a, S.f2.a, {from: [0.3, 3.8, 0.45], to: [0.1, 3.4, 0.35], fov: 34, lookK: 0.6})],
-		[8.9, pair(S.h1.a, S.f1.a, {from: [-0.6, 4.0, 0.5], to: [-0.3, 3.6, 0.4], fov: 32})],
-		[S.BEHEAD - 0.5, pair(S.h1.a, S.f1.a, {from: [0.6, 3.5, -0.2], to: [1.1, 3.9, 0.15], fov: 34, lookK: 0.6, lookY: 0.2})],
+		[5.6, calmPair(S.h1.a, S.f1.a, {from: [1.7, 2.9, 0.35], to: [1.5, 2.6, 0.3], fov: 28, lookK: 0.2, lookY: 0.3})],
+		[7.5, calmPair(S.h5.a, S.f2.a, {from: [0.3, 3.8, 0.45], to: [0.1, 3.4, 0.35], fov: 34, lookK: 0.6})],
+		[8.9, calmPair(S.h1.a, S.f1.a, {from: [-0.6, 4.0, 0.5], to: [-0.3, 3.6, 0.4], fov: 32})],
+		[S.BEHEAD - 0.5, calmPair(S.h1.a, S.f1.a, {from: [0.6, 3.5, -0.2], to: [1.1, 3.9, 0.15], fov: 34, lookK: 0.6, lookY: 0.2})],
 		// голова в снегу, за ней — тело падает на колени
 		[
 			S.BEHEAD + 0.55,
@@ -134,7 +135,7 @@ export const LIVE_SCENE = scene('p3-live', LEN, B, {
 				if (away.lengthSq() < 1e-3) away.set(0, 0, 1);
 				away.normalize();
 				const side = v3(-away.z, 0, away.x);
-				const h = head(s);
+				const h = smooth(head, s, 0.18);
 				const look = h.clone().lerp(chestAt(S.f1.a, s), 0.35 * k);
 				return cam(
 					rest

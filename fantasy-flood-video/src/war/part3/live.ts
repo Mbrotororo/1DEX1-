@@ -53,6 +53,10 @@ export class LiveStage extends Stage {
 		p.a.jolts = [];
 		return p;
 	}
+	// камера в третьей части плавная: удары её не трясут
+	override shake(_t: number, _power: number, _len?: number) {
+		return this;
+	}
 	// после всех ключей (позы известны целиком)
 	private defer(fn: () => void) {
 		this.burst(() => {
