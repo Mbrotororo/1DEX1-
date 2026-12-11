@@ -2,7 +2,7 @@ import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {armorMaterial, armorTexture, glintMaterial} from './armor';
 import {bloodStage, bloodTextures} from './blood';
-import {EYES, eyesCanvas} from './face';
+import {eyesCanvas, eyesFor} from './face';
 import {imageTexture} from '../lib/textures';
 import {bendable, limbBox, type BendU} from './body';
 import type {ItemModel} from './items';
@@ -186,7 +186,7 @@ export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: Ri
 
 	// кровь и моргание: копии скина (и брони) на каждую ступень крови и положение век
 	const bs = bloodStage(look.blood ?? 0);
-	const eyeSpec = EYES[def.skin];
+	const eyeSpec = eyesFor(def.skin, skin?.image as CanvasImageSource | undefined);
 	const ev = eyeSpec ? Math.round(look.eyes ?? 0) : 0;
 	let skinMap: THREE.Texture = skin;
 	let armorMap: THREE.Texture = m.armorTex;
@@ -194,7 +194,7 @@ export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: Ri
 		const key = `${bs}:${ev}`;
 		let b = m.tex.get(key);
 		if (!b) {
-			const src: CanvasImageSource = ev > 0 ? eyesCanvas(skin.image as CanvasImageSource, eyeSpec, ev) : (skin.image as CanvasImageSource);
+			const src: CanvasImageSource = ev > 0 ? eyesCanvas(skin.image as CanvasImageSource, eyeSpec!, ev) : (skin.image as CanvasImageSource);
 			if (bs > 0) b = bloodTextures(src, m.armorTex.image as CanvasImageSource, def.slim, def.id, bs);
 			else {
 				const t = imageTexture(src as HTMLImageElement, true);

@@ -1,3 +1,4 @@
+import {detectEyes, faceOf} from './eyesAuto';
 import {idHash} from './life';
 
 // Моргание. Глаза на лице (передняя грань головы 8×8, отсчёт от левого
@@ -28,6 +29,56 @@ export const EYES: Record<string, Eye[]> = {
 		{cols: [1, 2], rows: [2, 3]},
 		{cols: [5, 6], rows: [2, 3]},
 	],
+};
+
+// Армии третьей части: глаза ищутся автоматически (eyesAuto). Здесь — правки:
+// null — не моргает (маска, череп, шлем, тыква или глаза не найти), иначе разметка вручную.
+// Скины, которые прислал 1DEX1, размечены вручную все.
+const L = (cols: number[], rows: number[]): Eye[] => [
+	{cols, rows},
+	{cols: cols.map((x) => 7 - x).reverse(), rows},
+];
+export const EYES_FIX: Record<string, Eye[] | null> = {
+	'war/players/sent/hw1.png': L([2], [5]),
+	'war/players/sent/hw2.png': L([1], [5]),
+	'war/players/sent/hw3.png': null,
+	'war/players/sent/hw4.png': null,
+	'war/players/sent/hw5.png': L([1, 2], [4, 5]),
+	'war/players/sent/hw6.png': L([1], [4]),
+	'war/players/sent/hw7.png': L([1, 2], [4, 5]),
+	'war/players/Legend.png': L([1, 2], [5, 6]),
+	'war/players/Hurricane.png': L([1, 2], [5, 6]),
+	'war/players/Viking.png': L([1, 2], [4, 5]),
+	'war/players/Galaxy.png': L([1, 2], [5, 6]),
+	'war/players/Blizzard.png': null,
+	'war/players/Falcon.png': null,
+	'war/players/King.png': null,
+	'war/players/Hacker.png': null,
+	'war/players/Vortex.png': null,
+	'war/players/Sigma.png': null,
+	'war/players/SOLDIER.png': null,
+	'war/players/Rhino.png': null,
+	'war/players/Knight.png': null,
+	'war/players/Spartan.png': null,
+};
+
+// Глаза скина: ручная разметка героев, правки, иначе автопоиск (один раз на скин)
+const found = new Map<string, Eye[] | null>();
+export const eyesFor = (skin: string, img: CanvasImageSource | undefined): Eye[] | null => {
+	if (EYES[skin]) return EYES[skin];
+	if (skin in EYES_FIX) return EYES_FIX[skin];
+	if (!skin.startsWith('war/players/') || !img) return null;
+	let e = found.get(skin);
+	if (e === undefined) {
+		const c = document.createElement('canvas');
+		c.width = 64;
+		c.height = 64;
+		const g = c.getContext('2d')!;
+		g.drawImage(img, 0, 0, 64, (img as HTMLImageElement).height === 32 ? 32 : 64);
+		e = detectEyes(faceOf(g.getImageData(0, 0, 64, 64).data));
+		found.set(skin, e);
+	}
+	return e;
 };
 
 // Копия скина с прикрытыми (level 1) или закрытыми (level 2) глазами
