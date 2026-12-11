@@ -35,13 +35,13 @@ const WAITING: [string, number, number][] = [
 	['new4', 3.6, -64.4],
 	['new3', 6.0, -65.2],
 ];
-const MEET = v3(9.6, 0, -70.4);
+const MEET = v3(9.0, 0, -70.4);
 // приезд: [кто, где встал z, где встал x, когда выехал из-за елей]
 const ARRIVE: [string, number, number, number][] = [
-	['me', -70.4, 9.0, 4.6],
-	['nefor', -68.8, 10.0, 5.0],
-	['zako', -72.0, 9.4, 5.4],
-	['deadlonely', -70.5, 12.4, 5.8],
+	['me', -70.4, 7.8, 4.6],
+	['nefor', -68.6, 10.6, 5.0],
+	['zako', -71.9, 10.2, 5.4],
+	['deadlonely', -70.5, 12.0, 5.8],
 ];
 const ARRIVE_IDS = new Set(ARRIVE.map((a) => a[0]));
 const arriveT = (id: string) => ARRIVE.find((a) => a[0] === id)?.[3] ?? -1e9;
@@ -255,7 +255,7 @@ const sGather = (() => {
 		// обратная точка: из-за спин четверых — все поднимают оружие
 		[11.5, fixed(v3(16.5, 27.6, -70.6), v3(16.8, 27.7, -70.5), v3(4.5, 23.4, -73.0), v3(4.5, 23.5, -72.8), 50)],
 		// 1DEX1: «Все в сборе. Погнали!» — и конь на дыбы
-		[16.2, fn((s, k) => cam(v3(lerp(6.4, 6.2, k), 26.0, lerp(-70.6, -70.7, k)), headAt(rider('me'), s).add(v3(0, -0.2, 0)), 40))],
+		[16.2, fn((s, k) => cam(v3(lerp(5.2, 5.0, k), 24.9, lerp(-67.8, -67.9, k)), headAt(rider('me'), s).add(v3(0, -0.2, 0)), 40))],
 	]);
 	return scene('gather', end - off, b, {shots, mood, world: 'field', frozenT: 0, mounts: C.mounts, hide});
 })();
@@ -264,8 +264,8 @@ const sGather = (() => {
 const sRide = (() => {
 	const [off, end] = WIN.ride;
 	const b = windowOf(C.b, off, end - off);
-	const camLow = v3(-3.0, G(-3, -63) + 1.4, -63);
-	const camGap = v3(-4.5, G(-4.5, -48.5) + 2.5, -48.5);
+	const camLow = v3(-9.5, G(-9.5, -64.5) + 2.2, -64.5);
+	const camGap = v3(-3.0, G(-3, -47.5) + 3.2, -47.5);
 	const shots = cuts(b, end - off, [
 		// низко у начала спуска: колонна проносится мимо и уходит вниз
 		[20, fn((s) => cam(camLow, atHorse('me', s), 44))],
