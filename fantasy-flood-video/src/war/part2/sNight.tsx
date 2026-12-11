@@ -16,11 +16,11 @@ import {NIGHT2, hideSet, memorial, slide, sneak, turn, walkPath} from './common'
 
 const SOUTH = 0;
 const NORTH = Math.PI;
-const SIT_AT = v3(1.8, 1.5, -13.2); // на краю второго яруса (верх — высота 2), ноги свисают
+export const SIT_AT = v3(1.8, 1.5, -13.2); // на краю второго яруса (верх — высота 2), ноги свисают
 const PC_SIT = v3(1.7, 3, -16.6); // спиной к ПК на верхнем ярусе
 
 // сидит, уронив голову; серпы на коленях
-const SIT_TIRED: FPose = {...SIT, lean: 0.18, hp: 0.38, aRf: 0.55, aRo: 0.1, eR: 0.95, wpR: 1.3, aLf: 0.55, aLo: 0.1, eL: 0.95, wpL: 1.3};
+export const SIT_TIRED: FPose = {...SIT, lean: 0.18, hp: 0.38, aRf: 0.55, aRo: 0.1, eR: 0.95, wpR: 1.3, aLf: 0.55, aLo: 0.1, eL: 0.95, wpL: 1.3};
 // сидит на полу у ПК: ноги вперёд, руки на коленях
 const FLOOR: FPose = P({
 	air: 1,
