@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {CROUCH, GUARD_HEAVY, LAUNCH, MACE_SLAM, MACE_UP, THROW_DOWN, THROW_UP, TUCK, at, ease, sample, type Key} from './anim';
-import {handPoint, rigMatrices, rootMatrix, type FPose} from './rig';
+import {CHUTE, CROUCH, DIVE, GUARD, GUARD_HEAVY, LAND, LAUNCH, MACE_SLAM, MACE_UP, SKYDIVE, THROW_DOWN, THROW_UP, TUCK, at, ease, sample, type Key} from './anim';
+import {handPoint, mixP, rigMatrices, rootMatrix, type FPose} from './rig';
 import type {FighterDef} from './roster';
 
 // Вихрь заряда ветра (частицы gust из игры) и сам летящий заряд
@@ -90,4 +90,90 @@ export const maceJump = (def: FighterDef, pos: THREE.Vector3, facing: number, o:
 		gusts.push({t: tb + 0.03 + 0.025 * i, pos: burst.clone().add(new THREE.Vector3(Math.cos(a) * r, 0.25 + 0.2 * (i % 3), Math.sin(a) * r)), size: 0.95, small: true, seed: seed + i + 1});
 	}
 	return {keys, charge, gusts, tBurst: tb, tSmash: tb + T};
+};
+
+// ------------------------------------------------------------------ вылет из разлома
+// Как прыжок из самолёта в Free Fire: вылетел из разлома головой вперёд,
+// пике, потом «звездой» на животе, у земли хлопок купола, под куполом
+// разворот к месту посадки, приземление героя на колено и встал в стойку.
+export type Chute = {t0: number; t1: number}; // купол раскрыт с t0 до t1 (посадка)
+export type Skydive = {keys: Key[]; chute: Chute; tLand: number; land: THREE.Vector3};
+
+export type SkydiveOpts = {
+	t0: number; // момент вылета
+	exit: THREE.Vector3; // точка вылета (мировая, у разлома)
+	fall?: number; // свободное падение, с
+	glide?: number; // под куполом, с
+	hOpen?: number; // высота раскрытия, блоков
+	after?: FPose; // стойка после приземления
+	wobble?: number; // зерно покачиваний
+};
+
+export const skydive = (def: FighterDef, pos: THREE.Vector3, facing: number, o: SkydiveOpts): Skydive => {
+	const tf = o.fall ?? 2.6;
+	const tc = o.glide ?? 1.5;
+	const hC = o.hOpen ?? 5.5;
+	const after = o.after ?? GUARD;
+	const w = o.wobble ?? 0;
+	// точка вылета в осях бойца (z — вперёд, к месту посадки он смотрит в конце)
+	const E = o.exit.clone().sub(pos).applyAxisAngle(Y, -facing);
+	// куда летит: от точки вылета к месту посадки
+	const travel = Math.atan2(-E.x, -E.z);
+	const keys: Key[] = [];
+	const place = (s: number) => {
+		if (s <= tf) {
+			const k = s / tf;
+			const hk = 1 - Math.pow(1 - k, 1.6);
+			const f = 1 - 0.9 * hk;
+			// вылетает с подскоком, потом всё круче вниз
+			const pop = 1.6 * Math.sin(Math.PI * Math.min(1, k * 2.2)) * (1 - k);
+			return new THREE.Vector3(E.x * f, E.y + (hC - E.y) * Math.pow(k, 1.45) + pop, E.z * f);
+		}
+		const k = Math.min(1, (s - tf) / tc);
+		const f = 0.1 * (1 - k);
+		// под куполом: быстро гасит скорость, дальше ровно вниз
+		const y = hC * (1 - (0.25 * (1 - Math.exp(-k * 6)) + 0.75 * k));
+		return new THREE.Vector3(E.x * f, Math.max(0, y), E.z * f);
+	};
+	// поза и наклон тела в полёте
+	const pose = (s: number): FPose => {
+		const p0 = place(s);
+		const p1 = place(s + STEP);
+		const vh = Math.hypot(p1.x - p0.x, p1.z - p0.z) / STEP;
+		const vy = (p1.y - p0.y) / STEP;
+		let base: FPose;
+		let pitch: number;
+		let yaw = travel;
+		let bank = 0;
+		if (s <= tf) {
+			const k = s / tf;
+			const toStar = ease('io', Math.min(1, Math.max(0, (k - 0.28) / 0.25)));
+			base = mixP(DIVE, SKYDIVE, toStar);
+			// в пике тело вдоль полёта, «звездой» — почти горизонтально
+			const along = Math.min(2.5, Math.max(1.3, Math.atan2(vh, vy)));
+			pitch = along + (Math.PI / 2 + 0.08 - along) * toStar;
+			bank = toStar * 0.14 * Math.sin(s * 2.7 + w);
+			yaw += toStar * 0.12 * Math.sin(s * 1.9 + w * 2);
+		} else {
+			const u = s - tf;
+			const k = Math.min(1, u / 0.38);
+			base = mixP(SKYDIVE, CHUTE, ease('out', k));
+			// рывок купола: тело маятником проходит вертикаль и успокаивается
+			pitch = (Math.PI / 2) * (1 - ease('out', k)) - 0.42 * Math.exp(-u * 3.2) * Math.sin(Math.min(u, 3) * 5.5) * Math.min(1, u * 4);
+			// разворот к месту посадки за время спуска
+			yaw = travel * (1 - ease('io', Math.min(1, u / (tc * 0.8))));
+			bank = 0.08 * Math.sin(u * 3 + w) * Math.exp(-u);
+		}
+		// смещение корня задаётся в осях с учётом yaw
+		const loc = p0.clone().applyAxisAngle(Y, -yaw);
+		return {...base, x: loc.x, y: p0.y, z: loc.z, yaw, pitch, bank};
+	};
+	const T = tf + tc;
+	keys.push({t: o.t0 - 0.01, p: pose(0)});
+	for (let s = 0; s < T - 1e-6; s += STEP) keys.push({t: o.t0 + s, p: pose(s), e: 'lin'});
+	// приземление: удар в снег, пауза, встал
+	keys.push({t: o.t0 + T, p: LAND, e: 'in'});
+	keys.push({t: o.t0 + T + 0.5, p: at(LAND, {z: 0.03}), e: 'out'});
+	keys.push({t: o.t0 + T + 1.05, p: after});
+	return {keys, chute: {t0: o.t0 + tf, t1: o.t0 + T}, tLand: o.t0 + T, land: pos.clone()};
 };

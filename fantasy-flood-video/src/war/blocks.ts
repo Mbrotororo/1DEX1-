@@ -244,6 +244,7 @@ export class VoxelWorld {
 		const nor: number[] = [];
 		const uv: number[] = [];
 		const col: number[] = [];
+		const glw: number[] = [];
 		const idx: number[] = [];
 		const A = atlas.size;
 		for (const [k, id] of this.map) {
@@ -287,8 +288,9 @@ export class VoxelWorld {
 						const occ = s1 && s2 ? 3 : s1 + s2 + cr;
 						ao = [1, 0.8, 0.66, 0.52][occ];
 					}
-					const sh = glow ? 1.6 : f.shade * ao;
+					const sh = glow ? 1 : f.shade * ao;
 					col.push(sh, sh, sh);
+					glw.push(glow ? 1 : 0);
 				});
 				idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 			}
@@ -298,6 +300,7 @@ export class VoxelWorld {
 		geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
 		geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
 		geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+		geo.setAttribute('glow', new THREE.Float32BufferAttribute(glw, 1));
 		geo.setIndex(idx);
 		geo.computeBoundingSphere();
 		return geo;

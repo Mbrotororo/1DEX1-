@@ -3,18 +3,16 @@ import * as THREE from 'three';
 import {hash3} from '../lib/rng';
 import {Aurora, type Curtain} from '../dance/Aurora';
 import {VoxelWorld, animFrame, type Atlas, type BlockId} from './blocks';
+import {Rift, RiftLights, fissureDist, nearRift} from './Rift';
 
 // Поле боя у спавна HolyWorld: ровная заснеженная равнина в чаше холмов с
 // елями и валунами. На севере — ступенчатый постамент из каменных кирпичей с
-// ПК и логотипом HW, на юге — портал FunTime из обсидиана, вокруг него снег
-// сгорел в незерак. Всё из настоящих блоков игры (blocks.ts).
+// ПК и логотипом HW, на юге — разлом FunTime (Rift.tsx): от него по полю идёт
+// трещина с магмой, снег вокруг сгорел в незерак. Всё из настоящих блоков игры.
 
-export const FIELD = {x0: -38, x1: 38, z0: -30, z1: 62};
+export const FIELD = {x0: -38, x1: 38, z0: -30, z1: 76};
 export const SHRINE = new THREE.Vector3(0, 3, -18); // верх постамента (здесь стоит ПК)
 export const LOGO_AT = new THREE.Vector3(0, 10.2, -20.5); // центр логотипа HW
-export const PORTAL = new THREE.Vector3(0, 0, 56.5); // низ проёма портала
-export const PORTAL_W = 8;
-export const PORTAL_H = 9;
 export const CAMPFIRES: THREE.Vector3[] = [
 	[-6, -24],
 	[6, -24],
@@ -52,8 +50,6 @@ export const groundHeight = (x: number, z: number) => {
 	return Math.max(0, Math.min(22, Math.floor(d * 0.45 + n * 5 - 1.5 + north)));
 };
 
-const nearPortal = (x: number, z: number) => Math.hypot(x, (z - PORTAL.z) * 0.8);
-
 const buildWorld = () => {
 	const w = new VoxelWorld();
 	// земля столбиками: сверху снег, под ним земля, глубже камень
@@ -68,15 +64,19 @@ const buildWorld = () => {
 				// утоптанная тропа от постамента в поле
 				if (Math.abs(x + 0.5) < 1.8 + vnoise(x, z, 3, 23) && z > -12 && z < 14 && n2 > 0.25) top = n2 > 0.7 ? 'gravel' : 'coarse';
 			}
-			// выжженный порталом снег: незерак, багровый нилий, магма
-			const pd = nearPortal(x + 0.5, z + 0.5) + vnoise(x, z, 3, 31) * 4;
+			// выжженный разломом снег: незерак, багровый нилий, магма
+			const pd = nearRift(x + 0.5, z + 0.5) + vnoise(x, z, 3, 31) * 4;
 			if (pd < 12) {
 				const r = hash3(x, z, 32, 1);
-				top = pd < 6 ? (r > 0.86 ? 'magma' : r > 0.45 ? 'netherrack' : 'nylium') : r > 0.55 ? 'nylium' : r > 0.3 ? 'netherrack' : top;
+				top = pd < 5 ? (r > 0.86 ? 'magma' : r > 0.45 ? 'netherrack' : 'nylium') : r > 0.55 ? 'nylium' : r > 0.3 ? 'netherrack' : top;
 			}
+			// трещина: глубиной 5 блоков, на дне магма; стенки у трещины — тоже вглубь
+			const fd = fissureDist(x + 0.5, z + 0.5);
+			const crack = fd < 0;
+			const y0 = fd < 2 ? -7 : -3;
 			// верхний блок — y = h - 1 (его верх на высоте h)
-			for (let y = -3; y < h; y++) {
-				let b: BlockId = y === h - 1 ? top : y >= h - 3 ? 'dirt' : 'stone';
+			for (let y = y0; y < (crack ? -5 : h); y++) {
+				let b: BlockId = crack ? 'magma' : y === h - 1 ? top : y >= h - 3 ? 'dirt' : y < -4 ? 'netherrack' : 'stone';
 				if (b === 'stone' && hash3(x, y, z, 5) > 0.8) b = 'andesite';
 				w.set(x, y, z, b);
 			}
@@ -91,7 +91,7 @@ const buildWorld = () => {
 			const z = cz * CELL + Math.floor(hash3(cx, cz, 43, 1) * (CELL - 2)) + 1;
 			const d = fieldDist(x, z);
 			const p = d > 4 ? 0.7 : d > 0 ? 0.3 : fieldDist(x, z) === 0 && (x < FIELD.x0 + 5 || x > FIELD.x1 - 5) && z > -6 && z < 40 ? 0.12 : 0;
-			if (r > p || nearPortal(x, z) < 16 || (Math.abs(x) < 14 && z < -6 && z > -32)) continue;
+			if (r > p || nearRift(x, z) < 16 || (Math.abs(x) < 14 && z < -6 && z > -32)) continue;
 			spruce(w, x, groundHeight(x + 0.5, z + 0.5), z, hash3(cx, cz, 44, 1));
 		}
 
@@ -101,12 +101,11 @@ const buildWorld = () => {
 		const z = Math.floor(EXT.z0 + 10 + hash3(i, 52, 1, 1) * (EXT.z1 - EXT.z0 - 20));
 		const d = fieldDist(x, z);
 		const edge = d === 0 && (x < FIELD.x0 + 6 || x > FIELD.x1 - 6 || z > FIELD.z1 - 6);
-		if (!(d > 0 || edge) || nearPortal(x, z) < 12) continue;
+		if (!(d > 0 || edge) || nearRift(x, z) < 12) continue;
 		boulder(w, x, groundHeight(x + 0.5, z + 0.5), z, i);
 	}
 
 	shrine(w);
-	portalFrame(w);
 	return w;
 };
 
@@ -162,19 +161,6 @@ const shrine = (w: VoxelWorld) => {
 	}
 };
 
-// портал FunTime: рамка из обсидиана с плачущим обсидианом
-const portalFrame = (w: VoxelWorld) => {
-	const z = Math.floor(PORTAL.z);
-	const x0 = -PORTAL_W / 2 - 1;
-	const x1 = PORTAL_W / 2;
-	for (let x = x0; x <= x1; x++)
-		for (let y = 0; y <= PORTAL_H + 1; y++) {
-			const frame = x === x0 || x === x1 || y === 0 || y === PORTAL_H + 1;
-			if (!frame) continue;
-			w.set(x, y, z, hash3(x, y, z, 81) > 0.78 ? 'crying' : 'obsidian');
-		}
-};
-
 // ------------------------------------------------------------------ небо
 const skyVertex = /* glsl */ `
 varying vec3 vDir;
@@ -184,6 +170,7 @@ void main() {
 }`;
 const skyFragment = /* glsl */ `
 uniform float uDawn;
+uniform float uRift;
 varying vec3 vDir;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
 void main() {
@@ -194,10 +181,14 @@ void main() {
 	vec3 dawnHor = vec3(1.0, 0.62, 0.42);
 	vec3 top = mix(nightTop, dawnTop, uDawn);
 	vec3 hor = mix(nightHor, dawnHor, uDawn);
-	// рассвет со стороны портала (юг, +z) — тёплое пятно у горизонта
+	// рассвет на юге (+z), где был разлом — тёплое пятно у горизонта
 	float sunSide = pow(max(0.0, vDir.z * 0.8 + 0.2), 2.0) * uDawn;
 	vec3 c = mix(hor, top, pow(max(h, 0.0), 0.45));
 	c += vec3(1.0, 0.45, 0.25) * sunSide * pow(1.0 - max(h, 0.0), 3.0) * 0.8;
+	// зарево разлома на юге
+	vec3 rd = normalize(vec3(0.0, 0.45, 1.0));
+	float rg = max(dot(vDir, rd), 0.0);
+	c += vec3(0.55, 0.05, 0.3) * (pow(rg, 10.0) * 0.8 + pow(rg, 3.0) * 0.18) * uRift;
 	// звёзды — квадратные точки, как в игре
 	vec3 q = floor(vDir * 420.0);
 	float s = step(0.9975, hash(q)) * smoothstep(0.02, 0.25, h) * (1.0 - uDawn);
@@ -244,29 +235,28 @@ const Snowfall: React.FC<{t: number; cam: THREE.Vector3; amount: number; tex: TH
 // ------------------------------------------------------------------ сцена
 export type BattlefieldAssets = {atlas: Atlas; portalTex: THREE.Texture; fireTex: THREE.Texture; moon: THREE.Texture; sun: THREE.Texture; clouds: THREE.Texture; flake: THREE.Texture};
 
-// dawn: 0 — ночь, 1 — рассвет; portal: 0 — закрыт, 1 — открыт; snow — снегопад
-export type Mood = {dawn: number; portal: number; snow: number; aurora: number};
+// dawn: 0 — ночь, 1 — рассвет; rift: 0 — разлома нет, 1 — раскрыт; pulse — вспышки разлома в такт; snow — снегопад
+export type Mood = {dawn: number; rift: number; pulse?: number; snow: number; aurora: number};
 
 export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: Mood; cam: THREE.Vector3}> = ({t, assets, mood, cam}) => {
 	const geo = useMemo(() => buildWorld().build(assets.atlas), [assets.atlas]);
-	const mat = useMemo(() => new THREE.MeshLambertMaterial({map: assets.atlas.tex, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide}), [assets.atlas]);
+	const mat = useMemo(() => {
+		const m = new THREE.MeshLambertMaterial({map: assets.atlas.tex, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide});
+		// магма, светокамень, плачущий обсидиан светятся сами, даже в темноте
+		m.onBeforeCompile = (sh) => {
+			sh.vertexShader = sh.vertexShader
+				.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;')
+				.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+			sh.fragmentShader = sh.fragmentShader
+				.replace('#include <common>', '#include <common>\nvarying float vGlow;')
+				.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.8;');
+		};
+		m.customProgramCacheKey = () => 'voxel-glow';
+		return m;
+	}, [assets.atlas]);
 	const skyMat = useMemo(
-		() => new THREE.ShaderMaterial({vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: {uDawn: {value: 0}}, side: THREE.BackSide, depthWrite: false, fog: false}),
+		() => new THREE.ShaderMaterial({vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: {uDawn: {value: 0}, uRift: {value: 0}}, side: THREE.BackSide, depthWrite: false, fog: false}),
 		[],
-	);
-	const portalMat = useMemo(
-		() =>
-			new THREE.MeshBasicMaterial({
-				map: assets.portalTex,
-				transparent: true,
-				opacity: 0.85,
-				side: THREE.DoubleSide,
-				depthWrite: false,
-				blending: THREE.AdditiveBlending,
-				fog: false,
-				toneMapped: false,
-			}),
-		[assets.portalTex],
 	);
 	const fireMat = useMemo(() => new THREE.MeshBasicMaterial({map: assets.fireTex, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, depthWrite: false, toneMapped: false}), [assets.fireTex]);
 	const cloudMat = useMemo(() => {
@@ -277,12 +267,12 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 		return new THREE.MeshBasicMaterial({map: tex, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, fog: false});
 	}, [assets.clouds]);
 	skyMat.uniforms.uDawn.value = mood.dawn;
+	skyMat.uniforms.uRift.value = mood.rift;
 	animFrame(assets.portalTex, 32, t);
 	animFrame(assets.fireTex, 8, t);
 	assets.clouds.offset.set(t * 0.002, 0);
 	cloudMat.color.setRGB(0.18 + 0.8 * mood.dawn, 0.2 + 0.62 * mood.dawn, 0.3 + 0.5 * mood.dawn);
 	const flick = (i: number) => 0.85 + 0.15 * Math.sin(t * 11 + i * 2.1) * Math.sin(t * 7.3 + i);
-	const pw = mood.portal;
 	return (
 		<group>
 			<mesh material={skyMat} renderOrder={-10} frustumCulled={false}>
@@ -302,13 +292,8 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 			</mesh>
 			<Aurora t={t} curtains={CURTAINS} dim={mood.aurora} />
 			<mesh geometry={geo} material={mat} />
-			{/* портал */}
-			{pw > 0.01 ? (
-				<mesh material={portalMat} position={[0, 1 + (PORTAL_H * pw) / 2, PORTAL.z]} scale={[1, pw, 1]}>
-					<planeGeometry args={[PORTAL_W, PORTAL_H]} />
-				</mesh>
-			) : null}
-			<pointLight position={[0, 5, PORTAL.z - 3]} color="#b03cff" intensity={pw * 60} distance={34} decay={1.5} />
+			<Rift t={t} open={mood.rift} pulse={mood.pulse} cam={cam} assets={assets} />
+			<RiftLights open={mood.rift} pulse={mood.pulse} />
 			{/* костры на столбах постамента */}
 			{CAMPFIRES.map((c, i) => (
 				<group key={i} position={c}>

@@ -1,32 +1,82 @@
 import * as THREE from 'three';
-import {sample, type Key} from './anim';
+import {ease, sample, type Ease, type Key} from './anim';
 import {rigMatrices, rootMatrix, type FPose, type RigMats} from './rig';
-import {WEAPONS, spinFor, type FighterDef} from './roster';
+import {WEAPONS, spinFor, type FighterDef, type WeaponId} from './roster';
 import type {Burst, BurstKind} from './Sparks';
+import type {Chute} from './moves';
 
 // Актёр сцены: кто, где стоит, куда смотрит и его ключевые позы.
 // По этим данным в любой момент можно получить матрицы всех частей тела и
 // положение оружия — ими пользуются и отрисовка, и искры, и звук.
 // drop — в момент t оружие выпадает из правой руки (stick — втыкается в снег)
-export type Actor = {def: FighterDef; pos: THREE.Vector3; facing: number; keys: Key[]; hits?: number[]; drop?: {t: number; stick?: boolean}};
+// path — путь по полю (место и направление во времени), если боец ходит;
+// swaps — смена оружия (подобрал чужое), until у drop — когда выпавшее оружие подняли;
+// chute — когда раскрыт парашют (вылет из разлома).
+export type PathKey = {t: number; p: THREE.Vector3; f: number; e?: Ease};
+export type Swap = {t: number; right?: WeaponId | null; left?: WeaponId | null};
+export type Actor = {
+	def: FighterDef;
+	pos: THREE.Vector3;
+	facing: number;
+	keys: Key[];
+	hits?: number[];
+	drop?: {t: number; stick?: boolean; until?: number};
+	path?: PathKey[];
+	swaps?: Swap[];
+	chute?: Chute; // прилетел из разлома на парашюте
+};
 
 export const poseAt = (a: Actor, t: number): FPose => sample(a.keys, t);
 
+const wrapA = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+
+// где стоит и куда смотрит боец в момент t
+export const placeAt = (a: Actor, t: number): {pos: THREE.Vector3; facing: number} => {
+	const ps = a.path;
+	if (!ps || ps.length === 0) return {pos: a.pos, facing: a.facing};
+	if (t <= ps[0].t) return {pos: ps[0].p, facing: ps[0].f};
+	for (let i = 1; i < ps.length; i++) {
+		const b = ps[i];
+		if (t <= b.t) {
+			const pa = ps[i - 1];
+			const k = ease(b.e ?? 'io', (t - pa.t) / Math.max(1e-6, b.t - pa.t));
+			return {pos: pa.p.clone().lerp(b.p, k), facing: pa.f + wrapA(b.f - pa.f) * k};
+		}
+	}
+	const l = ps[ps.length - 1];
+	return {pos: l.p, facing: l.f};
+};
+
+// оружие в руках в момент t (с учётом подобранного)
+export const rightAt = (a: Actor, t: number): WeaponId | undefined => {
+	let w: WeaponId | null | undefined = a.def.right;
+	for (const s of a.swaps ?? []) if (t >= s.t && s.right !== undefined) w = s.right;
+	return w ?? undefined;
+};
+export const leftAt = (a: Actor, t: number): WeaponId | undefined => {
+	let w: WeaponId | null | undefined = a.def.left;
+	for (const s of a.swaps ?? []) if (t >= s.t && s.left !== undefined) w = s.left;
+	return w ?? undefined;
+};
+
 export const matsAt = (a: Actor, t: number): RigMats => {
 	const p = poseAt(a, t);
-	return rigMatrices(rootMatrix(a.pos, a.facing, p, a.def.scale ?? 1), p, a.def.slim ? 3 : 4);
+	const pl = placeAt(a, t);
+	return rigMatrices(rootMatrix(pl.pos, pl.facing, p, a.def.scale ?? 1), p, a.def.slim ? 3 : 4);
 };
 
 // Длина оружия в пикселях скина (у моделей из кубиков — своя)
-const reach = (a: Actor, tip: number | undefined) => {
-	const w = WEAPONS[a.def.right!];
-	return tip ?? w.reach ?? w.length * (1 - w.grip);
+const reachOf = (id: WeaponId | undefined, tip: number | undefined) => {
+	if (tip !== undefined) return tip;
+	if (!id) return 10;
+	const w = WEAPONS[id];
+	return w.reach ?? w.length * (1 - w.grip);
 };
 
 // Отрезок оружия в правой руке: от кулака до острия (мировые координаты)
 export const weaponSeg = (a: Actor, t: number, tip?: number) => {
 	const m = matsAt(a, t).handR;
-	return [new THREE.Vector3(0, 0, 0).applyMatrix4(m), new THREE.Vector3(0, reach(a, tip), 0).applyMatrix4(m)] as const;
+	return [new THREE.Vector3(0, 0, 0).applyMatrix4(m), new THREE.Vector3(0, reachOf(rightAt(a, t), tip), 0).applyMatrix4(m)] as const;
 };
 
 // Точка на оружии: along — доля от кулака к острию
@@ -112,10 +162,15 @@ const smooth = (k: number) => {
 	const x = Math.min(1, Math.max(0, k));
 	return x * x * (3 - 2 * x);
 };
+// какое оружие выпало
+export const droppedId = (a: Actor) => (a.drop ? rightAt(a, a.drop.t - 0.01) : undefined);
+
 export const droppedAt = (a: Actor, t: number): THREE.Matrix4 | null => {
-	if (!a.drop || !a.def.right || t < a.drop.t) return null;
+	if (!a.drop || t < a.drop.t || (a.drop.until !== undefined && t >= a.drop.until)) return null;
 	const td = a.drop.t;
-	const w = WEAPONS[a.def.right];
+	const held = rightAt(a, td - 0.01);
+	if (!held) return null;
+	const w = WEAPONS[held];
 	const spin = new THREE.Matrix4().makeRotationY(spinFor(w));
 	const m0 = matsAt(a, td).handR.clone().multiply(spin);
 	const p0 = new THREE.Vector3().setFromMatrixPosition(m0);

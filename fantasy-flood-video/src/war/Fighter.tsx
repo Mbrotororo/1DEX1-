@@ -99,7 +99,16 @@ const Held: React.FC<{m: THREE.Matrix4; id: WeaponId; assets: FighterAssets; loo
 
 const LIMBS = ['armR', 'armL', 'legR', 'legL'] as const;
 
-export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: RigMats; look: FighterLook; dropped?: boolean}> = ({def, assets, mats, look, dropped}) => {
+// right/left — оружие в руках сейчас (если боец подобрал чужое), иначе из def
+export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: RigMats; look: FighterLook; dropped?: boolean; right?: WeaponId; left?: WeaponId}> = ({
+	def,
+	assets,
+	mats,
+	look,
+	dropped,
+	right = def.right,
+	left = def.left,
+}) => {
 	const parts = useMemo(() => makeParts(def.slim), [def.slim]);
 	const skin = assets.skins[def.skin];
 	const m = useMemo(() => {
@@ -149,8 +158,8 @@ export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: Ri
 			<Part m={mats.head} geo={parts.head} mats={{...m.sets.core, glint: null}} armored={false} />
 			<Part m={mats.armR} geo={parts.armR} mats={m.sets.armR} armored={Boolean(a.chest)} />
 			<Part m={mats.armL} geo={parts.armL} mats={m.sets.armL} armored={Boolean(a.chest)} />
-			{def.right && !dropped ? <Held m={mats.handR} id={def.right} assets={assets} look={look} mats={itemMats} /> : null}
-			{def.left ? <Held m={mats.handL} id={def.left} assets={assets} look={look} mats={itemMats} /> : null}
+			{right && !dropped ? <Held m={mats.handR} id={right} assets={assets} look={look} mats={itemMats} /> : null}
+			{left ? <Held m={mats.handL} id={left} assets={assets} look={look} mats={itemMats} /> : null}
 		</group>
 	);
 };

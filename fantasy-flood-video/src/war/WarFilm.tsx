@@ -4,6 +4,7 @@ import {AbsoluteFill} from 'remotion';
 import {useWarAssets} from './assets';
 import {LineupScene} from './LineupScene';
 import {Sfx} from './Sfx';
+import {DROP_SFX, DropScene} from './DropScene';
 import {FieldPreview, TestScene} from './TestScene';
 import {SFX} from './testDuel';
 
@@ -48,6 +49,21 @@ export const WarField: React.FC = () => {
 					<FieldPreview assets={assets} />
 				</ThreeCanvas>
 			) : null}
+		</AbsoluteFill>
+	);
+};
+
+// Вылет FunTime из разлома (Free Fire): общий план + полёт с Пионером
+export const WarDrop: React.FC = () => {
+	const assets = useWarAssets();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#000'}}>
+			{assets ? (
+				<ThreeCanvas width={WAR_W} height={WAR_H} flat camera={{fov: 44, near: 0.1, far: 900}} gl={{antialias: true}}>
+					<DropScene assets={assets} />
+				</ThreeCanvas>
+			) : null}
+			<Sfx events={DROP_SFX} fps={WAR_FPS} />
 		</AbsoluteFill>
 	);
 };

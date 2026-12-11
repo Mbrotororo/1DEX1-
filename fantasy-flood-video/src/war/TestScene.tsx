@@ -5,12 +5,12 @@ import {useCurrentFrame} from 'remotion';
 import type {WarAssets} from './assets';
 import {Fighter, FreeItem} from './Fighter';
 import {FlashLights, Sparks} from './Sparks';
-import {droppedAt, hurtAt, matsAt} from './stage';
+import {droppedAt, droppedId, hurtAt, matsAt} from './stage';
 import {ACTORS, BURSTS, CHARGES, GUSTS} from './testDuel';
 import {Wind} from './Wind';
 import {Battlefield, FieldLights, type Mood} from './Battlefield';
 
-const MOOD: Mood = {dawn: 0, portal: 1, snow: 0.6, aurora: 1};
+const MOOD: Mood = {dawn: 0, rift: 1, snow: 0.6, aurora: 1};
 
 // Проверочная сцена: два поединка на снегу (см. testDuel.ts)
 export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
@@ -32,7 +32,7 @@ export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 				return (
 					<React.Fragment key={a.def.id}>
 						<Fighter def={a.def} assets={assets} mats={matsAt(a, t)} look={{hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t}} dropped={Boolean(drop)} />
-						{drop && a.def.right ? <FreeItem m={drop} id={a.def.right} assets={assets} /> : null}
+						{drop && droppedId(a) ? <FreeItem m={drop} id={droppedId(a)!} assets={assets} /> : null}
 					</React.Fragment>
 				);
 			})}
@@ -47,16 +47,20 @@ export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 const VIEWS: [number, number, number, number, number, number][] = [
 	[0, 30, 75, 0, 2, 10],
 	[24, 9, 2, 0, 4, -18],
-	[-10, 5, 40, 0, 4, 56],
+	[-14, 6, 34, 0, 14, 68],
 	[0, 3, 12, 0, 1.5, 0],
 	[-30, 14, -10, 10, 0, 20],
 	[5, 2.2, -5, -6, 4, -24],
+	[3, 1.7, 22, 0, 9, 68],
 ];
-export const FieldPreview: React.FC<{assets: WarAssets; dawn?: number}> = ({assets, dawn = 0}) => {
+// кадры 0–5: ночь, 6–11: рассвет, 12–17: разлом раскрывается (вид с поля на юг)
+const OPENING = [0.08, 0.22, 0.4, 0.6, 0.8, 1];
+export const FieldPreview: React.FC<{assets: WarAssets}> = ({assets}) => {
 	const frame = useCurrentFrame();
 	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
-	const v = VIEWS[frame % VIEWS.length];
-	const mood: Mood = {dawn: frame >= VIEWS.length ? 1 : dawn, portal: 1, snow: 0.6, aurora: 1};
+	const opening = frame >= 12;
+	const v = VIEWS[opening ? 6 : frame % 6];
+	const mood: Mood = {dawn: frame >= 6 && !opening ? 1 : 0, rift: opening ? OPENING[frame - 12] : frame >= 6 ? 0 : 1, snow: 0.6, aurora: 1};
 	useLayoutEffect(() => {
 		camera.position.set(v[0], v[1], v[2]);
 		camera.lookAt(v[3], v[4], v[5]);
@@ -66,7 +70,7 @@ export const FieldPreview: React.FC<{assets: WarAssets; dawn?: number}> = ({asse
 	return (
 		<>
 			<FieldLights mood={mood} />
-			<Battlefield t={frame / 30} assets={assets} mood={mood} cam={camera.position} />
+			<Battlefield t={frame / 30 + (opening ? 3 : 0)} assets={assets} mood={mood} cam={camera.position} />
 		</>
 	);
 };
