@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {ease, sample, sampleSmooth, type Ease, type Key} from './anim';
 import {life} from './life';
-import {rigMatrices, rootMatrix, type FPose, type RigMats} from './rig';
+import {POSE_KEYS, rigMatrices, rootMatrix, type FPose, type RigMats} from './rig';
 import {WEAPONS, spinFor, type FighterDef, type WeaponId} from './roster';
 import type {Burst, BurstKind} from './Sparks';
 import type {Chute} from './moves';
 import type {Sever} from './sever';
-import {aliveK, gaze, jolt, type Jolt, type LookKey} from './vivid';
+import {aliveK, gaze, jolt, type Jolt, type LookKey, type LookTarget} from './vivid';
 
 // Актёр сцены: кто, где стоит, куда смотрит и его ключевые позы.
 // По этим данным в любой момент можно получить матрицы всех частей тела и
@@ -35,20 +35,101 @@ export type Actor = {
 	look?: LookKey[];
 	jolts?: Jolt[];
 	sever?: Sever[];
+	// третья часть: корпус доворачивается к цели (к противнику) — бойцы всегда лицом друг к другу
+	track?: LookKey[];
+	// третья часть: позы мягко сглажены по времени (без рывков)
+	soft?: boolean;
+};
+
+const wrapA = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+
+// Сглаживание позы по времени: средневзвешенное соседних мгновений (±0.07 с,
+// по Гауссу, симметрично — движение не запаздывает), убирает рывки на стыках ключей
+const SOFT: [number, number][] = [
+	[-0.07, 0.08],
+	[-0.035, 0.24],
+	[0, 0.36],
+	[0.035, 0.24],
+	[0.07, 0.08],
+];
+const softPose = (keys: Key[], t: number): FPose => {
+	const c = sampleSmooth(keys, t);
+	const o = {} as FPose;
+	for (const k of POSE_KEYS) o[k] = 0;
+	for (const [dt, w] of SOFT) {
+		const p = dt === 0 ? c : sampleSmooth(keys, t + dt);
+		for (const k of POSE_KEYS) o[k] += w * (k === 'yaw' ? c.yaw + wrapA(p.yaw - c.yaw) : p[k]);
+	}
+	return o;
+};
+const rawPose = (a: Actor, t: number): FPose => (!a.alive ? sample(a.keys, t) : a.soft ? softPose(a.keys, t) : sampleSmooth(a.keys, t));
+
+// где на самом деле стоит корень бойца (с шагами и отскоками из поз)
+export const rootAt = (a: Actor, t: number): THREE.Vector3 => {
+	const pl = placeAt(a, t);
+	const p = rawPose(a, t);
+	const c = Math.cos(pl.facing + p.yaw);
+	const s = Math.sin(pl.facing + p.yaw);
+	return new THREE.Vector3(pl.pos.x + p.x * c + p.z * s, pl.pos.y, pl.pos.z - p.x * s + p.z * c);
+};
+
+// Доворот корпуса к цели: насколько повернуть тело (сверх facing + yaw позы).
+// Направление берётся с небольшим запаздыванием (как человек поворачивается за
+// движущимся противником), смена цели — плавно за BODY_TURN.
+const BODY_TURN = 0.45;
+const LAG: [number, number][] = [
+	[0, 0.4],
+	[0.08, 0.3],
+	[0.16, 0.2],
+	[0.24, 0.1],
+];
+const towards = (a: Actor, at: LookTarget, t: number): number => {
+	let sum = 0;
+	for (const [lag, w] of LAG) {
+		const tt = t - lag;
+		const me = rootAt(a, tt);
+		const tp = at instanceof THREE.Vector3 ? at : at(tt);
+		const dx = tp.x - me.x;
+		const dz = tp.z - me.z;
+		if (dx * dx + dz * dz < 0.04) continue;
+		const p = rawPose(a, tt);
+		sum += w * wrapA(Math.atan2(dx, dz) - placeAt(a, tt).facing - p.yaw);
+	}
+	return sum;
+};
+const trackDelta = (a: Actor, t: number): number => {
+	const keys = a.track!;
+	// мёртвый больше не поворачивается: доворот замирает в момент смерти
+	const tt = a.deadAt !== undefined && t > a.deadAt && (a.wakeAt === undefined || t < a.wakeAt) ? a.deadAt : t;
+	let i = -1;
+	for (let k = 0; k < keys.length && keys[k].t <= tt; k++) i = k;
+	if (i < 0) return 0;
+	const d = (k: number) => (keys[k].at ? towards(a, keys[k].at!, tt) : 0);
+	const cur = d(i);
+	const prev = i > 0 ? d(i - 1) : 0;
+	const k = ease('io', Math.min(1, (tt - keys[i].t) / BODY_TURN));
+	return prev + wrapA(cur - prev) * k;
+};
+// повернуть тело на d, не сдвигая его с места (шаги позы поворачиваются обратно)
+const turnBody = (p: FPose, d: number): FPose => {
+	if (Math.abs(d) < 1e-5) return p;
+	const c = Math.cos(d);
+	const s = Math.sin(d);
+	return {...p, yaw: p.yaw + d, x: p.x * c - p.z * s, z: p.x * s + p.z * c};
 };
 
 export const poseAt = (a: Actor, t: number): FPose => {
 	if (!a.alive) return sample(a.keys, t);
-	let p = sampleSmooth(a.keys, t);
+	let p = rawPose(a, t);
+	if (a.track?.length) p = turnBody(p, trackDelta(a, t));
 	if (a.look || a.jolts) {
 		const pl = placeAt(a, t);
-		if (a.look) p = gaze(p, a.look, t, pl, aliveK(t, a.deadAt, a.wakeAt));
+		// глаза — оттуда, где боец стоит на самом деле
+		if (a.look) p = gaze(p, a.look, t, a.track ? {pos: rootAt(a, t), facing: pl.facing} : pl, aliveK(t, a.deadAt, a.wakeAt));
 		if (a.jolts) p = jolt(p, a.jolts, t, pl.facing);
 	}
 	return life(p, a.def.id, t, a.deadAt, a.wakeAt);
 };
-
-const wrapA = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // где стоит и куда смотрит боец в момент t
 export const placeAt = (a: Actor, t: number): {pos: THREE.Vector3; facing: number} => {

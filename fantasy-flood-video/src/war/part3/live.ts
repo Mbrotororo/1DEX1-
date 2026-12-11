@@ -4,7 +4,7 @@ import {Puppet, Stage, faceTo, v3, type Fall, type Style} from '../film/kit';
 import {P, type FPose} from '../rig';
 import type {FighterDef} from '../roster';
 import {looseAt, stumpOnBody, stumpOnPart, type SeverPart} from '../sever';
-import {chestAt, placeAt, type Actor} from '../stage';
+import {chestAt, rootAt, type Actor} from '../stage';
 import {EYE_Y, type LookTarget} from '../vivid';
 
 // Постановка «живого» боя третьей части. Поверх обычной сцены:
@@ -23,7 +23,7 @@ export type Finish = Death | 'behead' | 'armR' | 'armL';
 export const eyesOf =
 	(a: Actor) =>
 	(t: number): THREE.Vector3 => {
-		const pl = placeAt(a, t).pos;
+		const pl = rootAt(a, t);
 		const h = EYE_Y * (a.def.scale ?? 1) - 0.08;
 		const down = a.deadAt === undefined ? 0 : Math.min(1, Math.max(0, (t - a.deadAt - 0.7) / 1.0));
 		return v3(pl.x, pl.y + h * (1 - down) + 0.25 * down, pl.z);
@@ -49,8 +49,10 @@ export class LiveStage extends Stage {
 	add(def: FighterDef | string, pos: THREE.Vector3, facing: number, pose?: FPose) {
 		const p = super.add(def, pos, facing, pose);
 		p.a.alive = true;
+		p.a.soft = true;
 		p.a.look = [];
 		p.a.jolts = [];
+		p.a.track = [];
 		return p;
 	}
 	// камера в третьей части плавная: удары её не трясут
@@ -69,6 +71,16 @@ export class LiveStage extends Stage {
 		p.a.look!.push({t, at: at instanceof Puppet ? eyesOf(at.a) : at});
 		p.a.look!.sort((x, y) => x.t - y.t);
 		return this;
+	}
+	// корпусом к цели: с t боец всё время доворачивается к ней (null — как в позе)
+	track(p: Puppet, t: number, at: Puppet | THREE.Vector3 | LookTarget | null) {
+		p.a.track!.push({t, at: at instanceof Puppet ? (tt: number) => rootAt(at.a, tt) : at});
+		p.a.track!.sort((x, y) => x.t - y.t);
+		return this;
+	}
+	// и глазами, и корпусом
+	face(p: Puppet, t: number, at: Puppet | null) {
+		return this.watch(p, t, at).track(p, t, at);
 	}
 	// оглянуться на цель на len секунд и вернуться к прежней
 	glance(p: Puppet, t: number, at: Puppet | THREE.Vector3 | LookTarget, len = 0.6) {
@@ -90,14 +102,14 @@ export class LiveStage extends Stage {
 	}
 	pair(a: string, b: string, c: THREE.Vector3, ang: number, d = 2.6) {
 		const r = super.pair(a, b, c, ang, d);
-		this.watch(r[0], 0, r[1]).watch(r[1], 0, r[0]);
+		this.face(r[0], 0, r[1]).face(r[1], 0, r[0]);
 		return r;
 	}
 	duo(a: FighterDef, b: FighterDef, c: THREE.Vector3, ang: number, d = 2.6) {
 		const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
 		const pa = this.add(a, c.clone().addScaledVector(dir, -d / 2), ang);
 		const pb = this.add(b, c.clone().addScaledVector(dir, d / 2), ang + Math.PI);
-		this.watch(pa, 0, pb).watch(pb, 0, pa);
+		this.face(pa, 0, pb).face(pb, 0, pa);
 		return [pa, pb] as const;
 	}
 
@@ -121,7 +133,7 @@ export class LiveStage extends Stage {
 		keys.push({t, level: Math.min(1, last + add)});
 		keys.sort((x, y) => x.t - y.t);
 		this.burst(() => {
-			const c = placeAt(b.a, t).pos;
+			const c = rootAt(b.a, t);
 			return [{t, pos: v3(c.x, 1.3, c.z), dir: v3(Math.sin(b.a.facing + Math.PI), 0.6, Math.cos(b.a.facing + Math.PI)).normalize(), kind: 'blood', power: 0.35 + add, seed: 5000 + this.k++}];
 		});
 	}
@@ -311,7 +323,8 @@ export class LiveStage extends Stage {
 
 	// ------------------------------------------------------------------ схватка
 	// Живая схватка a против b с t0 до t1: удары, блоки, уклоны, отскоки, шаги по
-	// кругу, взгляды на соседей; в конце (если задано) — добивание как в finish.
+	// кругу; бойцы всё время смотрят друг на друга (глазами и корпусом), на соседей
+	// не оглядываются; в конце (если задано) — добивание как в finish.
 	brawl(a: Puppet, b: Puppet, t0: number, t1: number, seed: number, end?: {loser: 'a' | 'b'; how: Finish; slow?: number}, o: {quiet?: boolean; around?: Puppet[]} = {}) {
 		const run = () => {
 			let t = t0 + 0.3 + (seed % 7) * 0.08;
@@ -329,11 +342,6 @@ export class LiveStage extends Stage {
 					const s = r(8) < 0.5 ? 0.45 : -0.45;
 					a.step(0, s).key(t + 0.35, a.guard, 'io');
 					b.step(0, -s).key(t + 0.35, b.guard, 'io');
-				}
-				// иногда оглядывается на соседнюю схватку
-				if (o.around?.length && r(9) < 0.22) {
-					const who = r(10) < 0.5 ? a : b;
-					this.glance(who, t + 0.62, o.around[Math.floor(r(11) * o.around.length) % o.around.length], 0.45);
 				}
 				t += 0.8 + 0.45 * r(12);
 				i++;

@@ -74,7 +74,6 @@ const build = () => {
 	st.clash(h1, f1, 6.9, {style: 'o'});
 	// крик рядом — оглянулся, и тут же пропустил удар
 	st.glance(h1, 8.3, f2, 0.6);
-	st.glance(f1, 8.35, f2, 0.35);
 	st.hit(f1, h1, 9.0, {style: 'o', crit: true, knock: 0.45});
 	st.clash(h1, f1, 9.95, {style: 'h', big: true});
 	const BEHEAD = 10.8;
@@ -92,13 +91,12 @@ const build = () => {
 	st.brawl(h7, f5, 0.1, 13.2, 9, {loser: 'b', how: 'fly'}, {around: near});
 	st.brawl(h6, f6, 0.3, 9.9, 13, {loser: 'b', how: 'knees'}, {around: near});
 	st.brawl(h4, f7, 0.2, 13.6, 17, {loser: 'b', how: 'clutch'}, {around: near});
-	for (const p of [h2, h7, h6, h4]) st.glance(p, BEHEAD + 0.3, f1, 0.8);
 
 	// ---- к герою от лисы бежит следующий
 	const nx = st.add(FT[7], v3(1.0, 0, -24), 0);
-	st.watch(nx, 0, h1);
+	st.watch(nx, 0, h1).track(nx, 15.0, h1);
 	goTo(nx, 12.6, 15.0, v3(-0.6, 0, -0.9), {face: 0.15});
-	st.watch(h1, 14.2, nx);
+	st.face(h1, 14.2, nx);
 	h1.key(14.6, {...h1.guard, lean: 0.25}, 'io').hold(16);
 
 	return {b: st.build(LEN), h1, f1, h5, f2, f5, nx, BEHEAD, ARM};
