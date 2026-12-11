@@ -74,8 +74,9 @@ const SEGS: Seg[] = [
 	{src: 'war/music.m4a', at: 'p2-night', from: 0, len: 100, fadeIn: 1.5, fadeOut: 3},
 	// смерть SMYRF, ложь, лук — «Псалом»
 	{src: 'war/music.m4a', at: 'p2-smyrf', from: 158, len: 105, fadeIn: 1.5, fadeOut: 3},
-	// штурм, предательство, месть — трейлерный трек
-	{src: 'war/part2/trailer.mp3', at: 'p2-storm', from: 0, len: 123, fadeIn: 0.5, fadeOut: 2},
+	// штурм, предательство, месть — трейлерный трек: вступает с первой волной штурма,
+	// обрывается на ударе, которым Bloodu убивает 1DEX1 (дальше только ветер)
+	{src: 'war/part2/trailer.mp3', at: 'p2-storm', dt: 12.1, from: 0, len: 121.6, fadeIn: 0.5, fadeOut: 0.3},
 	// финал — тихий хвост «Псалома»
 	{src: 'war/music.m4a', at: 'p2-end', from: 272, len: 27, fadeIn: 2, fadeOut: 3, vol: 0.8},
 ];
