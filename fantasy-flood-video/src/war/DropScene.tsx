@@ -101,25 +101,29 @@ export const DropScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 			camera.position.set(-7 + k * 2, 1.3 + k * 0.4, 12 + k * 4);
 			camera.lookAt(0, 15 - k * 2, 64);
 			camera.fov = 52;
-		} else {
+		} else if (t < OPEN - 0.12) {
 			// летим вместе с Пионером: камера впереди и чуть ниже, смотрит на него
 			const c = chestAt(HERO, t);
-			const fly = c.clone().add(new THREE.Vector3(-2.1, -0.5, -4.2));
-			// купол раскрылся — камера отходит и смотрит вверх, чтобы был виден хлопок купола
-			const chute = c.clone().add(new THREE.Vector3(-3.2, -1.4, -8.2));
-			const ground = HERO_LAND.clone().add(new THREE.Vector3(-2.4, 0.55, -4.1));
-			const k1 = sm(OPEN - 0.08, OPEN + 0.45, t);
-			const k2 = sm(HERO.land - 0.9, HERO.land - 0.12, t);
-			const pos = lerpV(lerpV(fly, chute, k1), ground, k2);
-			// удар о землю — встряска
-			const sh = Math.max(0, 1 - (t - HERO.land) / 0.35) * (t > HERO.land ? 1 : 0);
+			camera.position.copy(c.clone().add(new THREE.Vector3(-2.1, -0.5, -4.2)));
+			camera.lookAt(c);
+			camera.fov = 44;
+		} else if (t < HERO.land - 0.55) {
+			// хлопок купола — сверху и сзади, как камера в Free Fire: видна эмблема FunTime на куполе и земля внизу
+			const c = chestAt(HERO, t);
+			const u = t - (OPEN - 0.12);
+			camera.position.copy(c.clone().add(new THREE.Vector3(-1.4 - u * 0.4, 7.6 - u * 0.6, 5.6 + u * 0.3)));
+			camera.lookAt(c.clone().add(new THREE.Vector3(0, 2.2, 0)));
+			camera.fov = 50;
+		} else {
+			// приземление — низко спереди, встряска от удара о землю
+			const pos = HERO_LAND.clone().add(new THREE.Vector3(-2.4, 0.55, -4.1));
+			const sh = t > HERO.land ? Math.max(0, 1 - (t - HERO.land) / 0.35) : 0;
 			pos.x += Math.sin(t * 90) * 0.05 * sh;
 			pos.y += Math.sin(t * 73 + 1) * 0.06 * sh;
 			camera.position.copy(pos);
-			const up = c.clone().add(new THREE.Vector3(0, 2.0 * k1 * (1 - k2), 0));
-			const look = lerpV(up, HERO_LAND.clone().add(new THREE.Vector3(0, 1.0, 0)), sm(HERO.land - 0.6, HERO.land + 0.3, t));
-			camera.lookAt(look);
-			camera.fov = 44 + 6 * k1 * (1 - k2);
+			const c = chestAt(HERO, t);
+			camera.lookAt(lerpV(c, HERO_LAND.clone().add(new THREE.Vector3(0, 1.0, 0)), sm(HERO.land - 0.3, HERO.land + 0.3, t)));
+			camera.fov = 44;
 		}
 		camera.updateProjectionMatrix();
 	});

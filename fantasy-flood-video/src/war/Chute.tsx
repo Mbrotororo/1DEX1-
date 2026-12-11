@@ -4,7 +4,7 @@ import type {Chute as ChuteSpan} from './moves';
 import type {RigMats} from './rig';
 
 // Парашют FunTime из пиксельных кубиков: дуга полосками красного и
-// тёмно-бордового (цвета FunTime), сверху и снизу — их эмблема, стропы к
+// тёмно-бордового (цвета FunTime), сверху — их эмблема, стропы к
 // плечам. Хлопок при раскрытии, после посадки купол опадает вперёд и
 // пропадает (как в Free Fire).
 
@@ -58,8 +58,7 @@ const canopyGeometry = () => {
 	return g;
 };
 
-// Эмблема поверх клеток середины купола: квадрат 9×9 клеток, сверху — для
-// вида сверху сзади, снизу — чтобы читалась с земли
+// Эмблема FunTime сверху купола: квадрат 9×9 клеток посередине
 const LOGO_COLS = NZ;
 const logoGeometry = () => {
 	const pos: number[] = [];
@@ -75,29 +74,20 @@ const logoGeometry = () => {
 			const x = colX(i);
 			const z = rowZ(j);
 			const y = colY(i);
-			for (const top of [true, false]) {
-				const yy = top ? y + h + e : y - h - e;
-				const base = pos.length / 3;
-				const cs = top
-					? [
-							[x - h, z + h],
-							[x + h, z + h],
-							[x + h, z - h],
-							[x - h, z - h],
-						]
-					: [
-							[x - h, z - h],
-							[x + h, z - h],
-							[x + h, z + h],
-							[x - h, z + h],
-						];
-				for (const [cx, cz] of cs) {
-					pos.push(cx, yy, cz);
-					nor.push(0, top ? 1 : -1, 0);
-					uv.push(top ? 0.5 - cx / S : 0.5 + cx / S, 0.5 + cz / S);
-				}
-				idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+			// только сверху купола: при взгляде сверху-сзади перед купола — вверху картинки
+			const yy = y + h + e;
+			const base = pos.length / 3;
+			for (const [cx, cz] of [
+				[x - h, z + h],
+				[x + h, z + h],
+				[x + h, z - h],
+				[x - h, z - h],
+			]) {
+				pos.push(cx, yy, cz);
+				nor.push(0, 1, 0);
+				uv.push(0.5 - cx / S, 0.5 + cz / S);
 			}
+			idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 		}
 	const g = new THREE.BufferGeometry();
 	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

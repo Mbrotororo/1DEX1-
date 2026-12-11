@@ -11,7 +11,7 @@ import {cameraAt, type Shake, type Shot} from './camera';
 import {makeClock, type Slow} from './clock';
 import type {SfxEvent} from './Sfx';
 import {Wind} from './Wind';
-import {Battlefield, FieldLights, HUTS, groundHeight, type Mood} from './Battlefield';
+import {Battlefield, FieldLights, HOUSES, groundHeight, type Mood} from './Battlefield';
 
 const MOOD: Mood = {dawn: 0, rift: 1, snow: 0.6, aurora: 1};
 
@@ -89,24 +89,39 @@ const VIEWS: [number, number, number, number, number, number][] = [
 	[3, 1.7, 22, 0, 9, 68],
 ];
 // кадры 0–5: ночь, 6–11: рассвет, 12–17: разлом раскрывается (вид с поля на юг),
-// 18–23: хижины в лесу (по одной каждого вида и две общих)
+// 18–23: дома на опушке (по одному каждого вида и два общих плана),
+// 24–27: дальний фон — горы в дымке (ночь, рассвет)
+const BACKDROP: [number, number, number, number, number, number][] = [
+	[-6, 12, -8, 40, 40, 300],
+	[8, 12, 48, -45, 42, -250],
+];
 const OPENING = [0.08, 0.22, 0.4, 0.6, 0.8, 1];
 const hutView = (i: number): [number, number, number, number, number, number] => {
-	const h = HUTS[i % HUTS.length];
+	const h = HOUSES[i % HOUSES.length];
 	const f = [0, Math.PI / 2, Math.PI, -Math.PI / 2][h.rot];
 	// камера перед дверью, чуть сбоку
 	const fx = Math.sin(f);
 	const fz = Math.cos(f);
 	const y = groundHeight(h.x + 0.5, h.z + 0.5);
-	return [h.x + fx * 11 + fz * 4, y + 3, h.z + fz * 11 - fx * 4, h.x, y + 2, h.z];
+	return [h.x + fx * 20 + fz * 7, y + 4, h.z + fz * 20 - fx * 7, h.x, y + 5, h.z];
 };
 export const FieldPreview: React.FC<{assets: WarAssets}> = ({assets}) => {
 	const frame = useCurrentFrame();
 	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
 	const opening = frame >= 12 && frame < 18;
-	const huts = frame >= 18;
-	const v = huts ? (frame < 22 ? hutView(frame - 18) : frame === 22 ? ([-30, 10, 30, -70, 4, 18] as const) : ([33, 10, -6, 75, 6, 2] as const)) : VIEWS[opening ? 6 : frame % 6];
-	const mood: Mood = {dawn: frame >= 6 && frame < 12 ? 1 : 0, rift: opening ? OPENING[frame - 12] : frame >= 6 && frame < 12 ? 0 : 1, snow: 0.6, aurora: 1};
+	const huts = frame >= 18 && frame < 24;
+	const far = frame >= 24;
+	const dawn = (frame >= 6 && frame < 12) || frame >= 26;
+	const v = far
+		? BACKDROP[frame % 2]
+		: huts
+			? frame < 22
+				? hutView(frame - 18)
+				: frame === 22
+					? ([-30, 10, 30, -70, 4, 18] as const)
+					: ([33, 10, -6, 75, 6, 2] as const)
+			: VIEWS[opening ? 6 : frame % 6];
+	const mood: Mood = {dawn: dawn ? 1 : 0, rift: opening ? OPENING[frame - 12] : dawn ? 0 : 1, snow: 0.6, aurora: 1};
 	useLayoutEffect(() => {
 		camera.position.set(v[0], v[1], v[2]);
 		camera.lookAt(v[3], v[4], v[5]);
