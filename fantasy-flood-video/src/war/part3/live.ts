@@ -4,7 +4,7 @@ import {Puppet, Stage, faceTo, v3, type Fall, type Style} from '../film/kit';
 import {P, type FPose} from '../rig';
 import type {FighterDef} from '../roster';
 import {looseAt, stumpOnBody, stumpOnPart, type SeverPart} from '../sever';
-import {chestAt, clashBurst, droppedAt, rootAt, type Actor} from '../stage';
+import {chestAt, clashBurst, droppedAt, placeAt, rootAt, type Actor} from '../stage';
 import {EYE_Y, type LookTarget} from '../vivid';
 
 // Постановка «живого» боя третьей части. Поверх обычной сцены:
@@ -188,7 +188,16 @@ export class LiveStage extends Stage {
 		keys.sort((x, y) => x.t - y.t);
 		this.burst(() => {
 			const c = rootAt(b.a, t);
-			return [{t, pos: v3(c.x, 1.3, c.z), dir: v3(Math.sin(b.a.facing + Math.PI), 0.6, Math.cos(b.a.facing + Math.PI)).normalize(), kind: 'blood', power: 0.35 + add, seed: 5000 + this.k++}];
+			return [
+				{
+					t,
+					pos: v3(c.x, placeAt(b.a, t).pos.y + 1.3, c.z),
+					dir: v3(Math.sin(b.a.facing + Math.PI), 0.6, Math.cos(b.a.facing + Math.PI)).normalize(),
+					kind: 'blood',
+					power: 0.35 + add,
+					seed: 5000 + this.k++,
+				},
+			];
 		});
 	}
 	kill(a: Puppet, b: Puppet, t: number, o: {style?: Style; fall?: Death; stick?: boolean; slow?: number; crit?: boolean} = {}) {
