@@ -3,6 +3,7 @@ import {sDawn} from './sDawn';
 import {sGrin} from './sGrin';
 import {sKislota} from './sKislota';
 import {sNight} from './sNight';
+import {sDeal} from './sDeal';
 import {stub} from './stub';
 
 // Порядок сцен второй части (8:00)
@@ -11,7 +12,7 @@ export const P2_SCENES: SceneDef[] = [
 	sGrin, // 0:35–1:05 флешбэк: Дедлонели в метели у трещины
 	sKislota, // 1:05–1:45 Кислота возрождается в баре
 	sNight, // 1:45–2:35 ночная попытка Кислоты
-	stub('p2-deal', 50), // 2:35–3:25 сделка
+	sDeal, // 2:35–3:25 сделка
 	stub('p2-smyrf', 50), // 3:25–4:15 смерть SMYRF
 	stub('p2-lie', 30), // 4:15–4:45 ложь
 	stub('p2-bow', 25), // 4:45–5:10 Bloodu находит лук

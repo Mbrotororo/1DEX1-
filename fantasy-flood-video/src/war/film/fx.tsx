@@ -307,6 +307,78 @@ export const makePcScreen = (hw: HTMLImageElement, ft: CanvasImageSource) => {
 	return {tex, draw};
 };
 
+// Экран «короля» (вторая часть, сделка): лицо 1DEX1 со скина и пиксельная
+// золотая корона на тёмном фоне с золотыми лучами. k — доля экрана, которую
+// заняла картинка (логотип HW рассыпается по клеткам, кромка искрит золотом).
+const CROWN = ['G...G...GG...G...G', 'GG.GGG..GG..GGG.GG', 'LLLLLL.LLLL.LLLLLL', 'GGGGGGGGGGGGGGGGGG', 'GGRGGGGBGGBGGGGRGG', 'GGGGGGGGGGGGGGGGGG', 'DDDDDDDDDDDDDDDDDD'];
+const CROWN_C: Record<string, [number, number, number]> = {G: [255, 196, 46], L: [255, 236, 150], D: [176, 118, 20], R: [227, 38, 58], B: [63, 169, 255]};
+export const makeCrownScreen = (hw: HTMLImageElement, skin: CanvasImageSource) => {
+	const c = document.createElement('canvas');
+	c.width = GW * CELL;
+	c.height = GH * CELL;
+	const g = c.getContext('2d')!;
+	const tex = new THREE.CanvasTexture(c);
+	tex.magFilter = THREE.NearestFilter;
+	tex.minFilter = THREE.LinearFilter;
+	tex.colorSpace = THREE.SRGBColorSpace;
+	const H = sample(hw, hw.width, hw.height, 'contain');
+	// лицо: 8×8 пикселей скина (база + внешний слой), по 2 клетки на пиксель
+	const sc = document.createElement('canvas');
+	sc.width = 64;
+	sc.height = 64;
+	const sg = sc.getContext('2d', {willReadFrequently: true})!;
+	sg.drawImage(skin, 0, 0, 64, 64);
+	const sd = sg.getImageData(0, 0, 64, 64).data;
+	const face = (u: number, v: number): [number, number, number] => {
+		const o = ((8 + v) * 64 + 40 + u) * 4;
+		const b = ((8 + v) * 64 + 8 + u) * 4;
+		return sd[o + 3] > 128 ? [sd[o], sd[o + 1], sd[o + 2]] : [sd[b], sd[b + 1], sd[b + 2]];
+	};
+	const X0 = 15;
+	const Y0 = 14; // голова 16×16 клеток: x 15..30, y 14..29; корона над ней
+	const pic = (x: number, y: number, t: number): [number, number, number] => {
+		if (x >= X0 && x < X0 + 16 && y >= Y0 && y < Y0 + 16) return face((x - X0) >> 1, (y - Y0) >> 1);
+		const cx = x - (X0 - 1);
+		const cy = y - (Y0 - CROWN.length);
+		if (cy >= 0 && cy < CROWN.length && cx >= 0 && cx < 18) {
+			const ch = CROWN[cy][cx];
+			if (ch !== '.') {
+				const col = CROWN_C[ch];
+				// камни и блики мерцают
+				const tw = hash3(x, y, Math.floor(t * 6), 21);
+				return tw > 0.93 ? [255, 255, 230] : col;
+			}
+		}
+		// фон: тёмно-фиолетовый, золотые лучи от короны медленно вращаются
+		const dx = x - 23;
+		const dy = y - 14;
+		const a = Math.atan2(dy, dx) + t * 0.25;
+		const ray = Math.pow(Math.max(0, Math.cos(a * 6)), 6) * Math.max(0, 1 - Math.hypot(dx, dy) / 30);
+		return [Math.round(22 + 150 * ray), Math.round(10 + 100 * ray), Math.round(40 + 10 * ray)];
+	};
+	const order = new Float32Array(GW * GH);
+	for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) order[y * GW + x] = Math.min(1, Math.hypot(x - 23, y - 18) / 30) * 0.75 + hash3(x, y, 12, 1) * 0.25;
+	let last = '';
+	const draw = (k: number, t: number) => {
+		const key = `${k.toFixed(3)}|${Math.floor(t * 12)}`;
+		if (key === last) return;
+		last = key;
+		const tick = Math.floor(t * 12);
+		for (let y = 0; y < GH; y++)
+			for (let x = 0; x < GW; x++) {
+				const i = (y * GW + x) * 4;
+				const o = order[y * GW + x];
+				let col: [number, number, number] = o < k ? pic(x, y, t) : [H[i], H[i + 1], H[i + 2]];
+				const edge = Math.abs(o - k);
+				if (k > 0.01 && k < 0.99 && edge < 0.04 && hash3(x, y, tick, 13) > 0.5) col = hash3(x, y, tick, 14) > 0.7 ? [255, 255, 255] : [255, 200, 60];
+				g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+				g.fillRect(x * CELL, y * CELL, CELL, CELL);
+			}
+		tex.needsUpdate = true;
+	};
+	return {tex, draw};
+};
+
 // Экран ПК по времени фильма T (с): FunTime захватывает с 1:40, к 2:38 —
 // половина, к 4:00 — почти весь; победа HolyWorld — испаряется (4:16).
 // логотип над ПК: разбит в 2:26, собирается обратно после победы

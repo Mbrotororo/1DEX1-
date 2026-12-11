@@ -7,7 +7,7 @@ import {Rift, RiftLights, fissureDist, nearRift} from './Rift';
 import {nearHouse, placeHouses, planHouses} from './houses';
 import {Backdrop} from './Backdrop';
 import {HW_LOGO_AT, HW_LOGO_W, LOGO_HIT, ShrineTop} from './Shrine';
-import {LogoPieces, makePcScreen} from './film/fx';
+import {LogoPieces, makeCrownScreen, makePcScreen} from './film/fx';
 
 // Поле боя у спавна HolyWorld: ровная заснеженная равнина в чаше холмов с
 // елями и валунами. На севере — ступенчатый постамент из каменных кирпичей с
@@ -300,12 +300,26 @@ export type BattlefieldAssets = {
 	letters: THREE.Texture;
 	snowTex: THREE.Texture;
 	ftLogo?: THREE.Texture;
+	skins?: Record<string, THREE.Texture>;
 };
 
 // dawn: 0 — ночь, 1 — рассвет; rift: 0 — разлома нет, 1 — раскрыт; pulse — вспышки разлома в такт; snow — снегопад
 // red — сияние краснеет; scar — трещина бежит по полю (0 — поле ещё целое, 1 — вся выжжена; по умолчанию 1)
 // pcTake/pcEvap — FunTime на экране ПК (fx.makePcScreen); logoBrk — секунды после того, как логотип HW разбит (<0 — целый), logoFix — сборка 0…1
-export type Mood = {dawn: number; rift: number; pulse?: number; snow: number; aurora: number; red?: number; scar?: number; pcTake?: number; pcEvap?: number; logoBrk?: number; logoFix?: number};
+export type Mood = {
+	dawn: number;
+	rift: number;
+	pulse?: number;
+	snow: number;
+	aurora: number;
+	red?: number;
+	scar?: number;
+	pcTake?: number;
+	pcEvap?: number;
+	logoBrk?: number;
+	logoFix?: number;
+	pcCrown?: number;
+};
 
 export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: Mood; cam: THREE.Vector3}> = ({t, assets, mood, cam}) => {
 	const geo = useMemo(() => buildWorld().build(assets.atlas), [assets.atlas]);
@@ -331,6 +345,12 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 	const evap = mood.pcEvap ?? 0;
 	const onScreen = pc && take > 0.001 && evap < 0.999 ? pc : null;
 	onScreen?.draw({take, evap, t});
+	// вторая часть: на экране лицо 1DEX1 в короне (pcCrown 0..1)
+	const meSkin = assets.skins?.['skin.png'];
+	const crown = useMemo(() => (meSkin ? makeCrownScreen(assets.logo.image as HTMLImageElement, meSkin.image as CanvasImageSource) : null), [assets.logo, meSkin]);
+	const ck = mood.pcCrown ?? 0;
+	const crownOn = crown && ck > 0.001 ? crown : null;
+	crownOn?.draw(ck, t);
 	const logoWhole = (mood.logoBrk ?? -1) < 0 || (mood.logoFix ?? 0) >= 1;
 	const front = scarFront(mood.scar ?? 1);
 	lid.value = front;
@@ -398,7 +418,7 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 			<mesh geometry={geo} material={mat} />
 			{lidGeo && front > -40 ? <mesh geometry={lidGeo} material={lidMat} /> : null}
 			<Backdrop assets={assets} near={EXT} groundHeight={groundHeight} dawn={mood.dawn} red={mood.red ?? 0} />
-			<ShrineTop t={t} assets={assets} dim={1} screen={onScreen?.tex} logo={logoWhole} />
+			<ShrineTop t={t} assets={assets} dim={1} screen={crownOn?.tex ?? onScreen?.tex} logo={logoWhole} />
 			{logoWhole ? null : <LogoPieces logo={assets.logo} letters={assets.letters} at={HW_LOGO_AT} width={HW_LOGO_W} hit={LOGO_HIT} brk={mood.logoBrk ?? 0} fix={mood.logoFix ?? 0} />}
 			<Rift t={t} open={mood.rift} pulse={mood.pulse} front={front > 900 ? 1000 : front} cam={cam} assets={assets} />
 			<RiftLights open={mood.rift} pulse={mood.pulse} />
