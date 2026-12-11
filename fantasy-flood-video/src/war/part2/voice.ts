@@ -5,7 +5,7 @@ import type {VoiceLine} from '../intro/voice';
 export const P2_VOICE: VoiceLine[] = [
 	{who: 'Дедлонели', scene: 'p2-night', t: 11.0, len: 2.2, text: 'Кислота… опять ты?'},
 	{who: 'Кислота', scene: 'p2-deal', t: 17.0, len: 3.6, text: 'Помоги убрать Дедлонели — и сервер наш.'},
-	{who: 'SMYRF', scene: 'p2-smyrf', t: 30.0, len: 1.8, text: '1DEX1! Помоги!'},
+	{who: 'SMYRF', scene: 'p2-smyrf', t: 22.8, len: 1.8, text: '1DEX1! Помоги!'},
 	{who: '1DEX1', scene: 'p2-lie', t: 6.0, len: 2.6, text: 'SMYRF… FunTime достали.'},
 	{who: 'Дедлонели', scene: 'p2-storm', t: 64.0, len: 1.8, text: '1DEX1, бей его!'},
 	{who: 'Кислота', scene: 'p2-betray', t: 14.0, len: 2.2, text: 'Мы же договорились…'},
