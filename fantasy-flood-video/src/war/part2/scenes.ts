@@ -1,0 +1,19 @@
+import type {SceneDef} from '../film/scene';
+import {sDawn} from './sDawn';
+import {stub} from './stub';
+
+// Порядок сцен второй части (8:00)
+export const P2_SCENES: SceneDef[] = [
+	sDawn, // 0:00–0:35 рассвет, Дедлонели выходит из метели
+	stub('p2-grin', 30), // 0:35–1:05 флешбэк: Дедлонели в метели у трещины
+	stub('p2-kislota', 40), // 1:05–1:45 Кислота возрождается в баре
+	stub('p2-night', 50), // 1:45–2:35 ночная попытка Кислоты
+	stub('p2-deal', 50), // 2:35–3:25 сделка
+	stub('p2-smyrf', 50), // 3:25–4:15 смерть SMYRF
+	stub('p2-lie', 30), // 4:15–4:45 ложь
+	stub('p2-bow', 25), // 4:45–5:10 Bloodu находит лук
+	stub('p2-storm', 70), // 5:10–6:20 штурм
+	stub('p2-betray', 30), // 6:20–6:50 предательство
+	stub('p2-revenge', 45), // 6:50–7:35 месть Bloodu
+	stub('p2-end', 25), // 7:35–8:00 финал: Кислота опять встаёт
+];
