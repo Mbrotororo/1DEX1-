@@ -124,6 +124,33 @@ const phoneAt = (hand: THREE.Matrix4, head: THREE.Matrix4, side: 'R' | 'L') => {
 	return new THREE.Matrix4().compose(a.position.clone().lerp(b.position, w), a.quaternion.clone().slerp(b.quaternion, w), a.scale.clone().lerp(b.scale, w));
 };
 
+// Кружка и еда. Кружка стоит ровно, как бы ни была повёрнута кисть: ручка в кулаке,
+// корпус — внутрь, к середине груди; у рта наклоняется к губам. Еда у рта — перед ртом
+// вполоборота, как в Minecraft; вдали — просто в руке, чуть наклонена к себе.
+const MOUTH = new THREE.Vector3(0, 1.5, 4.2); // рот в системе головы (пиксели скина)
+const sstep = (a: number, b: number, x: number) => {
+	const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+	return k * k * (3 - 2 * k);
+};
+const FOOD_HELD = new Set<WeaponId>(['bread']);
+const heldAt = (id: WeaponId, hand: THREE.Matrix4, head: THREE.Matrix4, body: THREE.Matrix4, side: 'R' | 'L') => {
+	if (id === 'phone') return phoneAt(hand, head, side);
+	const food = FOOD_HELD.has(id);
+	if (id !== 'mug' && !food) return hand;
+	const h = trs(hand);
+	const fist = h.position.clone().applyMatrix4(head.clone().invert());
+	const w = sstep(10, 6, fist.distanceTo(MOUTH));
+	const fwd = new THREE.Vector3(0, 0, 1).transformDirection(body).setY(0).normalize();
+	const out = new THREE.Vector3(side === 'R' ? -1 : 1, 0, 0).transformDirection(body).setY(0).normalize();
+	const tilt = food ? 0.3 + 0.4 * w : 1.0 * w;
+	const up = new THREE.Vector3(0, 1, 0).multiplyScalar(Math.cos(tilt)).addScaledVector(fwd, -Math.sin(tilt));
+	const x = out.clone().addScaledVector(up, -out.dot(up)).normalize();
+	if (food) x.applyAxisAngle(up, side === 'R' ? 0.7 : -0.7);
+	const z = new THREE.Vector3().crossVectors(x, up);
+	const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z));
+	return new THREE.Matrix4().compose(h.position, q, h.scale);
+};
+
 // right/left — оружие в руках сейчас (если боец подобрал чужое), иначе из def
 export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: RigMats; look: FighterLook; dropped?: boolean; right?: WeaponId | null; left?: WeaponId | null}> = ({
 	def,
@@ -183,8 +210,8 @@ export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: Ri
 			<Part m={mats.head} geo={parts.head} mats={{...m.sets.core, glint: null}} armored={false} />
 			<Part m={mats.armR} geo={parts.armR} mats={m.sets.armR} armored={Boolean(a.chest)} />
 			<Part m={mats.armL} geo={parts.armL} mats={m.sets.armL} armored={Boolean(a.chest)} />
-			{right && !dropped ? <Held m={right === 'phone' ? phoneAt(mats.handR, mats.head, 'R') : mats.handR} id={right} assets={assets} look={look} mats={itemMats} /> : null}
-			{left ? <Held m={left === 'phone' ? phoneAt(mats.handL, mats.head, 'L') : mats.handL} id={left} assets={assets} look={look} mats={itemMats} /> : null}
+			{right && !dropped ? <Held m={heldAt(right, mats.handR, mats.head, mats.body, 'R')} id={right} assets={assets} look={look} mats={itemMats} /> : null}
+			{left ? <Held m={heldAt(left, mats.handL, mats.head, mats.body, 'L')} id={left} assets={assets} look={look} mats={itemMats} /> : null}
 		</group>
 	);
 };

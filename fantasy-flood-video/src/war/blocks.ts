@@ -77,7 +77,7 @@ export const BLOCK_TEX = [
 ] as const;
 // клетки, которые рисуются из других текстур: окно с тёплым светом изнутри
 // и стороны настоящего фонаря (в файле фонаря кадры сложены, тут — вырезка бока и крышки)
-export const SYNTH_TEX = ['window_lit', 'lantern_side', 'lantern_top'] as const;
+export const SYNTH_TEX = ['window_lit', 'lantern_side', 'lantern_top', 'lantern_lid'] as const;
 export type TexName = (typeof BLOCK_TEX)[number] | (typeof SYNTH_TEX)[number];
 type FileTex = (typeof BLOCK_TEX)[number];
 
@@ -214,6 +214,7 @@ export const buildAtlas = (imgs: Record<FileTex, HTMLImageElement>): Atlas => {
 		if (name !== 'window_lit') {
 			g.imageSmoothingEnabled = false;
 			if (name === 'lantern_side') g.drawImage(imgs.lantern, 0, 2, 6, 7, x, y, 16, 16);
+			else if (name === 'lantern_lid') g.drawImage(imgs.lantern, 1, 0, 4, 2, x, y, 16, 16);
 			else g.drawImage(imgs.lantern, 0, 9, 6, 6, x, y, 16, 16);
 			tile[name] = [x, y];
 			return;

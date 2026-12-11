@@ -104,24 +104,54 @@ export const STREET_LAMPS: StreetLamp[] = [
 ];
 const LAMP_ARM = 0.7;
 // середина фонаря (для света и ореола)
-export const lampLantern = (l: StreetLamp) => new THREE.Vector3(l.x, 3.35, l.z + l.d * LAMP_ARM);
+export const lampLantern = (l: StreetLamp) => new THREE.Vector3(l.x, 3.28, l.z + l.d * LAMP_ARM);
+// фонарь Minecraft в его пропорциях (корпус 6×7 px, крышка 4×2, ручка, цепь); y0 — низ корпуса
+export const lanternBoxes = (cx: number, y0: number, cz: number, chainTop: number): PropBox[] => {
+	const P = 1 / 16;
+	const iron: TexName = 'blackstone';
+	const out: PropBox[] = [
+		box([cx - 3 * P, y0, cz - 3 * P], [cx + 3 * P, y0 + 7 * P, cz + 3 * P], {top: 'lantern_top', side: 'lantern_side', bottom: 'lantern_top'}, true),
+		box([cx - 2 * P, y0 + 7 * P, cz - 2 * P], [cx + 2 * P, y0 + 9 * P, cz + 2 * P], {top: 'lantern_top', side: 'lantern_lid', bottom: 'lantern_top'}),
+		// ручка-дужка над крышкой
+		box([cx - 1.5 * P, y0 + 9 * P, cz - 0.4 * P], [cx - 0.9 * P, y0 + 11 * P, cz + 0.4 * P], iron),
+		box([cx + 0.9 * P, y0 + 9 * P, cz - 0.4 * P], [cx + 1.5 * P, y0 + 11 * P, cz + 0.4 * P], iron),
+		box([cx - 1.5 * P, y0 + 11 * P, cz - 0.4 * P], [cx + 1.5 * P, y0 + 11.6 * P, cz + 0.4 * P], iron),
+	];
+	// цепь: звенья поперёк друг другу
+	for (let y = y0 + 11.6 * P, i = 0; y < chainTop - 1e-3; y += 1.6 * P, i++) {
+		const t = Math.min(chainTop, y + 1.6 * P);
+		out.push(i % 2 ? box([cx - 0.35 * P, y, cz - 0.9 * P], [cx + 0.35 * P, t, cz + 0.9 * P], iron) : box([cx - 0.9 * P, y, cz - 0.35 * P], [cx + 0.9 * P, t, cz + 0.35 * P], iron));
+	}
+	return out;
+};
 const lampBoxes = (l: StreetLamp): PropBox[] => {
 	const {x, z, d} = l;
 	const c = lampLantern(l);
-	const sq = (r: number, y0: number, y1: number, tex: TexName, cx = x, cz = z, glow = false) => box([cx - r, y0, cz - r], [cx + r, y1, cz + r], tex, glow);
-	const [za, zb] = d > 0 ? [z, z + LAMP_ARM + 0.06] : [z - LAMP_ARM - 0.06, z];
+	const iron: TexName = 'blackstone';
+	const sq = (r: number, y0: number, y1: number, tex: TexName) => box([x - r, y0, z - r], [x + r, y1, z + r], tex);
+	// отрезок кронштейна вдоль улицы (от z+d*a до z+d*b)
+	const arm = (a: number, b: number, y0: number, y1: number, r = 0.04) => box([x - r, y0, Math.min(z + d * a, z + d * b)], [x + r, y1, Math.max(z + d * a, z + d * b)], iron);
 	return [
-		sq(0.3, 0, 0.5, 'stone_bricks'),
-		sq(0.22, 0.5, 0.62, 'polished_blackstone_bricks'),
-		sq(0.09, 0.62, 4.25, 'blackstone'),
-		sq(0.14, 4.25, 4.38, 'blackstone'),
-		// кронштейн и подкос
-		box([x - 0.05, 4.0, za], [x + 0.05, 4.1, zb], 'blackstone'),
-		box([x - 0.04, 3.72, d > 0 ? z : z - 0.3], [x + 0.04, 3.78, d > 0 ? z + 0.3 : z], 'blackstone'),
-		// цепь, крышка, сам фонарь (светится)
-		sq(0.03, 3.62, 4.0, 'blackstone', c.x, c.z),
-		sq(0.13, 3.56, 3.62, 'blackstone', c.x, c.z),
-		box([c.x - 0.19, 3.14, c.z - 0.19], [c.x + 0.19, 3.56, c.z + 0.19], {top: 'lantern_top', side: 'lantern_side', bottom: 'lantern_top'}, true),
+		// постамент: камень, обод, цоколь
+		sq(0.3, 0, 0.4, 'stone_bricks'),
+		sq(0.34, 0.4, 0.48, 'polished_blackstone_bricks'),
+		sq(0.19, 0.48, 0.72, 'polished_blackstone_bricks'),
+		// кованый столб с кольцами
+		sq(0.08, 0.72, 4.18, iron),
+		sq(0.12, 1.3, 1.37, iron),
+		sq(0.12, 2.9, 2.97, iron),
+		sq(0.13, 4.18, 4.26, iron),
+		// навершие
+		sq(0.08, 4.26, 4.38, iron),
+		sq(0.04, 4.38, 4.5, iron),
+		// кронштейн и подкос лесенкой, на конце — крюк
+		arm(0.08, LAMP_ARM + 0.1, 3.94, 4.03),
+		arm(0.08, 0.2, 3.56, 3.66, 0.035),
+		arm(0.2, 0.32, 3.66, 3.76, 0.035),
+		arm(0.32, 0.44, 3.76, 3.86, 0.035),
+		arm(0.44, 0.56, 3.86, 3.94, 0.035),
+		arm(LAMP_ARM + 0.02, LAMP_ARM + 0.1, 4.03, 4.1, 0.03),
+		...lanternBoxes(c.x, c.y - 3.5 / 16, c.z, 3.94),
 	];
 };
 

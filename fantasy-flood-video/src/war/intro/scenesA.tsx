@@ -1,4 +1,5 @@
-import {headAt} from '../stage';
+import type {FPose} from '../rig';
+import {headAt, matsAt} from '../stage';
 import {Stage, v3, type Puppet} from '../film/kit';
 import {NIGHT, cam, cuts, fixed, fn} from '../film/common';
 import {lerp, scene, type SceneDef} from '../film/scene';
@@ -16,7 +17,30 @@ const N = Math.PI; // лицом на север (-z)
 export const ringtone = (st: Stage, t0: number, t1: number, v = 0.55) => {
 	for (let t = t0; t < t1 - 0.4; t += 3.0) st.sound(t, 'phone/ring', v);
 };
-const eat = (st: Stage, t: number, i: number) => st.sound(t, `random/eat${(i % 3) + 1}`, 0.75);
+// Укус как в Minecraft: еда у самого рта, мелко подрагивает вверх-вниз, каждые 0.2 с —
+// хруст и крошки изо рта. base — поза, из которой подносит еду и куда возвращает руку.
+const MOUTH = v3(0, 1.5, 4.6);
+const bite = (st: Stage, d: Puppet, t: number, base: FPose, i: number, dur = 0.8) => {
+	const at = {...base, ...BITE, hp: base.hp + 0.08};
+	d.key(t, base);
+	d.key(t + 0.3, at, 'out');
+	let k = 0;
+	for (let u = t + 0.3; u < t + 0.3 + dur - 1e-6; u += 0.1, k++) d.key(u + 0.1, {...at, eR: at.eR + (k % 2 ? -0.06 : 0.1), hp: at.hp + (k % 2 ? 0 : 0.04)}, 'io');
+	d.key(t + 0.65 + dur, base, 'io');
+	for (let u = t + 0.35, j = 0; u < t + 0.3 + dur; u += 0.2, j++) {
+		st.sound(u, `random/eat${((i + j) % 3) + 1}`, 0.6, 0.85 + 0.1 * ((i + j) % 4));
+		const tt = u;
+		st.burst(() => ({
+			t: tt,
+			pos: MOUTH.clone().applyMatrix4(matsAt(d.a, tt).head),
+			dir: v3(0, -0.3, 1)
+				.applyMatrix4(matsAt(d.a, tt).body)
+				.sub(v3(0, 0, 0).applyMatrix4(matsAt(d.a, tt).body)),
+			kind: 'crumbs',
+			seed: 900 + i * 10 + j,
+		}));
+	}
+};
 
 const ME_POS = v3(SPOTS.bed.head.x, 0, 12.03);
 const ZAKO_POS = SPOTS.zakoChair.clone().add(v3(0, 0, -0.08));
@@ -79,15 +103,8 @@ const sDinner = (() => {
 	const LEN = 7;
 	const st = new Stage();
 	const d = st.add('deadlonely_home', DEAD_POS, N, {...SIT, ...PLATE});
-	d.a.swaps = [{t: 0, right: 'chicken'}];
-	[0.5, 2.3, 4.1, 5.7].forEach((t, i) => {
-		d.key(t, {...SIT, ...PLATE});
-		d.key(t + 0.35, {...SIT, ...BITE, hp: 0.1}, 'out');
-		d.key(t + 0.75, {...SIT, ...BITE, hp: 0.16});
-		d.key(t + 1.1, {...SIT, ...PLATE, hp: 0.05}, 'io');
-		eat(st, t + 0.4, i);
-		eat(st, t + 0.65, i + 1);
-	});
+	d.a.swaps = [{t: 0, right: 'bread'}];
+	[0.4, 2.2, 4.0, 5.6].forEach((t, i) => bite(st, d, t, {...SIT, ...PLATE}, i));
 	const b = st.build(LEN);
 	const da = d.a;
 	const shots = cuts(b, LEN, [
@@ -104,7 +121,7 @@ const sRing = (() => {
 	const me = st.add('me_home', ME_POS, N, SLEEP);
 	const z = st.add('zako_home', ZAKO_POS, 0, SIT_DESK);
 	const d = st.add('deadlonely_home', DEAD_POS, N, {...SIT, ...PLATE});
-	d.a.swaps = [{t: 0, right: 'chicken'}];
+	d.a.swaps = [{t: 0, right: 'bread'}];
 	// 1DEX1 просыпается, поворачивает голову к тумбочке и берёт телефон
 	sleepBreath(me, 0, 0.9);
 	me.key(1.0, {...SLEEP, hy: -0.4, hp: 0.25});
@@ -176,7 +193,7 @@ const sCallSplit = (() => {
 	z.a.swaps = [{t: 0, right: 'phone'}];
 	const dEar = {...SIT, ...PLATE, aLf: 0.75, aLo: 0.55, eL: 2.35, wpL: 0, wrL: 0.4, hy: 0.12, hr: 0.08};
 	const d = st.add('deadlonely_home', DEAD_POS, N, dEar);
-	d.a.swaps = [{t: 0, right: 'chicken', left: 'phone'}];
+	d.a.swaps = [{t: 0, right: 'bread', left: 'phone'}];
 	// Нефор: «...очень срочный» — потом слушает; 1DEX1 сонно трёт глаза; Зако косится на монитор
 	talk(n, 0, CALL_LINES.nefor1[0] + CALL_LINES.nefor1[1], 2);
 	n.hold(CALL_LINES.nefor2[0]);
@@ -189,12 +206,7 @@ const sCallSplit = (() => {
 	z.key(4.6, {...SIT, ...EAR, hy: -0.35, hp: 0.25}, 'io');
 	talk(z, CALL_LINES.zako[0], CALL_LINES.zako[0] + CALL_LINES.zako[1], 5);
 	// Дедлонели жуёт, слушает
-	[1.0, 4.5, 7.4].forEach((t, i) => {
-		d.key(t, dEar);
-		d.key(t + 0.35, {...dEar, ...BITE}, 'out');
-		d.key(t + 0.9, dEar, 'io');
-		eat(st, t + 0.45, i);
-	});
+	[1.0, 4.5, 7.4].forEach((t, i) => bite(st, d, t, dEar, i, 0.6));
 	talk(d, CALL_LINES.dead[0], CALL_LINES.dead[0] + CALL_LINES.dead[1], 6, false);
 	const b = st.build(LEN);
 	const nef = fn((s, k) => cam(v3(lerp(4.3, 4.1, k), 2.0, lerp(2.4, 2.0, k)), headAt(n.a, s).add(v3(0, -0.25, 0)), 40));

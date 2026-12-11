@@ -40,7 +40,8 @@ export const BED_SIT = P({air: 1, y: 0.62 + 2 * K - 12 * K, lRf: 1.5, kR: 0.15, 
 export const EAR = {aRf: 0.75, aRo: 0.55, eR: 2.35, wpR: 0.0, wrR: 0.4, hy: -0.12, hr: -0.08};
 export const atEar = (p: FPose): FPose => ({...p, ...EAR});
 // еда: курица у рта / над тарелкой
-export const BITE = {aRf: 1.05, aRo: 0.2, eR: 2.05, wpR: 0.4};
+// укус: кулак с едой прямо перед ртом (подобрано по скелету), а не у щеки
+export const BITE = {aRf: 1.35, aRo: -0.5, eR: 0.85, wpR: 0.4};
 export const PLATE = {aRf: 0.7, aRo: 0.15, eR: 1.0, wpR: 1.2};
 // верхом: ноги вперёд и в стороны, как в игре, руки держат поводья
 export const RIDE = P({air: 1, lRf: 1.25, lRo: 0.42, kR: 0.35, lLf: 1.25, lLo: 0.42, kL: 0.35, lean: 0.08, aRf: 0.6, aRo: 0.12, eR: 0.55, aLf: 0.6, aLo: 0.12, eL: 0.55});

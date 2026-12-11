@@ -254,7 +254,8 @@ const sBain = (() => {
 const sDrev = (() => {
 	const st = new Stage();
 	const LEN = 8;
-	const [dr, pl] = st.pair('drevchik', 'plaid', v3(-33.5, 0, 52), 0, 2.5);
+	// на 4 блока от края поля: у x ≤ -34 начинается насыпь двора (дом у опушки) — трезубец втыкался в неё
+	const [dr, pl] = st.pair('drevchik', 'plaid', v3(-29.5, 0, 52), 0, 2.5);
 	st.clash(pl, dr, 0.45, {style: 'thrust'});
 	st.clash(dr, pl, 1.15, {style: 'h'});
 	st.hit(pl, dr, 1.85, {style: 'thrust', knock: 1.0});
@@ -308,9 +309,10 @@ const sDrev = (() => {
 	const bolt: Bolt = {t: TB, at: chestAt(pl.a, TB).setY(0), seed: 7};
 	const plAt = chestAt(pl.a, TB);
 	const shots = cuts(b, LEN, [
-		[0, pair(dr.a, pl.a, {from: [-0.3, -3.7, 0.2], to: [0.4, -3.3, 0.25], fov: 42})],
-		// сбоку и поодаль: камера не упирается в Плэйда, трезубцы целиком в кадре
-		[1.75, actor(dr.a, [1.0, -2.6, 0.15], [0.85, -2.35, 0.1], 42, 'chest')],
+		// с западной стороны, лицом к полю: за спиной у бойцов не стена склона, трезубцы на фоне поля
+		[0, pair(dr.a, pl.a, {from: [-0.3, 3.0, 0.2], to: [0.4, 2.7, 0.25], fov: 44})],
+		// из-за плеча Древчика с той же западной стороны: оба бойца и трезубцы в кадре, позади — поле
+		[1.75, pair(dr.a, pl.a, {from: [-3.0, 2.8, 0.5], to: [-2.7, 2.6, 0.45], lookK: 0.35, fov: 44})],
 		[TT, fixed(plAt.clone().add(v3(3.2, 0.2, -2.8)), plAt.clone().add(v3(3.0, 0.25, -2.6)), plAt.clone().add(v3(0, -0.2, -1.6)), plAt.clone().add(v3(0, 0, -0.4)), 48)],
 		[3.12, fixed(plAt.clone().add(v3(7.5, 1.4, -7)), plAt.clone().add(v3(7.8, 1.6, -7.6)), plAt.clone().add(v3(0, 3.5, 0)), plAt.clone().add(v3(0, 2.2, 0)), 52)],
 		[4.2, pair(dr.a, pl.a, {from: [-3.5, -1.9, 0.6], to: [-3.3, -1.7, 0.55], lookK: 0.45, fov: 44})],

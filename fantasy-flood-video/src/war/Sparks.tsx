@@ -10,7 +10,7 @@ import {mulberry32} from '../lib/rng';
 //  shield — удар в щит: искры + щепки
 //  magic  — зачарованное оружие: голубые «магические криты»
 //  smash  — удар булавой с высоты: снег кольцом во все стороны
-export type BurstKind = 'clash' | 'armor' | 'shield' | 'magic' | 'smash' | 'portal' | 'totem' | 'shieldbreak' | 'fire' | 'bolt';
+export type BurstKind = 'clash' | 'armor' | 'shield' | 'magic' | 'smash' | 'portal' | 'totem' | 'shieldbreak' | 'fire' | 'bolt' | 'crumbs';
 export type Burst = {t: number; pos: THREE.Vector3; dir: THREE.Vector3; kind: BurstKind; power?: number; seed: number};
 
 const G = 15; // гравитация искр, блоков/с²
@@ -26,7 +26,22 @@ type Particle = {
 	grav: number;
 };
 
-type Recipe = {streak: number; crit: number; chip: number; magic: number; snow?: number; portal?: number; totem?: number; ember?: number; plank?: number; life?: number; cone: number; speed: [number, number]; flash: number};
+type Recipe = {
+	streak: number;
+	crit: number;
+	chip: number;
+	magic: number;
+	snow?: number;
+	portal?: number;
+	totem?: number;
+	ember?: number;
+	plank?: number;
+	crumb?: number;
+	life?: number;
+	cone: number;
+	speed: [number, number];
+	flash: number;
+};
 const recipe: Record<BurstKind, Recipe> = {
 	clash: {streak: 70, crit: 10, chip: 0, magic: 0, cone: 1.6, speed: [4, 12], flash: 1.3},
 	armor: {streak: 38, crit: 16, chip: 0, magic: 0, cone: 0.9, speed: [3, 9], flash: 0.8},
@@ -43,6 +58,8 @@ const recipe: Record<BurstKind, Recipe> = {
 	fire: {streak: 26, crit: 0, chip: 0, magic: 0, ember: 50, life: 1.4, cone: 1.4, speed: [2, 6], flash: 1.0},
 	// удар молнии в землю
 	bolt: {streak: 90, crit: 20, chip: 0, magic: 0, ember: 70, snow: 80, life: 1.6, cone: 1.2, speed: [3, 11], flash: 3.0},
+	// еда: крошки изо рта, как частицы предмета в Minecraft
+	crumbs: {streak: 0, crit: 0, chip: 0, magic: 0, crumb: 7, life: 1.0, cone: 0.7, speed: [0.5, 1.4], flash: 0},
 };
 
 // случайное направление в конусе вокруг dir
@@ -94,6 +111,18 @@ const build = (b: Burst): Particle[] => {
 	for (let i = 0; i < (r.ember ?? 0); i++) {
 		inCone(dir, r.cone, rnd, d);
 		list.push({v: d.clone().multiplyScalar(1 + 4 * rnd()), life: 0.6 + 0.8 * rnd(), type: 'ember', size: 0.04 + 0.06 * rnd(), drag: 2, grav: -0.8, hue: rnd()});
+	}
+	for (let i = 0; i < (r.crumb ?? 0); i++) {
+		inCone(dir, r.cone, rnd, d);
+		list.push({
+			v: d.clone().multiplyScalar(r.speed[0] + (r.speed[1] - r.speed[0]) * rnd()),
+			life: 0.45 + 0.4 * rnd(),
+			type: 'plank',
+			size: 0.035 + 0.03 * rnd(),
+			drag: 0.6,
+			grav: G * 0.7,
+			hue: 0.74 * rnd(),
+		});
 	}
 	for (let i = 0; i < (r.plank ?? 0); i++) {
 		inCone(dir, r.cone, rnd, d);

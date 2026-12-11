@@ -113,7 +113,7 @@ const sLeave = (() => {
 		E,
 	);
 	const de = casual(st, 'deadlonely_home', v3(-27.5, 0, -8.0), 0);
-	de.a.swaps = [{t: 0, right: 'chicken'}];
+	de.a.swaps = [{t: 0, right: 'bread'}];
 	de.hold(7.2);
 	goTo(de, 7.25, 8.6, v3(-27.5, 0, -4.55), {walk: true});
 	mount(de, mDe, 8.85, v3(-27.5, 0, -4.55));
@@ -297,7 +297,8 @@ const sFlashPc = (() => {
 
 // ------------------------------------------------------------------ 5. Бар: «Значит, едем» — тост (6 с)
 const CHEERS = {aRf: 1.6, aRo: -0.08, eR: 0.35, wpR: 0.25};
-const DRINK = {aRf: 1.15, aRo: 0.2, eR: 2.0, wpR: 0.6, hp: -0.35};
+// глоток: кулак сбоку у губ, корпус кружки перед ртом, голова запрокинута
+const DRINK = {aRf: 1.25, aRo: -0.25, eR: 1.25, wpR: 0.6, hp: -0.35};
 const sBarB = (() => {
 	const LEN = 6;
 	const st = new Stage();
@@ -315,7 +316,7 @@ const sBarB = (() => {
 		p.key(3.6 + d, {...SIT_TABLE, lean: 0.25, ...CHEERS}, 'out');
 		p.key(3.95 + d, {...SIT_TABLE, lean: 0.25, ...CHEERS, aRf: 1.5});
 		p.key(4.4 + d, {...SIT, ...DRINK}, 'io');
-		p.key(5.3 + d, {...SIT, ...DRINK, hp: -0.45, eR: 2.1});
+		p.key(5.3 + d, {...SIT, ...DRINK, hp: -0.45, aRf: 1.32});
 		p.key(5.9 + d, {...SIT_TABLE, aRf: 0.85, eR: 0.5, wpR: 0.6}, 'io');
 		p.a.swaps = [{t: 3.05 + d, right: 'mug'}];
 	});

@@ -136,6 +136,7 @@ export const useWarAssets = () => {
 				items.phone = spriteItem(PHONE_ART, PHONE_GRIP, false, 0.42, 1.2);
 				const food = Object.fromEntries(FOOD.map((f, i) => [f, spriteItem(artFromImage(foodImgs[i]), [8, 12], false, 0.55)])) as WarAssets['food'];
 				items.chicken = food.cooked_chicken;
+				items.bread = food.bread;
 				items.totem = sprite('totem_of_undying', false);
 				setAssets({
 					skins,

@@ -8,7 +8,7 @@ import {CURTAINS, Snowfall, skyFragment, skyVertex} from '../Battlefield';
 import {animFrame, type Atlas, type Faces, type TexName} from '../blocks';
 import {K} from '../rig';
 import {MUG_BASE} from './art';
-import {DOORS, LIGHTS, SPOTS, STREET_LAMPS, TOWN_EXT, buildProps, buildTown, lampLantern, townGround, type PropBox} from './town';
+import {DOORS, LIGHTS, SPOTS, STREET_LAMPS, TOWN_EXT, buildProps, buildTown, lampLantern, lanternBoxes, townGround, type PropBox} from './town';
 
 // Городок ночью: мир из блоков, мебель, двери, лампы, камин в баре, монитор
 // Зако с роликом и телефоны героев (экран загорается, телефон вибрирует).
@@ -386,17 +386,8 @@ export const Town: React.FC<{t: number; assets: WarAssets; state: TownState; cam
 			),
 		[assets.atlas],
 	);
-	const lanternGeo = useMemo(
-		() =>
-			propGeometry(
-				[
-					{a: [-0.19, -0.22, -0.19], b: [0.19, 0.2, 0.19], tex: {top: 'lantern_top', side: 'lantern_side', bottom: 'lantern_top'}, glow: true},
-					{a: [-0.03, 0.2, -0.03], b: [0.03, 1.8, 0.03], tex: 'blackstone'},
-				],
-				assets.atlas,
-			),
-		[assets.atlas],
-	);
+	// лампа в баре: тот же фонарь Minecraft на длинной цепи (центр корпуса в начале координат)
+	const lanternGeo = useMemo(() => propGeometry(lanternBoxes(0, -3.5 / 16, 0, 1.8), assets.atlas), [assets.atlas]);
 	const plateGeo = useMemo(() => propGeometry([{a: [-0.42, 0, -0.32], b: [0.42, 0.05, 0.32], tex: 'smooth_stone'}], assets.atlas), [assets.atlas]);
 	const skyMat = useMemo(
 		() =>

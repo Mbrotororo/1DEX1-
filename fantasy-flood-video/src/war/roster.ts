@@ -32,6 +32,7 @@ export type WeaponId =
 	| 'mug'
 	| 'phone'
 	| 'chicken'
+	| 'bread'
 	// тотем бессмертия в руке (Аквыч)
 	| 'totem';
 
@@ -70,6 +71,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 	mug: {length: 8, grip: 0.5, reach: 5, kind: 'shield'},
 	phone: {length: 8, grip: 0.3, reach: 6, kind: 'shield'},
 	chicken: {length: 10, grip: 0.3, reach: 7, kind: 'blade'},
+	bread: {length: 10, grip: 0.3, reach: 7, kind: 'shield'},
 	totem: {length: 10, grip: 0.1, reach: 8, kind: 'shield'},
 };
 
