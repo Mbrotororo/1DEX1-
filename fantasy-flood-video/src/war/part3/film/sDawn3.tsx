@@ -88,9 +88,9 @@ export const sDawn3 = (() => {
 
 	const shots = cuts(b, LENF, [
 		// у ПК: Bloodu кладёт кинжал и лук
-		[0, fixed(v3(-2.4, 1.3, 4.6), v3(-2.2, 1.25, 4.3), PC3.clone().setY(0.6), PC3.clone().add(v3(0, 0.5, 1.2)), 40)],
+		[0, fixed(v3(2.1, 1.1, 4.0), v3(1.9, 1.0, 3.7), PC3.clone().add(v3(0, 0.5, 1.0)), PC3.clone().add(v3(0.2, 0.4, 1.3)), 42)],
 		// меч — в снег
-		[SWORD_T - 0.9, fixed(SWORD_AT.clone().add(v3(1.6, 0.6, 1.4)), SWORD_AT.clone().add(v3(1.4, 0.55, 1.2)), SWORD_AT.clone().setY(0.5), SWORD_AT.clone().setY(0.4), 36)],
+		[SWORD_T - 0.9, fixed(SWORD_AT.clone().add(v3(2.2, 1.3, 1.6)), SWORD_AT.clone().add(v3(2.0, 1.2, 1.4)), SWORD_AT.clone().setY(0.6), SWORD_AT.clone().setY(0.4), 40)],
 		// Bloodu смотрит на холм
 		[SWORD_T + 1.0, calmActor(bl.a, [1.4, 0.4, 0.1], [1.25, 0.35, 0.08], 36)],
 		// оружие — к небу, солнце сквозь тучи

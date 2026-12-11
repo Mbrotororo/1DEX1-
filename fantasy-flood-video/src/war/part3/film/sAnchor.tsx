@@ -259,7 +259,7 @@ export const sAnchor = (() => {
 			TAKE - 0.4,
 			fn((s) => {
 				const h = smooth((x) => handAt(me.a, x, 'L'), s, 0.2);
-				return cam(CELLAR_CHEST.clone().add(v3(-0.4, 1.4, 1.2)), h.lerp(CELLAR_CHEST.clone().add(v3(0, 0.5, 0)), 0.5), 34);
+				return cam(CELLAR_CHEST.clone().add(v3(-0.8, 1.6, 1.8)), h.lerp(CELLAR_CHEST.clone().add(v3(0, 0.5, 0)), 0.5), 44);
 			}),
 		],
 		// наверху Кислота оборачивается: 1DEX1 идёт следом, кулак сжат

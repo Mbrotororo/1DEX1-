@@ -166,15 +166,15 @@ export const sBoom = (() => {
 		// снежная волна катится вниз
 		[1.25, fixed(v3(22, 5, -12), v3(20, 5.5, -10), HILL_TOP.clone().add(v3(0, 2, 0)), v3(40, 3, -32), 50)],
 		// разлом закручивается и схлопывается
-		[SPIN0 - 0.1, fixed(v3(6, 2.2, 6), v3(5.6, 2.4, 5.4), riftAt, riftAt.clone().setY(6), 42)],
+		[SPIN0 - 0.1, fixed(v3(-4, 2.0, 7), v3(-3.6, 2.2, 6.4), riftAt, riftAt.clone().setY(6), 42)],
 		// площадь: Bloodu над ПК, щиты, волна проходит над ними
-		[SPIN1 + 0.2, fixed(v3(-7, 1.0, 7), v3(-6.5, 1.1, 6.5), PC3.clone().setY(1.0), PC3.clone().setY(1.6), 46)],
+		[SPIN1 + 0.2, fixed(v3(-11, 1.4, 11), v3(-10.5, 1.5, 10.5), PC3.clone().setY(1.0), PC3.clone().setY(1.6), 34)],
 		// время вернулось: осыпаются блоки, дым над холмом
-		[NORMAL, fixed(v3(-18, 7, 24), v3(-17, 7.5, 23), HILL_TOP.clone().add(v3(0, 2, 0)), HILL_TOP.clone().add(v3(0, 1, 0)), 46)],
+		[NORMAL, fixed(v3(-6, 7, -36), v3(-5, 7.5, -36.5), HILL_TOP.clone().add(v3(0, 2, 0)), HILL_TOP.clone().add(v3(0, 1, 0)), 46)],
 		// Bloodu поднимает голову
 		[6.0, calmActor(bl.a, [1.6, 0.5, 0.2], [1.4, 0.45, 0.15], 38)],
 		// воронка дымится
-		[7.8, fixed(v3(8, 2, 6), v3(8.2, 2.1, 6.3), HILL_TOP.clone().add(v3(0, 1, 0)), HILL_TOP.clone().add(v3(0, 2, 0)), 22)],
+		[7.8, fixed(v3(10, 6, -40), v3(10.4, 6.1, -40.2), HILL_TOP.clone().add(v3(0, 1, 0)), HILL_TOP.clone().add(v3(0, 2, 0)), 22)],
 	]);
 	const Flash: React.FC<OverlayProps> = ({ft}) => {
 		const k = ft < 0.2 ? 1 : Math.max(0, 1 - (ft - 0.2) / 1.8) ** 1.4;

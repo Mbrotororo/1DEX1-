@@ -333,15 +333,17 @@ export const PurpleEyes: React.FC<{a: Actor; t: number; k: number}> = ({a, t, k}
 	if (k <= 0.01) return null;
 	const head = matsAt(a, t).head;
 	const f = k * (0.8 + 0.2 * Math.sin(t * 23) * Math.sin(t * 7.7));
-	const eyes = [-2, 2].map((x) => new THREE.Vector3(x, 3.8, 4.3).applyMatrix4(head));
+	// зрачки скина Кислоты: третья строка сверху, второй и седьмой столбец
+	const eyes = [-2.5, 2.5].map((x) => new THREE.Vector3(x, 4.5, 4.25).applyMatrix4(head));
+	const glow = new THREE.Vector3(0, 4.5, 9).applyMatrix4(head);
 	return (
 		<group>
 			{eyes.map((p, i) => (
-				<sprite key={i} position={p} scale={0.16 + 0.05 * f}>
+				<sprite key={i} position={p} scale={0.2 + 0.06 * f}>
 					<spriteMaterial map={tex} color="#d27bff" transparent opacity={f} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
 				</sprite>
 			))}
-			<pointLight position={eyes[0].clone().lerp(eyes[1], 0.5)} color="#b04cff" intensity={1.6 * f} distance={2.2} decay={1.6} />
+			<pointLight position={glow} color="#b04cff" intensity={0.7 * f} distance={2.2} decay={1.6} />
 		</group>
 	);
 };

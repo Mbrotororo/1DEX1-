@@ -219,17 +219,17 @@ export const sPact = (() => {
 		// Кислота догоняет
 		[3.4, calmActor(kis.a, [-1.6, 0.6, 0.2], [-1.5, 0.55, 0.15], 40)],
 		[4.2, calmPair(me.a, kis.a, {from: [0.2, 3.0, 0.4], to: [0.3, 2.8, 0.35], fov: 40})],
-		[5.6, calmPair(kis.a, me.a, {from: [-2.5, 1.0, 0.5], to: [-2.3, 0.9, 0.45], fov: 40, lookK: 0.6})],
+		[5.6, calmPair(kis.a, me.a, {from: [0.3, -3.2, 0.5], to: [0.2, -3.0, 0.45], fov: 40, lookK: 0.5})],
 		// кинжал в бок — слоу-мо, тишина
 		[
 			STAB - 0.45,
 			fn((ss) =>
 				cam(
 					smooth((t) => chestAt(me.a, t), ss, 0.2)
-						.addScaledVector(L, 1.5)
-						.add(v3(0, 0.1, 0)),
-					smooth((t) => chestAt(me.a, t), ss, 0.2).add(v3(0, -0.2, 0)),
-					38,
+						.addScaledVector(L, 2.7)
+						.add(v3(0, 0.35, 0)),
+					smooth((t) => chestAt(me.a, t), ss, 0.2).add(v3(0, -0.15, 0)),
+					36,
 				),
 			),
 		],
@@ -288,12 +288,13 @@ export const sPact = (() => {
 		[
 			PACT_SORRY - 0.4,
 			fixed(
+				// повыше, чтобы взгляд с вершины шёл над крышами домиков
 				HILL_TOP.clone()
 					.addScaledVector(SLOPE_DIR, -5)
-					.add(v3(0, 1.2, 0)),
+					.add(v3(0, 15, 0)),
 				HILL_TOP.clone()
 					.addScaledVector(SLOPE_DIR, -5)
-					.add(v3(0, 1.2, 0)),
+					.add(v3(0, 15, 0)),
 				v3(BL_NEXT.x, 1.5, BL_NEXT.z),
 				v3(BL_NEXT.x, 1.6, BL_NEXT.z),
 				6,
