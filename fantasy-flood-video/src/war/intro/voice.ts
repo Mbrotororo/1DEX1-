@@ -11,9 +11,9 @@ export const VOICE_LINES: VoiceLine[] = [
 	{who: 'Дедлонели', scene: 'call-split', t: 10.0, len: 2.0, text: 'Ладно. Доем — и еду.'},
 	{who: 'Нефор', scene: 'bar-a', t: 1.5, len: 4.0, text: 'Короче. FunTime хочет забрать наш ПК.'},
 	{who: 'Зако', scene: 'bar-a', t: 6.0, len: 2.0, text: 'Чего?! Наш ПК?'},
-	{who: 'Нефор', scene: 'bar-a', t: 8.5, len: 6.5, text: 'Он каким-то образом оказался прямо на поле. Надо срочно туда — и собрать всех ютуберов HolyWorld.'},
+	{who: 'Нефор', scene: 'flash-pc', t: 0.4, len: 6.2, text: 'Он каким-то образом оказался прямо на поле. Надо срочно туда — и собрать всех ютуберов HolyWorld.'},
 	{who: '1DEX1', scene: 'bar-b', t: 0.5, len: 2.5, text: 'Значит, едем. Собираем всех.'},
 	{who: 'Кислота', scene: 'kislota', t: 3.4, len: 2.6, text: 'Э, стоп. Это мой ПК.'},
-	{who: 'Дедлонели', scene: 'kislota', t: 10.4, len: 2.0, text: 'Кислота, хуй тебе.'},
+	{who: 'Дедлонели', scene: 'kislota', t: 12.3, len: 2.0, text: 'Кислота, хуй тебе.'},
 	{who: '1DEX1', scene: 'gather', t: 16.5, len: 2.0, text: 'Все в сборе. Погнали!'},
 ];

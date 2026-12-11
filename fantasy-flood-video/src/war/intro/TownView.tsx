@@ -7,6 +7,7 @@ import {Backdrop} from '../Backdrop';
 import {CURTAINS, Snowfall, skyFragment, skyVertex} from '../Battlefield';
 import {animFrame, type Atlas, type Faces, type TexName} from '../blocks';
 import {K} from '../rig';
+import {MUG_BASE} from './art';
 import {DOORS, LIGHTS, SPOTS, TOWN_EXT, buildProps, buildTown, townGround, type PropBox} from './town';
 
 // Городок ночью: мир из блоков, мебель, двери, лампы, камин в баре, монитор
@@ -455,7 +456,9 @@ export const Town: React.FC<{t: number; assets: WarAssets; state: TownState; cam
 				))}
 			</group>
 			{/* кружки на столе героев */}
-			{mug ? mugAt.slice(0, state.mugs ?? 0).map((p, i) => <mesh key={i} geometry={mug.geo} material={itemMat} position={[p.x, 1.0 + 1.5 * K, p.z]} rotation={[0, i * 1.3, 0]} scale={K} />) : null}
+			{mug
+				? mugAt.slice(0, state.mugs ?? 0).map((p, i) => <mesh key={i} geometry={mug.geo} material={itemMat} position={[p.x, 1.0 + MUG_BASE * K, p.z]} rotation={[0, i * 1.3, 0]} scale={K} />)
+				: null}
 			{/* кружки на других столах и на стойке */}
 			{mug
 				? [
@@ -464,7 +467,7 @@ export const Town: React.FC<{t: number; assets: WarAssets; state: TownState; cam
 						[6.4, -9.3],
 						[-3, -13.4],
 						[2.6, -13.5],
-					].map(([x, z], i) => <mesh key={`m${i}`} geometry={mug.geo} material={itemMat} position={[x, (z < -13 ? 1.14 : 1.0) + 1.5 * K, z]} rotation={[0, i * 2.1, 0]} scale={K} />)
+					].map(([x, z], i) => <mesh key={`m${i}`} geometry={mug.geo} material={itemMat} position={[x, (z < -13 ? 1.14 : 1.0) + MUG_BASE * K, z]} rotation={[0, i * 2.1, 0]} scale={K} />)
 				: null}
 			{(Object.keys(PHONE_SPOTS) as PhoneId[]).map((id) =>
 				state.phones && id in state.phones ? <Phone key={id} at={PHONE_SPOTS[id]} ring={state.phones[id] ?? 0} t={t} screen={screen} /> : <pointLight key={id} intensity={0} />,

@@ -6,9 +6,9 @@ import type {FighterAssets} from './Fighter';
 import type {WindAssets} from './Wind';
 import {ANIM_TEX, BLOCK_TEX, buildAtlas} from './blocks';
 import type {BattlefieldAssets} from './Battlefield';
-import {MC_GRIP, artFromImage, buildItem, shieldModel, spriteItem, tridentModel, type ItemModel} from './items';
+import {MC_GRIP, artFromImage, blockItem, buildItem, shieldModel, spriteItem, tridentModel, type ItemModel} from './items';
 import {ALL_FIGHTERS, WEAPONS, type WeaponId} from './roster';
-import {DAGGER_ART, DAGGER_GRIP, MUG_ART, MUG_GRIP, PHONE_ART, PHONE_GRIP} from './intro/art';
+import {DAGGER_ART, DAGGER_GRIP, MUG_ART, MUG_DEPTH, MUG_GRIP, MUG_SCALE, PHONE_ART, PHONE_GRIP} from './intro/art';
 
 export type WarAssets = FighterAssets &
 	WindAssets &
@@ -132,7 +132,7 @@ export const useWarAssets = () => {
 				items.trident_blue = tridentModel(tridentTex);
 				items.shield = shieldModel(imageTexture(mc.shield, true));
 				items.dagger = spriteItem(DAGGER_ART, DAGGER_GRIP, true, 0.8);
-				items.mug = spriteItem(MUG_ART, MUG_GRIP, false, 0.5, 2.5);
+				items.mug = blockItem(MUG_ART, MUG_GRIP, MUG_SCALE, MUG_DEPTH);
 				items.phone = spriteItem(PHONE_ART, PHONE_GRIP, false, 0.42, 1.2);
 				const food = Object.fromEntries(FOOD.map((f, i) => [f, spriteItem(artFromImage(foodImgs[i]), [8, 12], false, 0.55)])) as WarAssets['food'];
 				items.chicken = food.cooked_chicken;

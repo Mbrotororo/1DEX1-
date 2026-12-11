@@ -10,6 +10,8 @@ import {horseAt, saddleAt, type Mount} from './horse';
 
 // сидит на стуле (сиденье на высоте 0.46): бёдра вперёд, голени вниз
 export const SIT = P({air: 1, y: 0.46 + 2 * K - 12 * K, lRf: 1.45, kR: 1.3, lLf: 1.45, kL: 1.3, lRo: 0.08, lLo: 0.08, lean: 0.05, aRf: 0.35, aRo: 0.12, eR: 0.55, aLf: 0.35, aLo: 0.12, eL: 0.55});
+// просто стоит, руки вниз (не боевая стойка)
+export const STAND = P({lRo: 0.04, lLo: 0.04, lean: 0.04, aRf: 0.08, aRo: 0.1, eR: 0.18, aLf: 0.08, aLo: 0.1, eL: 0.18});
 // руки на клавиатуре / на столе
 export const SIT_DESK = {...SIT, lean: 0.12, aRf: 0.95, aRo: 0.12, eR: 0.45, aLf: 0.95, aLo: 0.12, eL: 0.45, wpR: 1.2, wpL: 1.2};
 // спит на спине на кровати (матрас на высоте 0.62), голова к стене

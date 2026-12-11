@@ -19,6 +19,7 @@ export type Mount = {
 	table: {t0: number; dt: number; pos: Float32Array; face: Float32Array; phase: Float32Array; speed: Float32Array};
 	rear?: [number, number]; // встаёт на дыбы: начало и длина
 	ground?: (x: number, z: number) => number;
+	show?: number; // с какого момента конь в кадре (раньше — ещё не приехал)
 };
 
 const STEP = 1 / 60;

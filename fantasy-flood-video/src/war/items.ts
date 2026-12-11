@@ -182,6 +182,31 @@ export const buildItem = (art: ItemArt, length: number, grip: number, thick = 1)
 };
 
 // ----------------------------------------------------------- ванильные предметы
+// Объёмный предмет из картинки: каждый пиксель вытянут в глубину на свой
+// отрезок z (кружка — квадратная в сечении, ручка — тонкая).
+export const blockItem = (art: ItemArt, grip: [number, number], scale: number, depth: (x: number, y: number) => [number, number]): ItemModel => {
+	const {w, h, px} = art;
+	const colors = new Map<string, THREE.Color>();
+	const keys: [number, number, number][] = [];
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++) {
+			const i = (y * w + x) * 4;
+			if (px[i + 3] <= 127) continue;
+			const c = new THREE.Color().setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, THREE.SRGBColorSpace);
+			const [z0, z1] = depth(x, y);
+			for (let z = z0; z <= z1; z++) {
+				const k: [number, number, number] = [x - grip[0], grip[1] - y, z];
+				colors.set(k.join(','), c);
+				keys.push(k);
+			}
+		}
+	const geo = meshVoxels(keys, (x, y, z) => colors.get(`${x},${y},${z}`) ?? null, scale, scale, scale);
+	geo.computeBoundingBox();
+	const top = geo.boundingBox!.max.y;
+	const bottom = geo.boundingBox!.min.y;
+	return {geo, tip: top, mid: top * 0.55, len: top - bottom};
+};
+
 // Спрайт предмета Minecraft. grip — пиксель хвата (x вправо, y вниз, как в
 // картинке). diag — спрайт нарисован по диагонали (рукоять слева внизу, остриё
 // справа вверху): модель поворачивается на 45°, чтобы остриё смотрело вверх

@@ -6,6 +6,8 @@ import {Sfx, type SfxEvent} from '../Sfx';
 import type {SceneDef} from '../film/scene';
 import {SceneView} from '../film/View';
 import {INTRO_A} from './scenesA';
+import {INTRO_B} from './scenesB';
+import {INTRO_C} from './scenesC';
 import {VOICE_LINES} from './voice';
 
 // Начало фильма (~2.5 мин): городок ночью, звонок Нефора, бар, Кислота,
@@ -14,7 +16,7 @@ import {VOICE_LINES} from './voice';
 // «Я свободен» — горы и дорога на поле. В местах под голос музыка тише.
 
 export const INTRO_FPS = 30;
-export const INTRO_SCENES: SceneDef[] = [...INTRO_A];
+export const INTRO_SCENES: SceneDef[] = [...INTRO_A, ...INTRO_B, ...INTRO_C];
 export const INTRO_STARTS: number[] = [];
 {
 	let s = 0;
@@ -57,12 +59,14 @@ export const IntroMovie: React.FC = () => {
 };
 
 // ------------------------------------------------------------------ музыка
+// музыка тихо, только фоном (просьба 1DEX1): голоса и звуки — громче
+const MUSIC = 0.3;
 const IntroMusic: React.FC = () => {
 	const ride = startOf('gather');
 	const end = INTRO_LEN;
 	return (
 		<>
-			<Audio src={staticFile('war/intro/track_home.m4a')} volume={(f) => 0.8 * duck(f / INTRO_FPS)} />
+			<Audio src={staticFile('war/intro/track_home.m4a')} volume={(f) => MUSIC * duck(f / INTRO_FPS)} />
 			{ride > 0 ? (
 				<Sequence from={Math.round(ride * INTRO_FPS)}>
 					<Audio
@@ -71,7 +75,7 @@ const IntroMusic: React.FC = () => {
 						volume={(f) => {
 							const t = f / INTRO_FPS;
 							const T = ride + t;
-							return 0.85 * Math.min(1, t / 1.5) * Math.min(1, Math.max(0, (end - T) / 3)) * duck(T);
+							return MUSIC * Math.min(1, t / 1.5) * Math.min(1, Math.max(0, (end - T) / 3)) * duck(T);
 						}}
 					/>
 				</Sequence>

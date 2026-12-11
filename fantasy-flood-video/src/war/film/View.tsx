@@ -48,9 +48,11 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 					<Battlefield t={t} assets={assets} mood={mood} cam={c.pos} />
 				</>
 			)}
-			{def.mounts?.map((m) => (
-				<Horse key={m.id} m={m} t={t} tex={assets.horses[m.coat]} />
-			))}
+			{def.mounts
+				?.filter((m) => t >= (m.show ?? -1e9))
+				.map((m) => (
+					<Horse key={m.id} m={m} t={t} tex={assets.horses[m.coat]} />
+				))}
 			{split ? <SplitRender views={split} /> : null}
 			{def.actors.map((a, i) => {
 				const hidden = def.hide?.(a.def.id, t, a);

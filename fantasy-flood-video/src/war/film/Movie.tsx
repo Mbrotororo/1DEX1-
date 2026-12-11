@@ -12,6 +12,9 @@ import {SceneView} from './View';
 // Фильм целиком: сцены подряд в одном 3D-холсте (мир строится один раз),
 // поверх — музыка (три трека, public/war/music.m4a) и звуки Minecraft.
 
+// музыка тихо, только фоном (просьба 1DEX1)
+const MUSIC = 0.3;
+
 export const MOVIE_FPS = 30;
 export const SCENES: SceneDef[] = [...ACT1, ...ACT2, ...ACT3];
 export const STARTS: number[] = [];
@@ -54,8 +57,8 @@ export const WarMovie: React.FC = () => {
 			) : null}
 			{Overlay ? <Overlay t={def.clock.S(ft)} ft={ft} /> : null}
 			{/* музыка: в виде глазами — глухая копия трека (низкие частоты), громкость по сцене */}
-			<Audio src={staticFile('war/music.m4a')} volume={(f) => 0.85 * (1 - mixAt(f / MOVIE_FPS).muffle) * mixAt(f / MOVIE_FPS).gain} />
-			<Audio src={staticFile('war/music_muffled.m4a')} volume={(f) => 0.85 * mixAt(f / MOVIE_FPS).muffle * mixAt(f / MOVIE_FPS).gain} />
+			<Audio src={staticFile('war/music.m4a')} volume={(f) => MUSIC * (1 - mixAt(f / MOVIE_FPS).muffle) * mixAt(f / MOVIE_FPS).gain} />
+			<Audio src={staticFile('war/music_muffled.m4a')} volume={(f) => MUSIC * mixAt(f / MOVIE_FPS).muffle * mixAt(f / MOVIE_FPS).gain} />
 			<Sfx events={ALL_SFX} fps={MOVIE_FPS} />
 		</AbsoluteFill>
 	);

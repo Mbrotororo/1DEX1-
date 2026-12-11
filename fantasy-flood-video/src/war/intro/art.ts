@@ -25,7 +25,7 @@ const PAL: Record<string, [number, number, number]> = {
 	q: [70, 220, 110], // кнопка «ответить»
 };
 
-const fromRows = (rows: string[]): ItemArt => {
+const fromRows = (rows: string[], outline = true): ItemArt => {
 	const h = rows.length;
 	const w = rows[0].length;
 	const px = new Uint8ClampedArray(w * h * 4);
@@ -36,7 +36,7 @@ const fromRows = (rows: string[]): ItemArt => {
 			// контур: пустой пиксель рядом с непустым (кроме самого контура)
 			if (ch === '.') {
 				const near = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((c) => c !== '.' && c !== 'k');
-				if (near) ch = 'k';
+				if (near && outline) ch = 'k';
 				else continue;
 			}
 			const [r, g, b] = PAL[ch] ?? PAL.k;
@@ -70,26 +70,34 @@ export const DAGGER_ART = fromRows([
 ]);
 export const DAGGER_GRIP: [number, number] = [3, 12];
 
-// кружка стоймя, ручка справа (хват — середина кружки)
-export const MUG_ART = fromRows([
-	'................',
-	'................',
-	'....fefffef.....',
-	'...fffffffff....',
-	'...fefffeffe....',
-	'...hlhhhhhjh....',
-	'...hlhhhhhjhbb..',
-	'...hlhhhhhjh..b.',
-	'...hlhhhhhjh..b.',
-	'...hhhhhhhjh..b.',
-	'...hhhhhhhjh..b.',
-	'...hhhhhhhjhbb..',
-	'...hhhhhhhjh....',
-	'...jjjjjjjjj....',
-	'................',
-	'................',
-]);
-export const MUG_GRIP: [number, number] = [8, 10];
+// кружка стоймя, ручка справа; объёмная (без контура — он был бы крышкой)
+export const MUG_ART = fromRows(
+	[
+		'................',
+		'................',
+		'....fefffef.....',
+		'...fffffffff....',
+		'...fefffeffe....',
+		'...hlhhhhhjh....',
+		'...hlhhhhhjhbb..',
+		'...hlhhhhhjh..b.',
+		'...hlhhhhhjh..b.',
+		'...hhhhhhhjh..b.',
+		'...hhhhhhhjh..b.',
+		'...hhhhhhhjhbb..',
+		'...hhhhhhhjh....',
+		'...jjjjjjjjj....',
+		'................',
+		'................',
+	],
+	false,
+);
+export const MUG_GRIP: [number, number] = [13, 9]; // хват — за ручку
+export const MUG_SCALE = 0.42;
+// кружка объёмная: корпус квадратный в сечении, ручка тонкая
+export const MUG_DEPTH = (x: number): [number, number] => (x >= 12 ? [-1, 0] : [-4, 4]);
+// от хвата до дна (пикселей скина) — чтобы кружка стояла на столе
+export const MUG_BASE = (13 - 9 + 0.5) * MUG_SCALE;
 
 // телефон экраном к нам: на экране звонок (кнопка ответа)
 export const PHONE_ART = fromRows([
