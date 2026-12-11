@@ -425,6 +425,18 @@ const signInto = (v: TexVoxels, detail: Detail) => {
 	return v.buildTex(detail, SIGN.size, {noise: 0.03, seed: 9, sat: 1.1});
 };
 
+// Снег за краем площади: квадрат 1200 м с дырой под картой земли G (края
+// заходят под неё на полметра, там тоже снег — шва не видно)
+const snowRingGeometry = () => {
+	const v = (x: number, y: number) => new THREE.Vector2(x, y);
+	const outer = new THREE.Shape([v(-600, -600), v(600, -600), v(600, 600), v(-600, 600)]);
+	const i = 0.5;
+	// после поворота на -90° по x мировая z = -y фигуры
+	const [x0, x1, z0, z1] = [G.x0 + i, G.x0 + G.w - i, G.z0 + i, G.z0 + G.d - i];
+	outer.holes.push(new THREE.Path([v(x0, -z1), v(x0, -z0), v(x1, -z0), v(x1, -z1)]));
+	return new THREE.ShapeGeometry(outer);
+};
+
 // ---------------------------------------------------------------- компонент
 export const Spawn3World: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => {
 	const detail = useMemo(() => buildDetail(atlas), [atlas]);
@@ -436,6 +448,7 @@ export const Spawn3World: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => 
 		return g;
 	}, [detail]);
 	const ground = useMemo(() => groundTexture(atlas), [atlas]);
+	const snowRing = useMemo(snowRingGeometry, []);
 	const halo = useMemo(() => radialTexture('rgba(255,200,110,1)', 'rgba(255,170,60,0)', 64, 0.25), []);
 	const mist = useMemo(() => radialTexture('rgba(236,241,247,1)', 'rgba(236,241,247,0)', 128, 0.1), []);
 	const mats = useMemo(() => [new THREE.MeshBasicMaterial({vertexColors: true, map: detail.tex}), new THREE.MeshBasicMaterial({vertexColors: true, map: detail.tex, fog: false})], [detail]);
@@ -456,8 +469,8 @@ export const Spawn3World: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => 
 				<planeGeometry args={[G.w, G.d]} />
 				<meshBasicMaterial map={ground} />
 			</mesh>
-			<mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-				<planeGeometry args={[1200, 1200]} />
+			{/* снег вокруг: с дырой под площадью — иначе две плоскости спорят по глубине и площадь мигает белым */}
+			<mesh geometry={snowRing} position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
 				<meshBasicMaterial color="#eef3f8" />
 			</mesh>
 			<mesh geometry={mountains} material={farMats} />
