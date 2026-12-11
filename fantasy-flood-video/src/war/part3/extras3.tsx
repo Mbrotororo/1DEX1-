@@ -1,6 +1,6 @@
 import React, {useLayoutEffect, useMemo} from 'react';
 import * as THREE from 'three';
-import {mulberry32} from '../../lib/rng';
+import {hash3, mulberry32} from '../../lib/rng';
 import {PcBody} from '../../dance/Pc';
 import {radialTexture} from '../../dance/textures';
 import type {WarAssets} from '../assets';
@@ -9,7 +9,7 @@ import {animFrame} from '../blocks';
 import {RIFT, RIFT_ROWS, Rift, RiftLights} from '../Rift';
 import {makeCrownScreen} from '../film/fx';
 import {p3tex} from './p3tex';
-import {ANCHOR_AT, BELL, BLAST, CRATER, HILL, HILL_TOP, PC3, PC3_K, POND, groundY3} from './world3';
+import {ANCHOR_AT, BELL, BLAST, CRATER, HILL, HILL_TOP, PC3, PC3_K, POND, groundY3, inPond} from './world3';
 
 // Третья часть: что меняется на спавне по ходу фильма (время сцены t).
 export type Spawn3State = {
@@ -188,70 +188,189 @@ export const Anchor3: React.FC<{t: number; charges: number; at: THREE.Vector3}> 
 };
 
 // ---------------------------------------------------------------- лёд пруда
-const crackTexture = () => {
+// Как в Minecraft: лёд — блоки 1×1. Трещины — пиксельные стадии ломания на каждом блоке,
+// пролом — блоки льда пропадают по одному (с осколками), под ними вода.
+type IceCell = {cx: number; cz: number};
+const ICE_PX = 16;
+const iceGrid = (() => {
+	const x0 = Math.floor(POND.x - POND.rx) - 1;
+	const x1 = Math.ceil(POND.x + POND.rx) + 1;
+	const z0 = Math.floor(POND.z - POND.rz) - 1;
+	const z1 = Math.ceil(POND.z + POND.rz) + 1;
+	const cells: IceCell[] = [];
+	for (let cx = x0; cx < x1; cx++) for (let cz = z0; cz < z1; cz++) if (inPond(cx + 0.5, cz + 0.5)) cells.push({cx, cz});
+	return {x0, z0, nx: x1 - x0, nz: z1 - z0, cells};
+})();
+// трещины блока: ломаные пиксельные линии от середины, с каждой стадией их больше и они длиннее
+const crackWalks = (seed: number) => {
+	const rnd = mulberry32(seed);
+	const dirs = [
+		[1, 0],
+		[1, 1],
+		[0, 1],
+		[-1, 1],
+		[-1, 0],
+		[-1, -1],
+		[0, -1],
+		[1, -1],
+	];
+	return Array.from({length: 8}, (_, i) => {
+		let x = 7 + Math.floor(rnd() * 3) - 1;
+		let y = 7 + Math.floor(rnd() * 3) - 1;
+		let d = (i * 3 + Math.floor(rnd() * 2)) % 8;
+		const px: [number, number][] = [];
+		const len = 4 + Math.floor(rnd() * 6);
+		for (let j = 0; j < len; j++) {
+			if (rnd() < 0.3) d = (d + (rnd() < 0.5 ? 1 : 7)) % 8;
+			x = Math.max(0, Math.min(15, x + dirs[d][0]));
+			y = Math.max(0, Math.min(15, y + dirs[d][1]));
+			px.push([x, y]);
+		}
+		return px;
+	});
+};
+// сколько стадий (0..4) у блока при общей силе трещин k: у проломов сильнее
+const crackTexture = (k: number, near: (c: IceCell) => number) => {
 	const c = document.createElement('canvas');
-	c.width = 512;
-	c.height = 384;
+	c.width = iceGrid.nx * ICE_PX;
+	c.height = iceGrid.nz * ICE_PX;
 	const g = c.getContext('2d')!;
-	const rnd = mulberry32(77);
-	// трещины только на льду: эллипс пруда во весь холст
-	g.beginPath();
-	g.ellipse(256, 192, 250, 186, 0, 0, Math.PI * 2);
-	g.clip();
-	g.strokeStyle = 'rgba(40,70,100,0.9)';
-	g.lineCap = 'round';
-	// несколько центров, от каждого — ломаные лучи с ветками
-	const ray = (x: number, y: number, a: number, len: number, w: number, depth: number) => {
-		g.lineWidth = w;
-		g.beginPath();
-		g.moveTo(x, y);
-		let px = x;
-		let py = y;
-		const n = 6 + Math.floor(rnd() * 5);
-		for (let i = 0; i < n; i++) {
-			a += (rnd() - 0.5) * 0.9;
-			px += (Math.cos(a) * len) / n;
-			py += (Math.sin(a) * len) / n;
-			g.lineTo(px, py);
-			if (depth < 2 && rnd() < 0.25) {
-				g.stroke();
-				ray(px, py, a + (rnd() < 0.5 ? 1 : -1) * (0.6 + rnd() * 0.6), len * 0.45, w * 0.6, depth + 1);
-				g.lineWidth = w;
-				g.beginPath();
-				g.moveTo(px, py);
+	for (const cell of iceGrid.cells) {
+		const h = hash3(cell.cx, cell.cz, 7, 77);
+		const stage = Math.min(4, Math.floor(k * (1.2 + 3.2 * near(cell) + h * 1.6)));
+		if (stage <= 0) continue;
+		const ox = (cell.cx - iceGrid.x0) * ICE_PX;
+		const oy = (cell.cz - iceGrid.z0) * ICE_PX;
+		const walks = crackWalks(Math.floor(h * 1e6));
+		for (let w = 0; w < stage * 2; w++) {
+			const px = walks[w];
+			const n = Math.ceil((px.length * stage) / 4);
+			for (let j = 0; j < n; j++) {
+				const [x, y] = px[j];
+				g.fillStyle = 'rgba(24,46,72,0.85)';
+				g.fillRect(ox + x, oy + y, 1, 1);
+				if (y > 0) {
+					g.fillStyle = 'rgba(235,246,255,0.55)';
+					g.fillRect(ox + x, oy + y - 1, 1, 1);
+				}
 			}
 		}
-		g.stroke();
-	};
-	for (const [x, y] of [
-		[180, 170],
-		[330, 210],
-		[260, 120],
-	]) {
-		const m = 7 + Math.floor(rnd() * 4);
-		for (let i = 0; i < m; i++) ray(x, y, (i / m) * Math.PI * 2 + rnd() * 0.4, 120 + rnd() * 120, 2.4, 0);
 	}
 	const tex = new THREE.CanvasTexture(c);
 	tex.colorSpace = THREE.SRGBColorSpace;
+	tex.magFilter = THREE.NearestFilter;
+	tex.minFilter = THREE.NearestFilter;
+	tex.generateMipmaps = false;
 	return tex;
 };
+// вода в проломе: синие пиксели, у краёв темнее — видно толщину льда вокруг
+const waterTexture = () => {
+	const c = document.createElement('canvas');
+	c.width = 16;
+	c.height = 16;
+	const g = c.getContext('2d')!;
+	const rnd = mulberry32(31);
+	for (let y = 0; y < 16; y++)
+		for (let x = 0; x < 16; x++) {
+			const edge = Math.min(x, y, 15 - x, 15 - y);
+			const v = rnd();
+			const k = edge === 0 ? 0.45 : edge === 1 ? 0.7 : 1;
+			const r = Math.round((22 + v * 10) * k);
+			const gg = Math.round((52 + v * 18) * k);
+			const b = Math.round((104 + v * 30) * k);
+			g.fillStyle = `rgb(${r},${gg},${b})`;
+			g.fillRect(x, y, 1, 1);
+		}
+	const tex = new THREE.CanvasTexture(c);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	tex.magFilter = THREE.NearestFilter;
+	tex.minFilter = THREE.NearestFilter;
+	tex.generateMipmaps = false;
+	return tex;
+};
+// какие блоки льда ломаются у каждого пролома и когда: сначала тот, на котором стоял, потом соседи
+const breakCells = (holes: [number, number, number, number][]) => {
+	const at = new Map<string, number>();
+	for (const [x, z, t0, r] of holes) {
+		const hx = Math.floor(x);
+		const hz = Math.floor(z);
+		for (let cx = hx - 2; cx <= hx + 2; cx++)
+			for (let cz = hz - 2; cz <= hz + 2; cz++) {
+				if (!inPond(cx + 0.5, cz + 0.5)) continue;
+				const d = Math.hypot(cx + 0.5 - x, cz + 0.5 - z);
+				const own = cx === hx && cz === hz;
+				if (!own && d > r * (0.7 + 0.45 * hash3(cx, cz, 3, 91))) continue;
+				const tb = t0 + (own ? 0 : 0.05 + d * 0.1 + hash3(cx, cz, 4, 92) * 0.06);
+				const key = `${cx},${cz}`;
+				at.set(key, Math.min(at.get(key) ?? Infinity, tb));
+			}
+	}
+	return [...at.entries()].map(([k, tb]) => {
+		const [cx, cz] = k.split(',').map(Number);
+		return {cx, cz, tb};
+	});
+};
+const SHARDS = 7;
 const Ice3: React.FC<{t: number; crack: number; holes: [number, number, number, number][]}> = ({t, crack, holes}) => {
-	const tex = useMemo(crackTexture, []);
-	const water = useMemo(() => new THREE.MeshBasicMaterial({color: '#0f2a3e'}), []);
-	const disc = useMemo(() => new THREE.CircleGeometry(1, 20), []);
+	const key = JSON.stringify(holes);
+	const broken = useMemo(() => breakCells(holes), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+	const near = useMemo(() => {
+		const hs = holes.map(([x, z]) => [x, z]);
+		return (c: IceCell) => Math.max(0, ...hs.map(([x, z]) => 1 - Math.hypot(c.cx + 0.5 - x, c.cz + 0.5 - z) / 3.5));
+	}, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+	// трещины растут ступенями, как стадии ломания блока
+	const step = Math.round(Math.min(1, crack) * 8);
+	const cracks = useMemo(() => new Map<number, THREE.Texture>(), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+	let tex = cracks.get(step);
+	if (!tex && step > 0) cracks.set(step, (tex = crackTexture(step / 8, near)));
+	const water = useMemo(() => new THREE.MeshBasicMaterial({map: waterTexture()}), []);
+	const quad = useMemo(() => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), []);
+	// осколки льда при ломании блока
+	const shards = useMemo(() => {
+		const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({color: '#cfe6ff'}), Math.max(1, broken.length * SHARDS));
+		m.frustumCulled = false;
+		const cols = ['#d8ecff', '#a9cdf0', '#eef7ff', '#8fb9e3'];
+		for (let i = 0; i < m.count; i++) m.setColorAt(i, new THREE.Color(cols[i % cols.length]));
+		return m;
+	}, [broken]);
+	useLayoutEffect(() => {
+		const M = new THREE.Matrix4();
+		const q = new THREE.Quaternion();
+		const e = new THREE.Euler();
+		const p = new THREE.Vector3();
+		const s = new THREE.Vector3();
+		broken.forEach((b, i) => {
+			const rnd = mulberry32(b.cx * 73856093 + b.cz * 19349663);
+			for (let j = 0; j < SHARDS; j++) {
+				const vx = (rnd() - 0.5) * 1.6;
+				const vz = (rnd() - 0.5) * 1.6;
+				const vy = 1.2 + rnd() * 1.4;
+				const size = 0.05 + rnd() * 0.06;
+				const ox = 0.15 + rnd() * 0.7;
+				const oz = 0.15 + rnd() * 0.7;
+				const dt = t - b.tb;
+				const y = vy * dt - 6 * dt * dt;
+				const on = dt > 0 && y > -0.05;
+				p.set(b.cx + ox + vx * dt, 0.05 + Math.max(0, y), b.cz + oz + vz * dt);
+				e.set(dt * 9 * (j + 1), dt * 7, dt * 5);
+				q.setFromEuler(e);
+				s.setScalar(on ? size : 0);
+				M.compose(p, q, s);
+				shards.setMatrixAt(i * SHARDS + j, M);
+			}
+		});
+		shards.instanceMatrix.needsUpdate = true;
+	});
 	return (
 		<group>
-			{crack > 0.001 ? (
-				<mesh position={[POND.x, 0.012, POND.z]} rotation={[-Math.PI / 2, 0, 0]}>
-					<planeGeometry args={[POND.rx * 2, POND.rz * 2]} />
-					<meshBasicMaterial map={tex} transparent opacity={Math.min(1, crack)} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
+			{tex ? (
+				<mesh position={[iceGrid.x0 + iceGrid.nx / 2, 0.012, iceGrid.z0 + iceGrid.nz / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+					<planeGeometry args={[iceGrid.nx, iceGrid.nz]} />
+					<meshBasicMaterial map={tex} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
 				</mesh>
 			) : null}
-			{holes.map(([x, z, t0, r], i) => {
-				const k = t < t0 ? 0 : Math.min(1, (t - t0) / 0.18);
-				if (k <= 0) return null;
-				return <mesh key={i} geometry={disc} material={water} position={[x, 0.016, z]} rotation={[-Math.PI / 2, 0, i * 0.7]} scale={[r * k, r * k * 0.8, 1]} />;
-			})}
+			{broken.map((b, i) => (t >= b.tb ? <mesh key={i} geometry={quad} material={water} position={[b.cx + 0.5, 0.016, b.cz + 0.5]} /> : null))}
+			<primitive object={shards} />
 		</group>
 	);
 };
