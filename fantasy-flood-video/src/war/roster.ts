@@ -26,7 +26,12 @@ export type WeaponId =
 	| 'mace'
 	| 'trident'
 	| 'bow'
-	| 'shield';
+	| 'shield'
+	// начало фильма: кинжал Дедлонели, кружка пива, телефон, жареная курица
+	| 'dagger'
+	| 'mug'
+	| 'phone'
+	| 'chicken';
 
 export type WeaponDef = {length: number; grip: number; reach?: number; aura?: string; image?: boolean; thick?: number; kind: 'blade' | 'heavy' | 'pole' | 'bow' | 'shield'};
 
@@ -59,6 +64,10 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 	trident: {length: 32, grip: 0.28, reach: 22.3, kind: 'pole'},
 	bow: {length: 17, grip: 0.5, kind: 'bow'},
 	shield: {length: 21, grip: 0.5, kind: 'shield'},
+	dagger: {length: 12, grip: 0.2, reach: 10.5, kind: 'blade'},
+	mug: {length: 8, grip: 0.5, reach: 5, kind: 'shield'},
+	phone: {length: 8, grip: 0.3, reach: 6, kind: 'shield'},
+	chicken: {length: 10, grip: 0.3, reach: 7, kind: 'blade'},
 };
 
 // Как предмет лежит в кулаке. Рукоять всегда проходит сквозь кулак, а плоскость
@@ -153,4 +162,13 @@ export const PLAYERS: FighterDef[] = PLAYER_LIST.map(([nick, slim, right, left, 
 	armor: A(kind, parts, 'ft'),
 }));
 
-export const ALL_FIGHTERS: FighterDef[] = [...HOLYWORLD, ...FUNTIME, ...PLAYERS];
+// Начало фильма: герои дома и в баре — без брони и оружия; Кислота (скин прислал
+// 1DEX1, public/war/intro — в репозиторий не кладём)
+const NO_ARMOR: ArmorSet = {kind: 'iron'};
+const casual = (id: string): FighterDef => {
+	const d = HOLYWORLD.find((f) => f.id === id)!;
+	return {...d, id: `${id}_home`, right: undefined, left: undefined, armor: NO_ARMOR};
+};
+export const INTRO_CAST: FighterDef[] = [casual('me'), casual('nefor'), casual('zako'), casual('deadlonely'), {id: 'kislota', team: 'ft', skin: 'war/intro/kislota.png', slim: false, armor: NO_ARMOR}];
+
+export const ALL_FIGHTERS: FighterDef[] = [...HOLYWORLD, ...FUNTIME, ...PLAYERS, ...INTRO_CAST];

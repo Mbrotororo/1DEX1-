@@ -51,6 +51,29 @@ export const BLOCK_TEX = [
 	'bricks',
 	'spruce_door_top',
 	'spruce_door_bottom',
+	// начало фильма: комнаты героев и бар
+	'white_wool',
+	'red_wool',
+	'light_gray_wool',
+	'blue_wool',
+	'brown_wool',
+	'black_wool',
+	'bookshelf',
+	'barrel_side',
+	'barrel_top',
+	'crafting_table_front',
+	'crafting_table_side',
+	'crafting_table_top',
+	'furnace_front',
+	'furnace_side',
+	'furnace_top',
+	'smooth_stone',
+	'dark_oak_log',
+	'dark_oak_log_top',
+	'stripped_oak_log',
+	'hay_block_side',
+	'hay_block_top',
+	'spruce_trapdoor',
 ] as const;
 // клетки, которые рисуются из других текстур: окно с тёплым светом изнутри
 export const SYNTH_TEX = ['window_lit'] as const;
@@ -66,7 +89,7 @@ const TINT: Partial<Record<TexName, string>> = {spruce_leaves: '#619961'};
 // снег в игре почти ровный: чуть усиливаем рисунок пикселей, чтобы его было видно
 const CONTRAST: Partial<Record<TexName, number>> = {snow: 2.4, powder_snow: 1.8, grass_block_snow: 1.3};
 
-type Faces = {top: TexName; side: TexName; bottom: TexName};
+export type Faces = {top: TexName; side: TexName; bottom: TexName};
 const same = (t: TexName): Faces => ({top: t, side: t, bottom: t});
 
 export const BLOCKS = {
@@ -115,15 +138,36 @@ export const BLOCKS = {
 	roofdark: {top: 'snow', side: 'dark_oak_planks', bottom: 'dark_oak_planks'},
 	roofspruce: {top: 'snow', side: 'spruce_planks', bottom: 'spruce_planks'},
 	roofoak: {top: 'snow', side: 'oak_planks', bottom: 'oak_planks'},
+	// начало фильма
+	wool: same('white_wool'),
+	redwool: same('red_wool'),
+	graywool: same('light_gray_wool'),
+	bluewool: same('blue_wool'),
+	brownwool: same('brown_wool'),
+	blackwool: same('black_wool'),
+	books: {top: 'oak_planks', side: 'bookshelf', bottom: 'oak_planks'},
+	barrel: {top: 'barrel_top', side: 'barrel_side', bottom: 'barrel_top'},
+	keg: {top: 'barrel_side', side: 'barrel_top', bottom: 'barrel_side'}, // бочка на боку, дном к нам
+	crafting: {top: 'crafting_table_top', side: 'crafting_table_front', bottom: 'oak_planks'},
+	craftside: {top: 'crafting_table_top', side: 'crafting_table_side', bottom: 'oak_planks'},
+	furnaceside: {top: 'furnace_top', side: 'furnace_side', bottom: 'furnace_top'},
+	furnace: {top: 'furnace_top', side: 'furnace_front', bottom: 'furnace_top'},
+	smooth: same('smooth_stone'),
+	darklog: {top: 'dark_oak_log_top', side: 'dark_oak_log', bottom: 'dark_oak_log_top'},
+	oakstrip: {top: 'oak_log_top', side: 'stripped_oak_log', bottom: 'oak_log_top'},
+	hay: {top: 'hay_block_top', side: 'hay_block_side', bottom: 'hay_block_top'},
+	trapdoor: same('spruce_trapdoor'),
+	// стёкла в доме: окно без света изнутри (комната видна сквозь него)
+	pane: same('glass'),
 } as const satisfies Record<string, Faces>;
 export type BlockId = keyof typeof BLOCKS;
 
 // не закрывают соседей (сквозь них видно)
-const SEE_THROUGH = new Set<BlockId>(['leaves', 'ice', 'glass', 'lantern']);
+const SEE_THROUGH = new Set<BlockId>(['leaves', 'ice', 'glass', 'lantern', 'pane', 'trapdoor']);
 // светятся сами (без затенения)
 export const GLOWING = new Set<BlockId>(['magma', 'glowstone', 'crying', 'window', 'lantern']);
 
-const COLS = 8; // 8×8 клеток — хватает на 64 текстуры
+const COLS = 16; // 16×16 клеток — до 256 текстур
 export type Atlas = {tex: THREE.Texture; tile: Record<TexName, [number, number]>; size: number};
 
 export const buildAtlas = (imgs: Record<FileTex, HTMLImageElement>): Atlas => {

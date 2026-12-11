@@ -99,6 +99,31 @@ const Held: React.FC<{m: THREE.Matrix4; id: WeaponId; assets: FighterAssets; loo
 
 const LIMBS = ['armR', 'armL', 'legR', 'legL'] as const;
 
+// Телефон у уха: когда кулак у щеки, телефон прижат к голове сбоку (экраном к уху,
+// верх — назад к уху, низ — ко рту) и двигается вместе с головой; вдали от уха —
+// просто в руке. Между ними — плавный переход по расстоянию кулака до уха.
+const EAR_TILT = -0.55;
+const earHold = (side: 1 | -1) =>
+	new THREE.Matrix4()
+		.makeTranslation(-4.85 * side, 1.2, 2.2)
+		.multiply(new THREE.Matrix4().makeRotationX(EAR_TILT))
+		.multiply(new THREE.Matrix4().makeRotationY((side * Math.PI) / 2));
+const EAR_HOLD = {R: earHold(1), L: earHold(-1)};
+const EAR_AT = {R: new THREE.Vector3(-4.5, 3, 0.8), L: new THREE.Vector3(4.5, 3, 0.8)};
+const phoneAt = (hand: THREE.Matrix4, head: THREE.Matrix4, side: 'R' | 'L') => {
+	const inv = head.clone().invert();
+	const fist = new THREE.Vector3().applyMatrix4(hand).applyMatrix4(inv);
+	const d = fist.distanceTo(EAR_AT[side]);
+	const k = Math.min(1, Math.max(0, (7.5 - d) / 3.5));
+	const w = k * k * (3 - 2 * k);
+	if (w <= 0) return hand;
+	const ear = head.clone().multiply(EAR_HOLD[side]);
+	if (w >= 1) return ear;
+	const a = trs(hand);
+	const b = trs(ear);
+	return new THREE.Matrix4().compose(a.position.clone().lerp(b.position, w), a.quaternion.clone().slerp(b.quaternion, w), a.scale.clone().lerp(b.scale, w));
+};
+
 // right/left — оружие в руках сейчас (если боец подобрал чужое), иначе из def
 export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: RigMats; look: FighterLook; dropped?: boolean; right?: WeaponId | null; left?: WeaponId | null}> = ({
 	def,
@@ -158,8 +183,8 @@ export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: Ri
 			<Part m={mats.head} geo={parts.head} mats={{...m.sets.core, glint: null}} armored={false} />
 			<Part m={mats.armR} geo={parts.armR} mats={m.sets.armR} armored={Boolean(a.chest)} />
 			<Part m={mats.armL} geo={parts.armL} mats={m.sets.armL} armored={Boolean(a.chest)} />
-			{right && !dropped ? <Held m={mats.handR} id={right} assets={assets} look={look} mats={itemMats} /> : null}
-			{left ? <Held m={mats.handL} id={left} assets={assets} look={look} mats={itemMats} /> : null}
+			{right && !dropped ? <Held m={right === 'phone' ? phoneAt(mats.handR, mats.head, 'R') : mats.handR} id={right} assets={assets} look={look} mats={itemMats} /> : null}
+			{left ? <Held m={left === 'phone' ? phoneAt(mats.handL, mats.head, 'L') : mats.handL} id={left} assets={assets} look={look} mats={itemMats} /> : null}
 		</group>
 	);
 };

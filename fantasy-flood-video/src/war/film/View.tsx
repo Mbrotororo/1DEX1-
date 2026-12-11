@@ -1,9 +1,11 @@
-import {useThree} from '@react-three/fiber';
-import React, {useLayoutEffect} from 'react';
+import {useFrame, useThree} from '@react-three/fiber';
+import React, {useLayoutEffect, useMemo, useRef} from 'react';
 import * as THREE from 'three';
 import type {WarAssets} from '../assets';
 import {Battlefield, FieldLights} from '../Battlefield';
-import {cameraAt} from '../camera';
+import {cameraAt, type CamState} from '../camera';
+import {Horse} from '../intro/Horse';
+import {Town} from '../intro/Town';
 import {Chute} from '../Chute';
 import {Fighter, FreeItem} from '../Fighter';
 import {FlashLights, Sparks} from '../Sparks';
@@ -30,14 +32,26 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 		camera.fov = c.fov;
 		camera.updateProjectionMatrix();
 	});
-	const pc = pcAt(T);
-	const fix = Math.min(1, Math.max(0, (T - LOGO_TL.fix0) / (LOGO_TL.fix1 - LOGO_TL.fix0)));
-	const mood = {pcTake: pc.take, pcEvap: pc.evap, logoBrk: T - LOGO_TL.brk, logoFix: fix, ...def.mood(t, ft)};
+	const TT = def.frozenT ?? T;
+	const pc = pcAt(TT);
+	const fix = Math.min(1, Math.max(0, (TT - LOGO_TL.fix0) / (LOGO_TL.fix1 - LOGO_TL.fix0)));
+	const mood = {pcTake: pc.take, pcEvap: pc.evap, logoBrk: TT - LOGO_TL.brk, logoFix: fix, ...def.mood(t, ft)};
 	const Fx = def.fx;
+	const split = def.split?.map((v) => ({rect: v.rect, cam: cameraAt(v.shots, [], ft, t)}));
 	return (
 		<>
-			<FieldLights mood={mood} />
-			<Battlefield t={t} assets={assets} mood={mood} cam={c.pos} />
+			{def.world === 'town' ? (
+				<Town t={t} assets={assets} state={def.town?.(t, ft) ?? {}} cam={c.pos} />
+			) : (
+				<>
+					<FieldLights mood={mood} />
+					<Battlefield t={t} assets={assets} mood={mood} cam={c.pos} />
+				</>
+			)}
+			{def.mounts?.map((m) => (
+				<Horse key={m.id} m={m} t={t} tex={assets.horses[m.coat]} />
+			))}
+			{split ? <SplitRender views={split} /> : null}
 			{def.actors.map((a, i) => {
 				const hidden = def.hide?.(a.def.id, t, a);
 				const m0 = matsAt(a, t);
@@ -73,4 +87,41 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 			{Fx ? <Fx t={t} ft={ft} assets={assets} cam={camera} /> : null}
 		</>
 	);
+};
+
+// Экран на части (звонок): та же сцена с разных камер в своих прямоугольниках кадра
+const SplitRender: React.FC<{views: {rect: [number, number, number, number]; cam: CamState}[]}> = ({views}) => {
+	const ref = useRef(views);
+	ref.current = views;
+	const cams = useMemo(() => views.map(() => new THREE.PerspectiveCamera(40, 1, 0.1, 900)), [views.length]);
+	useFrame(({gl, scene, size}) => {
+		gl.autoClear = false;
+		gl.setScissorTest(true);
+		gl.setViewport(0, 0, size.width, size.height);
+		gl.setScissor(0, 0, size.width, size.height);
+		gl.setClearColor('#000000', 1);
+		gl.clear();
+		ref.current.forEach((v, i) => {
+			const [x, y, w, h] = v.rect;
+			const px = Math.round(x * size.width);
+			const py = Math.round((1 - y - h) * size.height);
+			const pw = Math.round(w * size.width);
+			const ph = Math.round(h * size.height);
+			gl.setViewport(px, py, pw, ph);
+			gl.setScissor(px, py, pw, ph);
+			const c = cams[i];
+			c.aspect = pw / ph;
+			c.fov = v.cam.fov;
+			c.position.copy(v.cam.pos);
+			c.up.set(0, 1, 0);
+			c.lookAt(v.cam.look);
+			if (v.cam.roll) c.rotateZ(v.cam.roll);
+			c.updateProjectionMatrix();
+			gl.render(scene, c);
+		});
+		gl.setScissorTest(false);
+		gl.setViewport(0, 0, size.width, size.height);
+		gl.autoClear = true;
+	}, 1);
+	return null;
 };

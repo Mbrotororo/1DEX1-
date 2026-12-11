@@ -62,6 +62,29 @@ export const BLOCKS = [
 	'bricks',
 	'spruce_door_top',
 	'spruce_door_bottom',
+	// начало фильма: комнаты героев и бар
+	'white_wool',
+	'red_wool',
+	'light_gray_wool',
+	'blue_wool',
+	'brown_wool',
+	'black_wool',
+	'bookshelf',
+	'barrel_side',
+	'barrel_top',
+	'crafting_table_front',
+	'crafting_table_side',
+	'crafting_table_top',
+	'furnace_front',
+	'furnace_side',
+	'furnace_top',
+	'smooth_stone',
+	'dark_oak_log',
+	'dark_oak_log_top',
+	'stripped_oak_log',
+	'hay_block_side',
+	'hay_block_top',
+	'spruce_trapdoor',
 ];
 
 // путь в клиенте -> имя файла в public/war/mc
@@ -81,6 +104,9 @@ export const MC_TEXTURES = {
 	...Object.fromEntries(Array.from({length: 7}, (_, i) => [`assets/minecraft/textures/particle/small_gust_${i}.png`, `small_gust_${i}.png`])),
 	// блоки поля боя: снег, камень, ели, постамент, портал FunTime, костры
 	...Object.fromEntries(BLOCKS.map((b) => [`assets/minecraft/textures/block/${b}.png`, `block/${b}.png`])),
+	// начало фильма: кони, еда на столе, мёд вместо пива
+	...Object.fromEntries(['brown', 'black', 'white', 'chestnut', 'darkbrown', 'gray', 'creamy'].map((c) => [`assets/minecraft/textures/entity/horse/horse_${c}.png`, `entity/horse_${c}.png`])),
+	...Object.fromEntries(['cooked_chicken', 'bread', 'apple', 'baked_potato', 'cooked_beef'].map((f) => [`assets/minecraft/textures/item/${f}.png`, `${f}.png`])),
 	// небо: луна, солнце и облака игры
 	'assets/minecraft/textures/environment/celestial/moon/full_moon.png': 'env/moon.png',
 	'assets/minecraft/textures/environment/celestial/sun.png': 'env/sun.png',

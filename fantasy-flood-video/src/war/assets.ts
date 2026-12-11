@@ -8,6 +8,7 @@ import {ANIM_TEX, BLOCK_TEX, buildAtlas} from './blocks';
 import type {BattlefieldAssets} from './Battlefield';
 import {MC_GRIP, artFromImage, buildItem, shieldModel, spriteItem, tridentModel, type ItemModel} from './items';
 import {ALL_FIGHTERS, WEAPONS, type WeaponId} from './roster';
+import {DAGGER_ART, DAGGER_GRIP, MUG_ART, MUG_GRIP, PHONE_ART, PHONE_GRIP} from './intro/art';
 
 export type WarAssets = FighterAssets &
 	WindAssets &
@@ -18,7 +19,14 @@ export type WarAssets = FighterAssets &
 		totem: ItemModel;
 		arrow: ItemModel;
 		pearl: HTMLImageElement;
+		// начало фильма: кони (текстуры игры) и еда на столе
+		horses: Record<HorseCoat, THREE.Texture>;
+		food: Record<(typeof FOOD)[number], ItemModel>;
 	};
+
+export const HORSE_COATS = ['brown', 'black', 'white', 'chestnut', 'darkbrown', 'gray', 'creamy'] as const;
+export type HorseCoat = (typeof HORSE_COATS)[number];
+const FOOD = ['cooked_chicken', 'bread', 'apple', 'baked_potato', 'cooked_beef'] as const;
 
 const loadImage = (src: string) =>
 	new Promise<HTMLImageElement>((resolve, reject) => {
@@ -99,8 +107,10 @@ export const useWarAssets = () => {
 			loadImage(staticFile('dance/hw-logo.png')),
 			loadImage(staticFile('dance/hw-letters.png')),
 			loadImage(staticFile('war/players/funtime-logo.jpg')),
+			Promise.all(HORSE_COATS.map((c) => loadImage(staticFile(`war/mc/entity/horse_${c}.png`)))),
+			Promise.all(FOOD.map((f) => loadImage(staticFile(`war/mc/${f}.png`)))),
 		])
-			.then(([skinImgs, weaponImgs, mcImgs, gustImgs, blockImgs, envImgs, logo, letters, ftLogo]) => {
+			.then(([skinImgs, weaponImgs, mcImgs, gustImgs, blockImgs, envImgs, logo, letters, ftLogo, horseImgs, foodImgs]) => {
 				const blockImg = Object.fromEntries(BLOCK_TEX.map((f, i) => [f, blockImgs[i]])) as Record<(typeof BLOCK_TEX)[number], HTMLImageElement>;
 				const animTex = (i: number) => {
 					const tx = imageTexture(blockImgs[BLOCK_TEX.length + i], true);
@@ -121,6 +131,11 @@ export const useWarAssets = () => {
 				items.trident = tridentModel(tridentTex);
 				items.trident_blue = tridentModel(tridentTex);
 				items.shield = shieldModel(imageTexture(mc.shield, true));
+				items.dagger = spriteItem(DAGGER_ART, DAGGER_GRIP, true, 0.8);
+				items.mug = spriteItem(MUG_ART, MUG_GRIP, false, 0.5, 2.5);
+				items.phone = spriteItem(PHONE_ART, PHONE_GRIP, false, 0.42, 1.2);
+				const food = Object.fromEntries(FOOD.map((f, i) => [f, spriteItem(artFromImage(foodImgs[i]), [8, 12], false, 0.55)])) as WarAssets['food'];
+				items.chicken = food.cooked_chicken;
 				setAssets({
 					skins,
 					items,
@@ -142,6 +157,8 @@ export const useWarAssets = () => {
 					flake: flakeTexture(),
 					snowTex: imageTexture(blockImg.snow, true),
 					ftLogo: pixelLogo(ftLogo),
+					horses: Object.fromEntries(HORSE_COATS.map((c, i) => [c, imageTexture(horseImgs[i], true)])) as WarAssets['horses'],
+					food,
 				});
 			})
 			.catch((err) => cancelRender(err));

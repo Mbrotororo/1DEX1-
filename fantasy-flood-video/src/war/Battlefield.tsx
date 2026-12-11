@@ -56,6 +56,22 @@ export const groundHeight = (x: number, z: number) => {
 // большие дома на опушке (houses.ts)
 export const HOUSES = planHouses({ext: EXT, field: FIELD, fieldDist, groundHeight, nearRift});
 
+// ели вокруг поля: x, z, случайное число для высоты (нужны и в начале фильма — объехать)
+export const TREES: [number, number, number][] = [];
+{
+	const CELL = 7;
+	for (let cx = Math.floor(EXT.x0 / CELL); cx < EXT.x1 / CELL; cx++)
+		for (let cz = Math.floor(EXT.z0 / CELL); cz < EXT.z1 / CELL; cz++) {
+			const r = hash3(cx, cz, 41, 1);
+			const x = cx * CELL + Math.floor(hash3(cx, cz, 42, 1) * (CELL - 2)) + 1;
+			const z = cz * CELL + Math.floor(hash3(cx, cz, 43, 1) * (CELL - 2)) + 1;
+			const d = fieldDist(x, z);
+			const p = d > 4 ? 0.7 : d > 0 ? 0.3 : fieldDist(x, z) === 0 && (x < FIELD.x0 + 5 || x > FIELD.x1 - 5) && z > -6 && z < 40 ? 0.12 : 0;
+			if (r > p || nearRift(x, z) < 16 || nearHouse(HOUSES, x, z) < 4 || (Math.abs(x) < 14 && z < -6 && z > -32)) continue;
+			TREES.push([x, z, hash3(cx, cz, 44, 1)]);
+		}
+}
+
 // клетки, которые разлом выжигает (незерак, трещина): до прихода трещины их
 // закрывает «крышка» из снега (Battlefield, mood.scar), x/z/высота верха
 const LID: [number, number, number][] = [];
@@ -95,17 +111,7 @@ const buildWorld = () => {
 		}
 
 	// ели
-	const CELL = 7;
-	for (let cx = Math.floor(EXT.x0 / CELL); cx < EXT.x1 / CELL; cx++)
-		for (let cz = Math.floor(EXT.z0 / CELL); cz < EXT.z1 / CELL; cz++) {
-			const r = hash3(cx, cz, 41, 1);
-			const x = cx * CELL + Math.floor(hash3(cx, cz, 42, 1) * (CELL - 2)) + 1;
-			const z = cz * CELL + Math.floor(hash3(cx, cz, 43, 1) * (CELL - 2)) + 1;
-			const d = fieldDist(x, z);
-			const p = d > 4 ? 0.7 : d > 0 ? 0.3 : fieldDist(x, z) === 0 && (x < FIELD.x0 + 5 || x > FIELD.x1 - 5) && z > -6 && z < 40 ? 0.12 : 0;
-			if (r > p || nearRift(x, z) < 16 || nearHouse(HOUSES, x, z) < 4 || (Math.abs(x) < 14 && z < -6 && z > -32)) continue;
-			spruce(w, x, groundHeight(x + 0.5, z + 0.5), z, hash3(cx, cz, 44, 1));
-		}
+	for (const [x, z, r] of TREES) spruce(w, x, groundHeight(x + 0.5, z + 0.5), z, r);
 
 	// валуны по краям поля и на холмах
 	for (let i = 0; i < 70; i++) {
@@ -148,7 +154,7 @@ const lidGeometry = () => {
 // где фронт трещины при данном scar: 0 — разлома ещё не было, 1 — трещина дошла до конца
 export const scarFront = (scar: number) => (scar <= 0 ? 1000 : 82 - 50 * Math.min(1, scar));
 
-const spruce = (w: VoxelWorld, x: number, y0: number, z: number, r: number) => {
+export const spruce = (w: VoxelWorld, x: number, y0: number, z: number, r: number) => {
 	const H = 7 + Math.floor(r * 5);
 	for (let y = 0; y < H; y++) w.set(x, y0 + y, z, 'log');
 	// ярусы сверху вниз: ширина то растёт, то чуть сужается, как у ели в игре
@@ -201,13 +207,13 @@ const shrine = (w: VoxelWorld) => {
 };
 
 // ------------------------------------------------------------------ небо
-const skyVertex = /* glsl */ `
+export const skyVertex = /* glsl */ `
 varying vec3 vDir;
 void main() {
 	vDir = normalize(position);
 	gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
-const skyFragment = /* glsl */ `
+export const skyFragment = /* glsl */ `
 uniform float uDawn;
 uniform float uRift;
 uniform float uRed;
@@ -241,7 +247,7 @@ void main() {
 
 const GREEN: [string, string, string] = ['#3dff9a', '#35d8ff', '#a35cff'];
 // сияние высоко и далеко на севере — над горами
-const CURTAINS: Curtain[] = [
+export const CURTAINS: Curtain[] = [
 	{pos: [-80, 112, -330], rotY: 0.2, width: 480, height: 95, seed: 1.4, i: 1.25, colors: GREEN},
 	{pos: [90, 124, -360], rotY: -0.25, width: 500, height: 100, seed: 3.3, i: 1.0},
 	{pos: [0, 150, -400], rotY: 0.04, width: 620, height: 80, seed: 6.2, i: 0.85, colors: GREEN},
@@ -250,7 +256,7 @@ const CURTAINS: Curtain[] = [
 // ------------------------------------------------------------------ снегопад у камеры
 const FLAKES = 1400;
 const BOX = 36;
-const Snowfall: React.FC<{t: number; cam: THREE.Vector3; amount: number; tex: THREE.Texture}> = ({t, cam, amount, tex}) => {
+export const Snowfall: React.FC<{t: number; cam: THREE.Vector3; amount: number; tex: THREE.Texture}> = ({t, cam, amount, tex}) => {
 	const seeds = useMemo(() => Array.from({length: FLAKES * 2}, (_, i) => [hash3(i, 1, 2, 3), hash3(i, 4, 5, 6), hash3(i, 7, 8, 9), 0.6 + hash3(i, 9, 9, 9) * 0.8]), []);
 	const geo = useMemo(() => {
 		const g = new THREE.BufferGeometry();

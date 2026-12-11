@@ -10,6 +10,8 @@ import type {Actor} from '../stage';
 import type {WarAssets} from '../assets';
 import type {Stage} from './kit';
 import type {Bolt, Flight} from './fx';
+import type {Mount} from '../intro/horse';
+import type {TownState} from '../intro/Town';
 
 // Сцена фильма: длина во времени фильма, часы со слоу-мо, актёры, искры,
 // звуки (уже во времени фильма от начала сцены), планы камеры и настроение.
@@ -37,6 +39,12 @@ export type SceneDef = {
 	filter?: (t: number, ft: number) => string | undefined; // CSS-фильтр картинки (размытие, цвет) — вид глазами
 	audio?: (ft: number) => {muffle: number; gain: number}; // глухой звук (0…1) и общая громкость музыки
 	bolts: Bolt[]; // молнии (время сцены)
+	// начало фильма: мир (поле или городок), состояние городка, кони, экран на части
+	world?: 'field' | 'town';
+	town?: (t: number, ft: number) => TownState;
+	mounts?: Mount[];
+	split?: {rect: [number, number, number, number]; shots: Shot[]}[]; // доли кадра: x, y (сверху), ширина, высота
+	frozenT?: number; // время фильма для экрана ПК и логотипа (в начале фильма — как в начале середины)
 };
 
 type Built = ReturnType<Stage['build']>;
@@ -58,6 +66,11 @@ export const scene = (
 		headless?: SceneDef['headless'];
 		filter?: SceneDef['filter'];
 		audio?: SceneDef['audio'];
+		world?: SceneDef['world'];
+		town?: SceneDef['town'];
+		mounts?: SceneDef['mounts'];
+		split?: SceneDef['split'];
+		frozenT?: number;
 	},
 ): SceneDef => ({
 	id,
@@ -79,6 +92,11 @@ export const scene = (
 	headless: o.headless,
 	filter: o.filter,
 	audio: o.audio,
+	world: o.world,
+	town: o.town,
+	mounts: o.mounts,
+	split: o.split,
+	frozenT: o.frozenT,
 });
 
 // плавная ступенька и линейная интерполяция для настроения и камер

@@ -15,3 +15,5 @@ public/war/weapons/
 public/war/players/
 # Текстуры предметов Minecraft — ассеты Mojang, качаются скриптом (npm run war:textures)
 public/war/mc/
+# Начало фильма: скин Кислоты (прислан автором) и треки — не храним в репозитории
+public/war/intro/
