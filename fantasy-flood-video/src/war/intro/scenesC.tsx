@@ -14,48 +14,54 @@ import {RIDE, RIDE_SWORD, dismount, ride} from './kit';
 // Начало фильма, часть 3: все ютуберы HolyWorld встречаются в горах (на плато
 // к северу от поля), под «Я свободен» скачут вниз по склону между елями и
 // медленно выходят на поле — встают в строй, как в начале середины фильма.
-// Одна постановка на 50 секунд, три сцены — три окна в ней.
+// Одна постановка, три сцены — три окна в ней. Места на плато и путь вниз
+// выбраны по блокам: ни конь, ни всадник не задевают лапы елей.
 
-const LEN = 50;
-const WIN = {gather: [0, 20], ride: [20, 36], arrive: [36, 50]} as const;
+const LEN = 51.5;
+const WIN = {gather: [0, 20], ride: [20, 37.5], arrive: [37.5, 51.5]} as const;
 
 // ------------------------------------------------------------------ кто где
-// Девять ждут на поляне между елями (плато на высоте 22 к северу от поля),
-// четверо приезжают с востока — из-за башни на краю плато.
+// Поляна на плато (высота 22): шестеро ждут в «кармане» между елями (север),
+// трое — с юга. Четверо приезжают с северо-востока — между елями и башней —
+// и встают посередине, между двумя группами.
 const WAITING: [string, number, number][] = [
-	['bain', 0.8, -70.5],
-	['new2', 1.4, -73.6],
-	['drevchik', 2.6, -76.4],
-	['new4', 4.8, -78.2],
-	['new3', 7.4, -78.8],
-	['bloodu', 9.8, -78.6],
-	['smyrf', 4.4, -74.6],
-	['vasabi', 7.0, -75.6],
-	['new1', 3.6, -71.2],
+	['bain', 3.0, -73.6],
+	['new1', 5.6, -73.4],
+	['smyrf', 2.8, -76.2],
+	['vasabi', 7.6, -74.8],
+	['new2', 5.4, -76.0],
+	['drevchik', 4.2, -78.4],
+	['bloodu', 1.0, -65.0],
+	['new4', 3.6, -64.4],
+	['new3', 6.0, -65.2],
 ];
-const MEET = v3(10, 0, -70);
-// приезд: [кто, где встал z, где встал x, когда выехал из-за башни, по какой полосе]
-const ARRIVE: [string, number, number, number, number][] = [
-	['me', -70.2, 9.6, 4.6, -65.5],
-	['nefor', -68.2, 10.0, 4.8, -64.0],
-	['zako', -72.2, 10.2, 5.5, -65.5],
-	['deadlonely', -70.2, 12.4, 5.9, -64.0],
+const MEET = v3(9.6, 0, -70.4);
+// приезд: [кто, где встал z, где встал x, когда выехал из-за елей]
+const ARRIVE: [string, number, number, number][] = [
+	['me', -70.4, 9.0, 4.6],
+	['nefor', -68.8, 10.0, 5.0],
+	['zako', -72.0, 9.4, 5.4],
+	['deadlonely', -70.5, 12.4, 5.8],
 ];
 const ARRIVE_IDS = new Set(ARRIVE.map((a) => a[0]));
 const arriveT = (id: string) => ARRIVE.find((a) => a[0] === id)?.[3] ?? -1e9;
-// порядок в колонне: впереди 1DEX1, за ним Нефор, Зако, Дедлонели, потом остальные
-const COLUMN = ['me', 'nefor', 'zako', 'deadlonely', 'bain', 'new1', 'new2', 'smyrf', 'drevchik', 'vasabi', 'new4', 'new3', 'bloodu'];
+// порядок в колонне: впереди 1DEX1, за ним Нефор, Зако, Дедлонели, потом
+// северная группа (ближние к спуску первыми) и южная (с запада на восток)
+const COLUMN = ['me', 'nefor', 'zako', 'deadlonely', 'bain', 'new1', 'smyrf', 'vasabi', 'new2', 'drevchik', 'bloodu', 'new4', 'new3'];
 const lineX = (id: string) => (HW_ORDER.indexOf(id) - 6) * 2.05;
 const lineZ = (id: string) => -8 - Math.abs(lineX(id)) * 0.07;
 // где встаёт конь у края поля: две группы по бокам постамента (он x -6..7, z -24..-11)
 const horseX = (id: string) => (lineX(id) < 0 ? lineX(id) - 6.95 : lineX(id) + 9.0);
-const ENTRY = v3(1.5, 0, -63.5); // спуск начинается здесь
-const FOOT = v3(1.5, 0, -36); // низ склона: отсюда каждый к своему коню-месту
+// спуск: с плато на запад вниз, через узкое место между елями (x -6.75, z -55..-51)
+const DESCENT = [v3(-4.5, 0, -66.5), v3(-8.5, 0, -61.5), v3(-8.3, 0, -58), v3(-6.75, 0, -55), v3(-6.75, 0, -50.8), v3(-9.6, 0, -46.5), v3(-10, 0, -40.5), v3(-7, 0, -36.5), v3(-4, 0, -32)];
+const ENTRY = DESCENT[0];
+const FOOT = DESCENT[DESCENT.length - 1]; // низ склона: отсюда каждый к своему месту
 const STOP_Z = -24.5; // кони встают у края поля
 const TURN_Z = -10.2; // пешком: вдоль постамента до сюда, потом в строй
-const T_ENTRY = 21.8; // 1DEX1 у начала спуска (сорвался в 20.0 — громкая часть «Я свободен»)
-const GAP = 0.5;
-const GALLOP = 8.0;
+const T_ENTRY = 22.2; // 1DEX1 у начала спуска (сорвался в 20.0 — громкая часть «Я свободен»)
+const GAP = 0.45;
+const GALLOP = 8.0; // по плато
+const DOWN = 7.0; // по склону
 const WALK_V = 2.5;
 
 const G = (x: number, z: number) => groundHeight(x, z);
@@ -105,21 +111,37 @@ const build = () => {
 		const s = start[id];
 		const keys: [number, THREE.Vector3][] = [];
 		if (ARRIVE_IDS.has(id)) {
-			// выезжает галопом из-за башни и тормозит у своих
-			const [, , , t, lane] = ARRIVE.find((a) => a[0] === id)!;
+			// с северо-востока: по проходу между елями и башней, потом на запад к своим
+			const t = arriveT(id);
 			const {x, z} = s.p;
-			keys.push([t - 1, v3(29.5, 0, lane + 0.8)], [t, v3(22, 0, lane)], [t + 1.0, v3(x + 4.5, 0, z + (lane - z) * 0.35)], [t + 2.0, v3(x + 0.6, 0, z)], [t + 2.6, s.p.clone()]);
+			const mid = id === 'nefor' ? [v3(12.0, 0, -70.0)] : id === 'zako' ? [v3(11.4, 0, -71.2)] : [];
+			const way = [v3(30, 0, -87), v3(19.2, 0, -81.5), v3(19.2, 0, -75), v3(15.5, 0, -70.8), ...mid, v3(x + 0.7, 0, z), s.p.clone()];
+			const sp = [7.5, 7.5, 7.0, 6.0, 4.0, 1.4];
+			keys.push([t - 1.8, way[0]]);
+			let tt = t - 1.8;
+			way.slice(1).forEach((q, i) => {
+				tt += way[i].distanceTo(q) / (i === way.length - 2 ? sp[5] : sp[Math.min(i, 4)]);
+				keys.push([tt, q]);
+			});
 		} else keys.push([0, s.p.clone()]);
 		// вниз по склону: к началу спуска, по прямой между елями, внизу — к своему месту
 		const tA = T_ENTRY + GAP * k;
-		const dep = tA - 0.45 - s.p.distanceTo(ENTRY) / GALLOP;
-		const tB = tA + ENTRY.distanceTo(FOOT) / GALLOP;
+		// из «кармана» на севере — сперва на юг из-под елей, потом к спуску
+		const out = s.p.z < -73 ? [v3(3.6, 0, -71.2)] : [];
+		const toEntry = [s.p, ...out, ENTRY].reduce((d, q, i, arr) => (i ? d + arr[i - 1].distanceTo(q) : 0), 0);
+		const dep = tA - 0.45 - toEntry / GALLOP;
 		const hx = horseX(id);
 		const side = Math.sign(hx);
-		const route = [v3(side < 0 ? -3.5 : 6, 0, -28), v3(hx, 0, -26.8), v3(hx, 0, STOP_Z)];
+		const route = side < 0 ? [v3(-6, 0, -27.8), v3(hx, 0, -26.8), v3(hx, 0, STOP_Z)] : [v3(6, 0, -28), v3(hx, 0, -26.8), v3(hx, 0, STOP_Z)];
 		const speeds = [7.5, 6.5, 3.2];
-		keys.push([dep, s.p.clone()], [tA, ENTRY.clone()], [tB, FOOT.clone()]);
-		let t = tB;
+		keys.push([dep, s.p.clone()]);
+		out.forEach((q) => keys.push([tA - q.distanceTo(ENTRY) / GALLOP, q]));
+		keys.push([tA, ENTRY.clone()]);
+		let t = tA;
+		DESCENT.slice(1).forEach((q, i) => {
+			t += DESCENT[i].distanceTo(q) / DOWN;
+			keys.push([t, q.clone()]);
+		});
 		let from = FOOT;
 		route.forEach((q, i) => {
 			t += from.distanceTo(q) / speeds[i];
@@ -166,7 +188,8 @@ const build = () => {
 		const end = v3(lineX(id), 0, lineZ(id));
 		const pts = [v3(land.x, 0, TURN_Z), end];
 		const dist = land.distanceTo(pts[0]) + pts[0].distanceTo(end);
-		const w0 = 36.4 + ((i * 3) % 5) * 0.12;
+		// все трогаются вместе; кто дальше от середины — чуть позже (на косой не догонит соседа)
+		const w0 = Math.max(WIN.arrive[0] + 0.4, allIn + 2.2) + Math.abs(lineX(id)) * 0.03;
 		walkPath(p, w0, w0 + dist / WALK_V, pts, 0, linePose(id, p));
 	});
 
@@ -193,13 +216,13 @@ const build = () => {
 	st.sound(12.1, 'entity/player/attack/sweep1', 0.5);
 	st.sound(18.8, 'mob/horse/angry1', 0.9);
 	st.sound(19.5, 'mob/horse/jump', 0.6);
-	[0, 1, 2, 3, 6].forEach((k) => hooves(mounts[k], 19.8, 34, k < 2 ? 0.5 : 0.35));
+	[0, 1, 2, 3, 6].forEach((k) => hooves(mounts[k], 19.8, 36.5, k < 2 ? 0.5 : 0.35));
 	st.sound(30.5, 'mob/horse/breathe3', 0.5);
 	st.sound(32.6, 'mob/horse/idle2', 0.45);
 	HW_ORDER.forEach((id, i) => i % 3 === 0 && st.sound(stopAt[id] + 0.5, 'mob/horse/leather', 0.45));
-	for (let t = 36.5, i = 0; t < 47.5; t += 0.36, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.3 + 0.1 * (i % 2));
-	st.sound(40, 'ambient/nether/soulsand_valley/wind2', 0.3);
-	st.sound(46.2, 'block/campfire/crackle1', 0.4);
+	for (let t = WIN.arrive[0] + 0.5, i = 0; t < WIN.arrive[0] + 11.5; t += 0.36, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.3 + 0.1 * (i % 2));
+	st.sound(WIN.arrive[0] + 4, 'ambient/nether/soulsand_valley/wind2', 0.3);
+	st.sound(WIN.arrive[0] + 10, 'block/campfire/crackle1', 0.4);
 
 	const b = st.build(LEN + 1);
 	return {b, mounts, riders};
@@ -223,27 +246,27 @@ const sGather = (() => {
 	const [off, end] = WIN.gather;
 	const b = windowOf(C.b, off, end - off);
 	const shots = cuts(b, end - off, [
-		// кран над поляной: девять всадников ждут среди елей
-		[0, fixed(v3(20, 34, -52), v3(15, 30, -59), v3(4, 23, -74), v3(5, 23, -73), 46)],
-		// из-за спин ждущих: четверо вылетают из-за башни
-		[4.6, fixed(v3(8.6, 26.3, -82.2), v3(8.6, 26.2, -81.6), v3(11.5, 23.4, -69.5), v3(10.6, 23.6, -70), 46)],
+		// кран над поляной: всадники ждут среди елей
+		[0, fixed(v3(20, 34, -52), v3(15, 30, -59), v3(4, 23, -72), v3(5, 23, -71.5), 46)],
+		// из-за спин южной группы: четверо вылетают из-за елей
+		[4.6, fixed(v3(4.6, 25.4, -66.0), v3(4.7, 25.4, -66.2), v3(15.5, 23.8, -71.3), v3(10.5, 23.9, -70.6), 46)],
 		// четверо спереди
-		[8.2, fn((s, k) => cam(v3(lerp(6.0, 5.8, k), 24.5, lerp(-68.3, -68.1, k)), headAt(rider('nefor'), s).add(v3(0, -0.4, -1.2)), 48))],
-		// обратная точка: из-за спин четверых — девять поднимают оружие
-		[11.5, fixed(v3(15.5, 25.8, -68.0), v3(15.6, 25.9, -67.7), v3(4.5, 23.6, -75), v3(4.5, 23.7, -75), 46)],
+		[8.4, fn((s, k) => cam(v3(lerp(6.4, 6.2, k), 24.5, lerp(-69.6, -69.4, k)), headAt(rider('me'), s).add(v3(1.0, -0.4, 0.3)), 50))],
+		// обратная точка: из-за спин четверых — все поднимают оружие
+		[11.5, fixed(v3(14.6, 25.8, -70.0), v3(14.8, 25.9, -69.9), v3(4.0, 23.6, -73.0), v3(4.0, 23.7, -72.8), 46)],
 		// 1DEX1: «Все в сборе. Погнали!» — и конь на дыбы
-		[16.2, fn((s, k) => cam(v3(lerp(6.3, 6.1, k), 24.4, lerp(-72.4, -72.6, k)), headAt(rider('me'), s).add(v3(0, -0.3, 0)), 40))],
+		[16.2, fn((s, k) => cam(v3(lerp(6.6, 6.4, k), 24.5, lerp(-71.6, -71.8, k)), headAt(rider('me'), s).add(v3(0, -0.3, 0)), 40))],
 	]);
 	return scene('gather', end - off, b, {shots, mood, world: 'field', frozenT: 0, mounts: C.mounts, hide});
 })();
 
-// ------------------------------------------------------------------ 2. Скачка вниз по склону (16 с)
+// ------------------------------------------------------------------ 2. Скачка вниз по склону
 const sRide = (() => {
 	const [off, end] = WIN.ride;
 	const b = windowOf(C.b, off, end - off);
-	const camLow = v3(-2.0, G(-2, -62) + 1.5, -62);
+	const camLow = v3(-1.0, G(-1, -64) + 1.4, -64);
 	const shots = cuts(b, end - off, [
-		// низко у начала спуска: колонна проносится мимо
+		// низко у начала спуска: колонна проносится мимо и уходит вниз
 		[20, fn((s) => cam(camLow, atHorse('me', s), 44))],
 		// сверху за 1DEX1 вниз по склону, к полю с ПК
 		[
@@ -254,25 +277,25 @@ const sRide = (() => {
 			}),
 		],
 		// у края поля: всадники вылетают из леса и расходятся
-		[28.4, fixed(v3(-1.5, 1.3, -26.2), v3(-1.6, 1.35, -26.4), v3(1.0, 2.6, -35), v3(0.5, 2.0, -33), 44)],
+		[28.6, fixed(v3(-1.0, 1.3, -27.2), v3(-1.1, 1.35, -27.4), v3(-6.5, 3.0, -35), v3(-5.5, 2.4, -33), 44)],
 		// с запада: кони встают, все спешиваются
-		[31.6, fixed(v3(-24, 2.6, -21), v3(-23.6, 2.7, -21.4), v3(4, 1.6, -27.5), v3(4, 1.5, -27), 46)],
+		[32.4, fixed(v3(-24, 2.6, -21), v3(-23.6, 2.7, -21.4), v3(4, 1.6, -27.5), v3(4, 1.5, -27), 46)],
 	]);
 	return scene('ride', end - off, b, {shots, mood, world: 'field', frozenT: 0, mounts: C.mounts});
 })();
 
-// ------------------------------------------------------------------ 3. Медленно выходят на поле и встают в строй (14 с)
+// ------------------------------------------------------------------ 3. Медленно выходят на поле и встают в строй
 const sArrive = (() => {
 	const [off, end] = WIN.arrive;
 	const b = windowOf(C.b, off, end - off);
-	const y0 = G(1.5, -39) + 2.8;
+	const y0 = G(-1, -37) + 4.0;
 	const shots = cuts(b, end - off, [
 		// со склона за спинами: идут по обе стороны постамента с ПК
-		[36, fixed(v3(1.5, y0, -39), v3(1.5, y0 + 0.2, -38), v3(1.5, 1.5, -18), v3(1.5, 1.6, -17), 44)],
+		[off, fixed(v3(-1, y0, -37), v3(-1, y0 + 0.2, -36), v3(0.5, 1.5, -16), v3(0.5, 1.6, -15), 58)],
 		// сбоку, низко: западная группа идёт мимо постамента
-		[40.5, fn((s, k) => cam(v3(-25, 1.5, lerp(-20, -13, k)), v3(-10, 1.7, lerp(-17, -10.5, k)), 44))],
+		[off + 4.5, fn((s, k) => cam(v3(-25, 1.5, lerp(-20, -13, k)), v3(-10, 1.7, lerp(-17, -10.5, k)), 44))],
 		// спереди: встают в строй
-		[45, fixed(v3(0.5, 2.3, 4), v3(0.3, 2.2, 1.5), v3(0, 1.8, -9), v3(0, 1.9, -9), 46)],
+		[off + 9, fixed(v3(0.5, 2.3, 4), v3(0.3, 2.2, 1.5), v3(0, 1.8, -9), v3(0, 1.9, -9), 46)],
 	]);
 	return scene('arrive', end - off, b, {shots, mood, world: 'field', frozenT: 0, mounts: C.mounts});
 })();
