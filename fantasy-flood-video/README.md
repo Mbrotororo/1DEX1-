@@ -130,3 +130,22 @@ Shuffle и Toosie Slide — каждые 16 долей новый танец, н
 | ПК | `src/dance/Pc.tsx` |
 | Сферы | `src/dance/Spheres.tsx` (полёт, хоровод), модели из вокселей — `src/dance/sphereModels.ts` |
 | Новогодний спавн (дома, лиса, надпись, ёлки, пруд) | `src/dance/Spawn.tsx`, воксельный конструктор — `src/dance/voxels.ts` |
+
+# Фильм «Война серверов: HolyWorld против FunTime» (в работе)
+
+Чужие и игровые ассеты в репозиторий не кладутся, перед запуском их нужно скачать:
+
+```bash
+npm run war:sounds    # звуки Minecraft с серверов Mojang -> public/sounds/
+npm run war:textures  # текстуры блоков и предметов из клиента игры -> public/war/mc/
+npm run war:skins     # скины армии FunTime и эмблема FunTime для парашютов -> public/war/players/
+```
+
+Музыку (три трека) и оружие из тир-листа нужно положить самому:
+`public/war/music.m4a` и `public/war/weapons/`.
+
+Проверочные сцены в Remotion Studio:
+- `WarTest` — поединки на снегу;
+- `WarDrop` — FunTime вылетают из разлома на парашютах;
+- `WarField` — поле боя, разлом и хижины с разных точек;
+- `WarLineup` — хват оружия у всех бойцов.

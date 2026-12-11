@@ -50,6 +50,127 @@ export const groundHeight = (x: number, z: number) => {
 	return Math.max(0, Math.min(22, Math.floor(d * 0.45 + n * 5 - 1.5 + north)));
 };
 
+// ------------------------------------------------------------------ хижины в лесу
+// Маленькие постройки на опушке, чтобы лес не был однообразным: изба из
+// брёвен с трубой, дощатая сторожка, каменная хижина и навес с поленницей.
+// Дверью к полю, крыши под снегом, в окнах тёплый свет.
+type HutKind = 'cabin' | 'shack' | 'stone' | 'shed';
+type Hut = {x: number; z: number; kind: HutKind; rot: number};
+type Put = (x: number, y: number, z: number, id: BlockId | null) => void;
+
+const HUT_KINDS: HutKind[] = ['cabin', 'shack', 'stone', 'shed'];
+export const HUTS: Hut[] = (() => {
+	const out: Hut[] = [];
+	let i = 0;
+	for (let n = 0; n < 400 && out.length < 16; n++) {
+		const x = Math.floor(EXT.x0 + 12 + hash3(n, 91, 1, 1) * (EXT.x1 - EXT.x0 - 24));
+		const z = Math.floor(EXT.z0 + 12 + hash3(n, 92, 1, 1) * (EXT.z1 - EXT.z0 - 24));
+		const d = fieldDist(x, z);
+		if (d < 4 || d > 24 || nearRift(x, z) < 24 || out.some((h) => Math.hypot(h.x - x, h.z - z) < 16)) continue;
+		// только на ровном месте
+		const hs = [-3, 0, 3].flatMap((a) => [-3, 0, 3].map((b) => groundHeight(x + a + 0.5, z + b + 0.5)));
+		if (Math.max(...hs) - Math.min(...hs) > 2) continue;
+		// за постаментом (север) — только по бокам, чтобы не заслонять горы
+		if (z < FIELD.z0 && Math.abs(x) < 20) continue;
+		// дверью к полю
+		const dx = Math.max(FIELD.x0 + 10, Math.min(FIELD.x1 - 10, x)) - x;
+		const dz = Math.max(FIELD.z0 + 10, Math.min(FIELD.z1 - 10, z)) - z;
+		const rot = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 0 : 2;
+		out.push({x, z, kind: HUT_KINDS[i++ % HUT_KINDS.length], rot});
+	}
+	return out;
+})();
+const nearHut = (x: number, z: number) => Math.min(...HUTS.map((h) => Math.hypot(h.x - x, h.z - z)));
+
+// двускатная крыша вдоль z: слои сужаются по x, свес на 1 блок
+const gable = (put: Put, half: number, z0: number, z1: number, y0: number, roof: BlockId, fill: BlockId) => {
+	for (let k = 0; k <= half; k++) {
+		const r = half - k;
+		for (let x = -r; x <= r; x++)
+			for (let z = z0; z <= z1; z++) {
+				const edge = Math.abs(x) === r;
+				put(x, y0 + k, z, edge || k === half ? roof : fill);
+			}
+	}
+};
+
+const buildHut = (put: Put, h: Hut, r: number) => {
+	const log: BlockId = h.kind === 'stone' ? 'stripped' : h.kind === 'shack' ? 'oaklog' : 'log';
+	if (h.kind === 'shed') {
+		// навес: четыре столба, крыша, под ней поленница
+		for (const [x, z] of [
+			[-2, -1],
+			[2, -1],
+			[-2, 1],
+			[2, 1],
+		])
+			for (let y = 1; y <= 3; y++) put(x, y, z, 'log');
+		for (let x = -3; x <= 3; x++) for (let z = -2; z <= 2; z++) put(x, 4, z, 'roofspruce');
+		for (let x = -1; x <= 1; x++) for (let y = 1; y <= 2 - (x === 1 ? 1 : 0); y++) put(x, y, 0, 'oaklog');
+		put(-1, 1, -1, 'oaklog');
+		return;
+	}
+	const W = h.kind === 'shack' ? 1 : 2; // полуширина
+	const D = h.kind === 'shack' ? 2 : r > 0.5 ? 3 : 2; // полуглубина
+	const H = h.kind === 'shack' ? 2 : 3; // высота стен
+	const wall: BlockId = h.kind === 'stone' ? (r > 0.6 ? 'mossy' : 'cobble') : h.kind === 'shack' ? 'oakplanks' : 'planks';
+	for (let x = -W; x <= W; x++)
+		for (let z = -D; z <= D; z++) {
+			put(x, 0, z, 'cobble');
+			const rim = Math.abs(x) === W || Math.abs(z) === D;
+			for (let y = 1; y <= H; y++) {
+				if (!rim) {
+					put(x, y, z, null);
+					continue;
+				}
+				const corner = Math.abs(x) === W && Math.abs(z) === D;
+				put(x, y, z, corner ? log : wall);
+			}
+		}
+	// дверь спереди, окна по бокам и сзади
+	put(0, 1, D, 'doorbot');
+	put(0, 2, D, 'doortop');
+	for (let z = -D + 1; z <= D - 1; z += 2) {
+		put(-W, 2, z, 'window');
+		put(W, 2, z, 'window');
+	}
+	if (W > 1) put(0, 2, -D, 'window');
+	// крыша: у сторожки — плоская под снегом, у остальных — двускатная
+	if (h.kind === 'shack') {
+		for (let x = -W - 1; x <= W + 1; x++) for (let z = -D - 1; z <= D + 1; z++) put(x, H + 1, z, 'roofoak');
+	} else {
+		gable(put, W + 1, -D - 1, D + 1, H + 1, h.kind === 'stone' ? 'roofspruce' : 'roofdark', h.kind === 'stone' ? 'planks' : 'darkplanks');
+		// торцы под крышей
+		for (let k = 0; k < W; k++) for (let x = -(W - 1 - k); x <= W - 1 - k; x++) for (const z of [-D, D]) put(x, H + 1 + k, z, wall);
+	}
+	// труба у избы
+	if (h.kind === 'cabin') for (let y = 1; y <= H + W + 3; y++) put(W - 1, y, -D + 1, 'redbricks');
+};
+
+const placeHuts = (w: VoxelWorld) => {
+	for (const h of HUTS) {
+		const r = hash3(h.x, h.z, 93, 1);
+		// повернуть: локальное +z (перед, дверь) смотрит к полю
+		const tf = (x: number, z: number): [number, number] => (h.rot === 0 ? [x, z] : h.rot === 1 ? [z, -x] : h.rot === 2 ? [-x, -z] : [-z, x]);
+		// основание — средняя высота места: холм над ним срезаем, ямы засыпаем землёй со снегом
+		let sum = 0;
+		for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) sum += groundHeight(h.x + x + 0.5, h.z + z + 0.5);
+		const base = Math.round(sum / 49);
+		for (let x = -4; x <= 4; x++)
+			for (let z = -4; z <= 4; z++) {
+				const g = groundHeight(h.x + x + 0.5, h.z + z + 0.5);
+				for (let y = base; y < g; y++) w.set(h.x + x, y, h.z + z, null);
+				if (g < base) for (let y = g - 1; y < base; y++) w.set(h.x + x, y, h.z + z, y === base - 1 ? 'snow' : 'dirt');
+				else if (g > base) w.set(h.x + x, base - 1, h.z + z, 'snow');
+			}
+		const put: Put = (x, y, z, id) => {
+			const [a, b] = tf(x, z);
+			w.set(h.x + a, base + y - 1, h.z + b, id);
+		};
+		buildHut(put, h, r);
+	}
+};
+
 const buildWorld = () => {
 	const w = new VoxelWorld();
 	// земля столбиками: сверху снег, под ним земля, глубже камень
@@ -91,7 +212,7 @@ const buildWorld = () => {
 			const z = cz * CELL + Math.floor(hash3(cx, cz, 43, 1) * (CELL - 2)) + 1;
 			const d = fieldDist(x, z);
 			const p = d > 4 ? 0.7 : d > 0 ? 0.3 : fieldDist(x, z) === 0 && (x < FIELD.x0 + 5 || x > FIELD.x1 - 5) && z > -6 && z < 40 ? 0.12 : 0;
-			if (r > p || nearRift(x, z) < 16 || (Math.abs(x) < 14 && z < -6 && z > -32)) continue;
+			if (r > p || nearRift(x, z) < 16 || nearHut(x, z) < 7 || (Math.abs(x) < 14 && z < -6 && z > -32)) continue;
 			spruce(w, x, groundHeight(x + 0.5, z + 0.5), z, hash3(cx, cz, 44, 1));
 		}
 
@@ -101,11 +222,12 @@ const buildWorld = () => {
 		const z = Math.floor(EXT.z0 + 10 + hash3(i, 52, 1, 1) * (EXT.z1 - EXT.z0 - 20));
 		const d = fieldDist(x, z);
 		const edge = d === 0 && (x < FIELD.x0 + 6 || x > FIELD.x1 - 6 || z > FIELD.z1 - 6);
-		if (!(d > 0 || edge) || nearRift(x, z) < 12) continue;
+		if (!(d > 0 || edge) || nearRift(x, z) < 12 || nearHut(x, z) < 6) continue;
 		boulder(w, x, groundHeight(x + 0.5, z + 0.5), z, i);
 	}
 
 	shrine(w);
+	placeHuts(w);
 	return w;
 };
 

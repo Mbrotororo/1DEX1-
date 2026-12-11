@@ -4,14 +4,14 @@ import {staticFile, useDelayRender} from 'remotion';
 import {imageTexture} from '../lib/textures';
 import type {FighterAssets} from './Fighter';
 import type {WindAssets} from './Wind';
-import {ANIM_TEX, BLOCK_TEX, buildAtlas, type TexName} from './blocks';
+import {ANIM_TEX, BLOCK_TEX, buildAtlas} from './blocks';
 import type {BattlefieldAssets} from './Battlefield';
 import {MC_GRIP, artFromImage, buildItem, shieldModel, spriteItem, tridentModel, type ItemModel} from './items';
 import {ALL_FIGHTERS, WEAPONS, type WeaponId} from './roster';
 
 export type WarAssets = FighterAssets &
 	WindAssets &
-	BattlefieldAssets & {snowTex: THREE.Texture} & {logo: THREE.Texture; letters: THREE.Texture; hwLogoImg: HTMLImageElement; totem: ItemModel; arrow: ItemModel};
+	BattlefieldAssets & {snowTex: THREE.Texture; ftLogo: THREE.Texture} & {logo: THREE.Texture; letters: THREE.Texture; hwLogoImg: HTMLImageElement; totem: ItemModel; arrow: ItemModel};
 
 const loadImage = (src: string) =>
 	new Promise<HTMLImageElement>((resolve, reject) => {
@@ -35,6 +35,23 @@ const normalizeSkin = (img: HTMLImageElement) => {
 };
 
 // Снежинка: маленький квадрат с мягкими краями
+// эмблема FunTime для парашютов: сжата до 40×40, чтобы была пиксельной, как в игре
+const pixelLogo = (img: HTMLImageElement) => {
+	const c = document.createElement('canvas');
+	c.width = 40;
+	c.height = 40;
+	const g = c.getContext('2d')!;
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = 'high';
+	g.drawImage(img, 0, 0, 40, 40);
+	const tex = new THREE.CanvasTexture(c);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	tex.magFilter = THREE.NearestFilter;
+	tex.minFilter = THREE.NearestFilter;
+	tex.generateMipmaps = false;
+	return tex;
+};
+
 const flakeTexture = () => {
 	const c = document.createElement('canvas');
 	c.width = 8;
@@ -74,9 +91,10 @@ export const useWarAssets = () => {
 			Promise.all(['moon', 'sun', 'clouds'].map((f) => loadImage(staticFile(`war/mc/env/${f}.png`)))),
 			loadImage(staticFile('dance/hw-logo.png')),
 			loadImage(staticFile('dance/hw-letters.png')),
+			loadImage(staticFile('war/players/funtime-logo.jpg')),
 		])
-			.then(([skinImgs, weaponImgs, mcImgs, gustImgs, blockImgs, envImgs, logo, letters]) => {
-				const blockImg = Object.fromEntries(BLOCK_TEX.map((f, i) => [f, blockImgs[i]])) as Record<TexName, HTMLImageElement>;
+			.then(([skinImgs, weaponImgs, mcImgs, gustImgs, blockImgs, envImgs, logo, letters, ftLogo]) => {
+				const blockImg = Object.fromEntries(BLOCK_TEX.map((f, i) => [f, blockImgs[i]])) as Record<(typeof BLOCK_TEX)[number], HTMLImageElement>;
 				const animTex = (i: number) => {
 					const tx = imageTexture(blockImgs[BLOCK_TEX.length + i], true);
 					tx.wrapT = THREE.RepeatWrapping;
@@ -115,6 +133,7 @@ export const useWarAssets = () => {
 					clouds: imageTexture(envImgs[2], true),
 					flake: flakeTexture(),
 					snowTex: imageTexture(blockImg.snow, true),
+					ftLogo: pixelLogo(ftLogo),
 				});
 			})
 			.catch((err) => cancelRender(err));

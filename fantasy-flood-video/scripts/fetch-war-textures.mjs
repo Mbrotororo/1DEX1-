@@ -52,6 +52,16 @@ export const BLOCKS = [
 	'polished_blackstone_bricks',
 	'blackstone',
 	'blackstone_top',
+	// хижины в лесу
+	'glass',
+	'oak_planks',
+	'dark_oak_planks',
+	'oak_log',
+	'oak_log_top',
+	'stripped_spruce_log',
+	'bricks',
+	'spruce_door_top',
+	'spruce_door_bottom',
 ];
 
 // путь в клиенте -> имя файла в public/war/mc

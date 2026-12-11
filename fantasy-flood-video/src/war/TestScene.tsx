@@ -8,7 +8,7 @@ import {FlashLights, Sparks} from './Sparks';
 import {droppedAt, droppedId, hurtAt, matsAt} from './stage';
 import {ACTORS, BURSTS, CHARGES, GUSTS} from './testDuel';
 import {Wind} from './Wind';
-import {Battlefield, FieldLights, type Mood} from './Battlefield';
+import {Battlefield, FieldLights, HUTS, groundHeight, type Mood} from './Battlefield';
 
 const MOOD: Mood = {dawn: 0, rift: 1, snow: 0.6, aurora: 1};
 
@@ -53,14 +53,25 @@ const VIEWS: [number, number, number, number, number, number][] = [
 	[5, 2.2, -5, -6, 4, -24],
 	[3, 1.7, 22, 0, 9, 68],
 ];
-// кадры 0–5: ночь, 6–11: рассвет, 12–17: разлом раскрывается (вид с поля на юг)
+// кадры 0–5: ночь, 6–11: рассвет, 12–17: разлом раскрывается (вид с поля на юг),
+// 18–23: хижины в лесу (по одной каждого вида и две общих)
 const OPENING = [0.08, 0.22, 0.4, 0.6, 0.8, 1];
+const hutView = (i: number): [number, number, number, number, number, number] => {
+	const h = HUTS[i % HUTS.length];
+	const f = [0, Math.PI / 2, Math.PI, -Math.PI / 2][h.rot];
+	// камера перед дверью, чуть сбоку
+	const fx = Math.sin(f);
+	const fz = Math.cos(f);
+	const y = groundHeight(h.x + 0.5, h.z + 0.5);
+	return [h.x + fx * 11 + fz * 4, y + 3, h.z + fz * 11 - fx * 4, h.x, y + 2, h.z];
+};
 export const FieldPreview: React.FC<{assets: WarAssets}> = ({assets}) => {
 	const frame = useCurrentFrame();
 	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
-	const opening = frame >= 12;
-	const v = VIEWS[opening ? 6 : frame % 6];
-	const mood: Mood = {dawn: frame >= 6 && !opening ? 1 : 0, rift: opening ? OPENING[frame - 12] : frame >= 6 ? 0 : 1, snow: 0.6, aurora: 1};
+	const opening = frame >= 12 && frame < 18;
+	const huts = frame >= 18;
+	const v = huts ? (frame < 22 ? hutView(frame - 18) : frame === 22 ? ([-30, 10, 30, -70, 4, 18] as const) : ([33, 10, -6, 75, 6, 2] as const)) : VIEWS[opening ? 6 : frame % 6];
+	const mood: Mood = {dawn: frame >= 6 && frame < 12 ? 1 : 0, rift: opening ? OPENING[frame - 12] : frame >= 6 && frame < 12 ? 0 : 1, snow: 0.6, aurora: 1};
 	useLayoutEffect(() => {
 		camera.position.set(v[0], v[1], v[2]);
 		camera.lookAt(v[3], v[4], v[5]);

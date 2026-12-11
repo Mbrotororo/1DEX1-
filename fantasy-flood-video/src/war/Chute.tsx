@@ -3,16 +3,25 @@ import * as THREE from 'three';
 import type {Chute as ChuteSpan} from './moves';
 import type {RigMats} from './rig';
 
-// Парашют FunTime из пиксельных кубиков: дуга полосками оранжевого и
-// белого, стропы к плечам. Хлопок при раскрытии, после посадки купол
-// опадает вперёд и пропадает (как в Free Fire).
+// Парашют FunTime из пиксельных кубиков: дуга полосками красного и
+// тёмно-бордового (цвета FunTime), сверху и снизу — их эмблема, стропы к
+// плечам. Хлопок при раскрытии, после посадки купол опадает вперёд и
+// пропадает (как в Free Fire).
 
 const CELL = 0.3;
 const NX = 15;
-const NZ = 6;
-const ORANGE = new THREE.Color('#ff7a1a');
-const WHITE = new THREE.Color('#f4f0ea');
-const DARK = new THREE.Color('#c4520c');
+const NZ = 9;
+const RED = new THREE.Color('#c8142c');
+const WINE = new THREE.Color('#3a0a12');
+const EDGE = new THREE.Color('#7c0a1a');
+const half = (NX - 1) / 2;
+// высота столбика дуги: края опущены
+const colY = (i: number) => {
+	const u = (i - half) / half;
+	return 1.15 - Math.round((u * u * 1.15) / CELL) * CELL;
+};
+const colX = (i: number) => (i - half) * CELL;
+const rowZ = (j: number) => (j - (NZ - 1) / 2) * CELL;
 
 // купол в своих осях: центр нижней кромки — (0, 0, 0), стропы сходятся внизу
 const canopyGeometry = () => {
@@ -33,17 +42,12 @@ const canopyGeometry = () => {
 		}
 		for (let i = 0; i < bi.count; i++) idx.push(base + bi.getX(i));
 	};
-	const half = (NX - 1) / 2;
 	for (let i = 0; i < NX; i++) {
-		const u = (i - half) / half;
-		// дуга: края опущены
-		const y = 1.15 - Math.round((u * u * 1.15) / CELL) * CELL;
-		const stripe = Math.floor(i / 2) % 2 === 0 ? ORANGE : WHITE;
+		const stripe = Math.floor((i + 1) / 2) % 2 === 0 ? RED : WINE;
 		for (let j = 0; j < NZ; j++) {
-			const z = (j - (NZ - 1) / 2) * CELL;
-			add((i - half) * CELL, y, z, stripe);
+			add(colX(i), colY(i), rowZ(j), j === 0 || j === NZ - 1 ? EDGE : stripe);
 			// крайние ряды — бортик вниз
-			if (i === 0 || i === NX - 1) add((i - half) * CELL, y - CELL, z, DARK);
+			if (i === 0 || i === NX - 1) add(colX(i), colY(i) - CELL, rowZ(j), EDGE);
 		}
 	}
 	const g = new THREE.BufferGeometry();
@@ -54,15 +58,65 @@ const canopyGeometry = () => {
 	return g;
 };
 
+// Эмблема поверх клеток середины купола: квадрат 9×9 клеток, сверху — для
+// вида сверху сзади, снизу — чтобы читалась с земли
+const LOGO_COLS = NZ;
+const logoGeometry = () => {
+	const pos: number[] = [];
+	const nor: number[] = [];
+	const uv: number[] = [];
+	const idx: number[] = [];
+	const S = LOGO_COLS * CELL;
+	const i0 = half - (LOGO_COLS - 1) / 2;
+	const h = CELL / 2;
+	const e = 0.006;
+	for (let i = i0; i < i0 + LOGO_COLS; i++)
+		for (let j = 0; j < NZ; j++) {
+			const x = colX(i);
+			const z = rowZ(j);
+			const y = colY(i);
+			for (const top of [true, false]) {
+				const yy = top ? y + h + e : y - h - e;
+				const base = pos.length / 3;
+				const cs = top
+					? [
+							[x - h, z + h],
+							[x + h, z + h],
+							[x + h, z - h],
+							[x - h, z - h],
+						]
+					: [
+							[x - h, z - h],
+							[x + h, z - h],
+							[x + h, z + h],
+							[x - h, z + h],
+						];
+				for (const [cx, cz] of cs) {
+					pos.push(cx, yy, cz);
+					nor.push(0, top ? 1 : -1, 0);
+					uv.push(top ? 0.5 - cx / S : 0.5 + cx / S, 0.5 + cz / S);
+				}
+				idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+			}
+		}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+	g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+	g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+	g.setIndex(idx);
+	return g;
+};
+
 // углы купола, куда крепятся стропы (в осях купола)
-const half = ((NX - 1) / 2) * CELL;
+const HW = half * CELL;
+const HD = ((NZ - 1) / 2) * CELL;
 const ANCHORS = [
-	[-half, -0.35, -0.7],
-	[-half, -0.35, 0.7],
-	[half, -0.35, -0.7],
-	[half, -0.35, 0.7],
-	[-half * 0.45, 0.6, 0],
-	[half * 0.45, 0.6, 0],
+	[-HW, -0.35, -HD],
+	[-HW, -0.35, HD],
+	[HW, -0.35, -HD],
+	[HW, -0.35, HD],
+	[-HW * 0.45, 0.6, 0],
+	[HW * 0.45, 0.6, 0],
 ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
 
 const backOut = (k: number) => {
@@ -72,9 +126,11 @@ const backOut = (k: number) => {
 
 const HEIGHT = 3.2; // от шеи до кромки купола
 
-export const Chute: React.FC<{span: ChuteSpan; t: number; mats: RigMats; facing: number}> = ({span, t, mats, facing}) => {
+export const Chute: React.FC<{span: ChuteSpan; t: number; mats: RigMats; facing: number; logo: THREE.Texture}> = ({span, t, mats, facing, logo}) => {
 	const geo = useMemo(canopyGeometry, []);
 	const mat = useMemo(() => new THREE.MeshLambertMaterial({vertexColors: true}), []);
+	const logoGeo = useMemo(logoGeometry, []);
+	const logoMat = useMemo(() => new THREE.MeshLambertMaterial({map: logo}), [logo]);
 	const lineGeo = useMemo(() => {
 		const g = new THREE.BufferGeometry();
 		g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(ANCHORS.length * 6), 3));
@@ -117,6 +173,7 @@ export const Chute: React.FC<{span: ChuteSpan; t: number; mats: RigMats; facing:
 	return (
 		<group>
 			<mesh geometry={geo} material={mat} position={center} quaternion={q} scale={scale} />
+			<mesh geometry={logoGeo} material={logoMat} position={center} quaternion={q} scale={scale} />
 			{gone < 0.3 ? <lineSegments geometry={lineGeo} material={lineMat} /> : null}
 		</group>
 	);

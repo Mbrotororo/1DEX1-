@@ -14,7 +14,7 @@ export const RemotionRoot: React.FC = () => {
 			<Composition id="DanceVideo" component={DanceVideo} durationInFrames={DANCE_DURATION_S * DANCE_FPS} fps={DANCE_FPS} width={DANCE_WIDTH} height={DANCE_HEIGHT} />
 			<Composition id="WarTest" component={WarTest} durationInFrames={198} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarDrop" component={WarDrop} durationInFrames={DROP_DUR} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
-			<Composition id="WarField" component={WarField} durationInFrames={18} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
+			<Composition id="WarField" component={WarField} durationInFrames={24} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarLineup" component={WarLineup} durationInFrames={20} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 		</>
 	);

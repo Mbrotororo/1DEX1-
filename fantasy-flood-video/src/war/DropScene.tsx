@@ -75,7 +75,7 @@ const scene: SfxEvent[] = [
 	]),
 	{t: HERO.keys[1].t, s: 'item/elytra/elytra_loop', v: 0.7},
 	{t: OPEN, s: 'mob/phantom/flap2', v: 0.7, pitch: 0.7},
-	{t: HERO.land, s: 'item/mace/smash_ground', v: 0.6},
+	{t: HERO.land, s: 'item/mace/smash_ground1', v: 0.6},
 	{t: HERO.land, s: 'damage/fallbig', v: 0.7},
 ];
 export const DROP_SFX: SfxEvent[] = scene.map((e) => ({...e, t: DROP_CLOCK.F(e.t)}));
@@ -132,7 +132,7 @@ export const DropScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 				return (
 					<React.Fragment key={a.def.id}>
 						<Fighter def={a.def} assets={assets} mats={mats} look={{hurt: 0, glow: 0.7, alpha: 1, time: t}} dropped={false} />
-						{a.chute ? <Chute span={a.chute} t={t} mats={mats} facing={placeAt(a, t).facing + poseAt(a, t).yaw} /> : null}
+						{a.chute ? <Chute span={a.chute} t={t} mats={mats} facing={placeAt(a, t).facing + poseAt(a, t).yaw} logo={assets.ftLogo} /> : null}
 					</React.Fragment>
 				);
 			})}

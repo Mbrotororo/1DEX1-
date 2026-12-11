@@ -42,8 +42,20 @@ export const BLOCK_TEX = [
 	'campfire_log',
 	'campfire_log_lit',
 	'lantern',
+	'glass',
+	'oak_planks',
+	'dark_oak_planks',
+	'oak_log',
+	'oak_log_top',
+	'stripped_spruce_log',
+	'bricks',
+	'spruce_door_top',
+	'spruce_door_bottom',
 ] as const;
-export type TexName = (typeof BLOCK_TEX)[number];
+// клетки, которые рисуются из других текстур: окно с тёплым светом изнутри
+export const SYNTH_TEX = ['window_lit'] as const;
+export type TexName = (typeof BLOCK_TEX)[number] | (typeof SYNTH_TEX)[number];
+type FileTex = (typeof BLOCK_TEX)[number];
 
 // анимированные текстуры отдельно (кадры сверху вниз)
 export const ANIM_TEX = ['nether_portal', 'campfire_fire'] as const;
@@ -88,18 +100,33 @@ export const BLOCKS = {
 	gold: same('gold_block'),
 	bsbricks: same('polished_blackstone_bricks'),
 	blackstone: {top: 'blackstone_top', side: 'blackstone', bottom: 'blackstone_top'},
+	// хижины
+	glass: same('glass'),
+	window: same('window_lit'),
+	oakplanks: same('oak_planks'),
+	darkplanks: same('dark_oak_planks'),
+	oaklog: {top: 'oak_log_top', side: 'oak_log', bottom: 'oak_log_top'},
+	stripped: {top: 'spruce_log_top', side: 'stripped_spruce_log', bottom: 'spruce_log_top'},
+	redbricks: same('bricks'),
+	doortop: {top: 'spruce_planks', side: 'spruce_door_top', bottom: 'spruce_planks'},
+	doorbot: {top: 'spruce_planks', side: 'spruce_door_bottom', bottom: 'spruce_planks'},
+	lantern: same('lantern'),
+	// доска крыши, сверху снег
+	roofdark: {top: 'snow', side: 'dark_oak_planks', bottom: 'dark_oak_planks'},
+	roofspruce: {top: 'snow', side: 'spruce_planks', bottom: 'spruce_planks'},
+	roofoak: {top: 'snow', side: 'oak_planks', bottom: 'oak_planks'},
 } as const satisfies Record<string, Faces>;
 export type BlockId = keyof typeof BLOCKS;
 
 // не закрывают соседей (сквозь них видно)
-const SEE_THROUGH = new Set<BlockId>(['leaves', 'ice']);
+const SEE_THROUGH = new Set<BlockId>(['leaves', 'ice', 'glass', 'lantern']);
 // светятся сами (без затенения)
-export const GLOWING = new Set<BlockId>(['magma', 'glowstone', 'crying']);
+export const GLOWING = new Set<BlockId>(['magma', 'glowstone', 'crying', 'window', 'lantern']);
 
 const COLS = 8; // 8×8 клеток — хватает на 64 текстуры
 export type Atlas = {tex: THREE.Texture; tile: Record<TexName, [number, number]>; size: number};
 
-export const buildAtlas = (imgs: Record<TexName, HTMLImageElement>): Atlas => {
+export const buildAtlas = (imgs: Record<FileTex, HTMLImageElement>): Atlas => {
 	// квадратный атлас: UV по обеим осям делятся на один размер
 	const c = document.createElement('canvas');
 	c.width = COLS * 16;
@@ -132,6 +159,23 @@ export const buildAtlas = (imgs: Record<TexName, HTMLImageElement>): Atlas => {
 			for (let k = 0; k < d.data.length; k += 4) for (let ch = 0; ch < 3; ch++) d.data[k + ch] = Math.max(0, Math.min(255, mean + (d.data[k + ch] - mean) * kc));
 			g.putImageData(d, x, y);
 		}
+		tile[name] = [x, y];
+	});
+	// окно: тёплый свет комнаты, поверх — стекло
+	SYNTH_TEX.forEach((name, k) => {
+		const i = BLOCK_TEX.length + k;
+		const x = (i % COLS) * 16;
+		const y = Math.floor(i / COLS) * 16;
+		const grad = g.createLinearGradient(0, y, 0, y + 16);
+		grad.addColorStop(0, '#ffd27a');
+		grad.addColorStop(1, '#ff8f2e');
+		g.fillStyle = grad;
+		g.fillRect(x, y, 16, 16);
+		g.drawImage(imgs.glass, 0, 0, 16, 16, x, y, 16, 16);
+		// переплёт рамы
+		g.fillStyle = '#5a3d22';
+		g.fillRect(x + 7, y + 1, 2, 14);
+		g.fillRect(x + 1, y + 7, 14, 2);
 		tile[name] = [x, y];
 	});
 	const tex = new THREE.CanvasTexture(c);
