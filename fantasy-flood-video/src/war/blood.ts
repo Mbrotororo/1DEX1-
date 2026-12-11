@@ -84,7 +84,14 @@ const spots = (seed: number): Spot[] => {
 			if (pick <= 0) break;
 		}
 		const k = hash3(i, 4, seed, 41);
-		out.push({p: e[0], f: e[1], x: hash3(i, 2, seed, 41), y: 0.1 + 0.7 * hash3(i, 3, seed, 41), r: k < 0.3 ? 0 : k < 0.85 ? 1 : 2, drip: Math.floor(hash3(i, 5, seed, 41) * 4)});
+		out.push({
+			p: e[0],
+			f: e[1],
+			x: hash3(i, 2, seed, 41),
+			y: 0.1 + 0.7 * hash3(i, 3, seed, 41),
+			r: k < 0.3 || e[0] !== 'body' ? (k < 0.5 ? 0 : 1) : k < 0.85 ? 1 : 2,
+			drip: Math.floor(hash3(i, 5, seed, 41) * 4),
+		});
 	}
 	return out;
 };

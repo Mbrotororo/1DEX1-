@@ -19,7 +19,7 @@ export const sDawn = (() => {
 	const smy = st.add('smyrf', v3(-2.3, STEP_Y, -12.9), SOUTH);
 	const bl = st.add('bloodu', v3(1.6, STEP_Y, -12.9), SOUTH);
 	const dead = st.add('deadlonely', v3(-1.5, 0, 16), NORTH);
-	dead.a.blood = [{t: 0, level: 1}]; // весь в крови после ночи в трещине
+	dead.a.blood = [{t: 0, level: 0.75}]; // в крови после ночи в трещине
 	const ghosts = memorial(st);
 	calm(me, bl);
 

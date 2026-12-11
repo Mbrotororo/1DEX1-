@@ -3,7 +3,7 @@ import {P, type FPose} from '../rig';
 import type {Mood} from '../Battlefield';
 import {MOVIE_LEN} from '../film/Movie';
 import {Stage, v3, type Puppet} from '../film/kit';
-import {SOUTH} from '../film/common';
+import {SOUTH, WALK_A, WALK_B} from '../film/common';
 import type {Actor, PathKey} from '../stage';
 import type {Ease} from '../anim';
 
@@ -93,4 +93,48 @@ export const turn = (p: Puppet, t0: number, t1: number, face: number) => {
 	const f0 = last ? last.f : p.a.facing;
 	const here = new THREE.Vector3(p.x, 0, p.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), f0).add(base);
 	return slide(p, t0, t1, here, {face});
+};
+
+// Крадётся (присед, как шифт в Minecraft): короткие шаги, корпус наклонён
+const SNEAK_A: FPose = P({lRf: 0.5, kR: 0.95, lLf: -0.1, kL: 0.8, lean: 0.5, hp: -0.35, aRf: 0.45, aRo: 0.15, eR: 0.9, wpR: 1.4, aLf: 0.35, aLo: 0.15, eL: 0.7, wpL: 1.3});
+const SNEAK_B: FPose = {...SNEAK_A, lRf: -0.1, kR: 0.8, lLf: 0.5, kL: 0.95};
+export const SNEAK = {...SNEAK_A, lRf: 0.2, lLf: 0.2, kR: 0.9, kL: 0.9};
+export const sneak = (p: Puppet, t0: number, t1: number, to: THREE.Vector3, o: {face?: number} = {}) => {
+	const dir = Math.atan2(to.x - (p.a.path?.at(-1)?.p ?? p.a.pos).x, to.z - (p.a.path?.at(-1)?.p ?? p.a.pos).z);
+	slide(p, t0, t1, to, {face: dir, e: 'lin'});
+	let i = 0;
+	for (let t = t0 + 0.05; t < t1; t += 0.42, i++) p.key(t, i % 2 ? SNEAK_B : SNEAK_A, 'io');
+	p.key(t1 + 0.15, SNEAK, 'io');
+	if (o.face !== undefined) turn(p, t1 + 0.15, t1 + 0.6, o.face);
+	return p;
+};
+
+// Идёт пешком по ломаной (с высотой — ступени): с t0 от того места, где стоит, через точки pts [время, точка]
+export const walkPath = (p: Puppet, t0: number, pts: [number, THREE.Vector3][], o: {face?: number; arms?: FPose} = {}) => {
+	const last = p.a.path?.[p.a.path.length - 1];
+	const base = last ? last.p : p.a.pos;
+	const f0 = last ? last.f : p.a.facing;
+	const path: PathKey[] = p.a.path ?? [{t: 0, p: base.clone(), f: f0, e: 'lin'}];
+	let from = new THREE.Vector3(p.x, 0, p.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), f0).add(base);
+	p.hold(t0);
+	path.push({t: t0, p: base.clone(), f: f0, e: 'lin'});
+	p.x = 0;
+	p.z = 0;
+	p.key(t0 + 0.02, {...p.last.p, x: 0, z: 0});
+	path.push({t: t0 + 0.02, p: from.clone(), f: f0, e: 'lin'});
+	for (const [t, q] of pts) {
+		path.push({t, p: q.clone(), f: Math.atan2(q.x - from.x, q.z - from.z), e: 'lin'});
+		from = q;
+	}
+	p.a.path = path;
+	const a = o.arms;
+	const tEnd = pts[pts.length - 1][0];
+	let k = 0;
+	for (let t = t0 + 0.05; t < tEnd; t += 0.32, k++) {
+		const leg = k % 2 ? WALK_B : WALK_A;
+		p.key(t, a ? {...leg, aRf: a.aRf, aRo: a.aRo, eR: a.eR, wpR: a.wpR, aLf: a.aLf, aLo: a.aLo, eL: a.eL, wpL: a.wpL} : leg, 'lin');
+	}
+	p.key(tEnd + 0.2, a ?? p.guard, 'io');
+	if (o.face !== undefined) turn(p, tEnd + 0.2, tEnd + 0.65, o.face);
+	return p;
 };
