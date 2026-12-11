@@ -422,18 +422,18 @@ const sPov = (() => {
 	me.a.swaps = [{t: -10, right: null}];
 	// меч лежит в снегу справа: не дотянуться (держатель невидим)
 	const holder = st.add('me', SWORD_HOLDER, WEST);
-	holder.a.drop = {t: -5};
+	holder.a.drop = {t: -5, stick: true};
 	const ak = st.add('akvych', v3(0.5, 0, -6.3), NORTH, GUARD_HEAVY);
 	const nef = st.add('nefor', v3(7, 0, -7.5), WEST);
 	// голова и рука 1DEX1: тянется к мечу справа, потом — к Нефору
 	// сначала только небо и снег; потом щекой к снегу — меч в двух блоках, рука не достаёт;
 	// моргнул — и уже смотрит к ногам: Аквыч с поднятой булавой
 	const sky: FPose = {...LIE, hp: 0.2};
-	const reachR: FPose = {...LIE, hy: -1.3, hp: 0.12, aRf: 0.1, aRo: 1.45, eR: 0.05};
+	const reachR: FPose = {...LIE, hy: -1.15, hp: 0.12, aRf: 0.1, aRo: 1.45, eR: 0.05};
 	const feet: FPose = {...LIE, hp: 1.0, hy: -0.08};
 	me.a.keys[0].p = sky;
 	me.key(1.2, sky)
-		.key(2.2, {...sky, hy: -1.3, hp: 0.12}, 'io')
+		.key(2.2, {...sky, hy: -1.15, hp: 0.12}, 'io')
 		.key(2.7, reachR, 'out');
 	me.key(2.9, {...reachR, aRo: 1.53, aRf: 0.03})
 		.key(3.1, reachR)
@@ -442,6 +442,10 @@ const sPov = (() => {
 	me.hold(6.3);
 	me.key(7.0, {...feet, hp: 1.12, hy: 0.08}, 'io').key(7.8, {...feet, hp: 1.12, hy: 0.08, aRf: 0.95, aRo: 0.5, eR: 0.15}, 'out');
 	me.key(8.3, {...feet, hp: 1.12, hy: 0.08, aRf: 0.9, aRo: 0.55, eR: 0.2}).key(9.2, {...feet, hp: 0.9, hy: 0.05, aRf: 0.5, aRo: 0.8, eR: 0.3}, 'io');
+	// уже со стороны: тянет руку к Нефору — и рука падает
+	me.key(10.5, {...LIE, hp: 0.5, hy: 0.1, aRf: 0.8, aRo: 0.35, eR: 0.1}, 'io')
+		.hold(11.7)
+		.key(12.6, {...LIE, hp: 0.35, aRf: 0.35, aRo: 0.6, eR: 0.2}, 'io');
 	// Аквыч медленно заносит булаву
 	ak.key(0.6, GUARD_HEAVY).key(3.0, MACE_UP, 'io').hold(4.45).key(4.72, MACE_SLAM, 'in').hold(5.4).key(6.6, GUARD_HEAVY, 'io');
 	// Нефор вбегает и встаёт между
@@ -478,7 +482,7 @@ const sPov = (() => {
 	const N = nef.a;
 	// меч — ровно туда, куда повернётся голова: в двух блоках, чуть ближе к ногам
 	const e0 = v3(0, 4.4, 4.3).applyMatrix4(matsAt(M, 2.75).head);
-	SWORD_HOLDER.set(e0.x - 1.6, 0, e0.z + 0.85);
+	SWORD_HOLDER.set(e0.x - 1.35, 0, e0.z + 0.55);
 	// камера в глазах: следует за поворотами головы
 	const eyes = fn((s) => {
 		const h = matsAt(M, s).head;
@@ -510,7 +514,7 @@ const sPov = (() => {
 		mood: (t) => WAR(t),
 		overlay: Over,
 		headless: (a, t) => (a === M && t < POV_PLAN.end - 0.01 ? 'arm' : false),
-		hide: (_id, t, a) => a === holder.a || (a === N && t < 3.45),
+		hide: (_id, t, a) => a === holder.a || (a === N && t < 3.45) || (a === M && t < POV_PLAN.end - 0.01 && (t < 1.9 || t > 3.45)),
 		filter: (t) => povFilter(POV_PLAN, t),
 		audio: (ft) => ({muffle: 1 - sm(F(9.0), F(POV_PLAN.end), ft), gain: 1 - 0.8 * sm(F(8.6), F(9.1), ft) + 0.8 * sm(F(POV_PLAN.end), F(POV_PLAN.end) + 0.8, ft)}),
 	});
@@ -531,7 +535,7 @@ const sScythe = (() => {
 	const ak = st.add('akvych', v3(0.5, 0, -4.6), NORTH, GUARD_HEAVY);
 	breathe(ak, 0, LEN, 2);
 	const holder = st.add('me', SWORD_HOLDER.clone(), WEST);
-	holder.a.drop = {t: -5};
+	holder.a.drop = {t: -5, stick: true};
 	me.hold(0.8).key(1.9, at0(KNEEL), 'io').hold(2.4);
 	me.step(0.7);
 	me.key(3.0, {...KNEEL, hp: 0.6})
@@ -552,7 +556,7 @@ const sScythe = (() => {
 		[0, fixed(v3(3.6, 0.5, -9.6), v3(3.4, 0.55, -9.4), v3(0.5, 0.6, -8.8), v3(0.5, 0.8, -8.6), 42)],
 		[2.0, fixed(v3(1.3, 0.75, -6.2), v3(1.15, 0.8, -6.35), v3(0.55, 0.55, -8.0), v3(0.55, 0.78, -8.1), 40)],
 		[3.8, fixed(v3(1.6, 2.0, -3.2), v3(1.4, 2.1, -3.0), v3(0.5, 1.4, -9.0), v3(0.5, 1.5, -9.0), 44)],
-		[5.6, fixed(v3(-2.6, 0.5, -5.6), v3(-2.3, 0.55, -5.5), v3(0.3, 1.7, -9.2), v3(0.3, 1.8, -9.2), 40)],
+		[5.6, fixed(v3(1.7, 1.85, -2.4), v3(1.5, 1.8, -2.8), v3(0.4, 1.5, -8.4), v3(0.4, 1.6, -8.4), 38)],
 	]);
 	return scene('scythe', LEN, b, {shots, mood: (t) => WAR(t, {snow: 0.9}), hide: (_id, _t, a) => a === holder.a});
 })();
