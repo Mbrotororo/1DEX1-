@@ -152,18 +152,19 @@ export const LIVE_SCENE = scene('p3-live', LEN, B, {
 		[
 			14.1,
 			fn((s, k) => {
-				// сбоку от линии «наш — бегущий»: наш справа в профиль, бегущий влетает слева
+				// с юго-востока: наш в три четверти лицом, за ним слева прибегает FunTime,
+				// внизу — тело Blaze
 				const look = chestAt(S.h1.a, s)
-					.lerp(v3(-0.6, 1.3, -0.9), 0.4)
-					.add(v3(0, 0.2, 0));
-				return cam(v3(-4.6, 1.5, 1.4).lerp(v3(-4.3, 1.45, 1.2), k), look, 38);
+					.lerp(v3(-0.6, 1.3, -0.9), 0.35)
+					.add(v3(0, 0.15, 0));
+				return cam(v3(2.7, 1.65, 5.4).lerp(v3(2.45, 1.6, 5.0), k), look, 38);
 			}),
 		],
 	]),
 });
 
-const LIVE_LEN = LEN;
-export const LIVE_FRAMES = Math.round(LIVE_LEN * LIVE_FPS);
+// длина ролика — по времени фильма (замедления растягивают сцену)
+export const LIVE_FRAMES = Math.ceil(LIVE_SCENE.clock.F(LEN) * LIVE_FPS) + 15;
 
 export const WarLive3: React.FC = () => {
 	const assets = useWarAssets(P3_ARMY);
