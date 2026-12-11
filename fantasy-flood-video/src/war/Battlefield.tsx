@@ -319,6 +319,7 @@ export type Mood = {
 	logoBrk?: number;
 	logoFix?: number;
 	pcCrown?: number;
+	fog?: number; // метель: во сколько раз гуще туман (1 — обычный)
 };
 
 export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: Mood; cam: THREE.Vector3}> = ({t, assets, mood, cam}) => {
@@ -451,7 +452,16 @@ export const FieldLights: React.FC<{mood: Mood}> = ({mood}) => {
 			<directionalLight position={[-30, 60, 40]} intensity={(1.05 - 0.6 * d) * Math.PI} color="#c4d4ff" />
 			<directionalLight position={[40, 18, 120]} intensity={1.5 * d * Math.PI} color="#ffb27a" />
 			{/* экспоненциальный туман: поле чистое, дальние горы и эмблемы — в дымке */}
-			<fogExp2 attach="fog" args={[new THREE.Color('#121c33').lerp(new THREE.Color('#3b0c16'), (mood.red ?? 0) * (1 - d)).lerp(new THREE.Color('#c99a8a'), d), 0.0038]} />
+			<fogExp2
+				attach="fog"
+				args={[
+					new THREE.Color('#121c33')
+						.lerp(new THREE.Color('#3b0c16'), (mood.red ?? 0) * (1 - d))
+						.lerp(new THREE.Color('#c99a8a'), d)
+						.lerp(new THREE.Color('#5d6a85'), Math.min(1, Math.max(0, ((mood.fog ?? 1) - 1) / 10))),
+					0.0038 * (mood.fog ?? 1),
+				]}
+			/>
 		</>
 	);
 };

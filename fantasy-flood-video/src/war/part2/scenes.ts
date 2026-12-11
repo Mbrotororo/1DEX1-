@@ -7,6 +7,7 @@ import {sDeal} from './sDeal';
 import {sSmyrf} from './sSmyrf';
 import {sLie} from './sLie';
 import {sBow} from './sBow';
+import {sStorm} from './sStorm';
 import {stub} from './stub';
 
 // Порядок сцен второй части (8:00)
@@ -19,7 +20,7 @@ export const P2_SCENES: SceneDef[] = [
 	sSmyrf, // 3:25–4:15 смерть SMYRF
 	sLie, // 4:15–4:45 ложь
 	sBow, // 4:45–5:10 Bloodu находит лук
-	stub('p2-storm', 70), // 5:10–6:20 штурм
+	sStorm, // 5:10–6:20 штурм в метели
 	stub('p2-betray', 30), // 6:20–6:50 предательство
 	stub('p2-revenge', 45), // 6:50–7:35 месть Bloodu
 	stub('p2-end', 25), // 7:35–8:00 финал: Кислота опять встаёт
