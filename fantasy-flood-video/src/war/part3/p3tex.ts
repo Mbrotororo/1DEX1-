@@ -4,7 +4,7 @@ import {staticFile, useDelayRender} from 'remotion';
 import {imageTexture} from '../../lib/textures';
 
 // Текстуры игры только для третьей части: якорь возрождения (5 ступеней заряда),
-// ТНТ, колокол. Лежат в public/war/mc (npm run war:textures), в репозиторий не кладутся.
+// ТНТ, колокол, подвал бара. Лежат в public/war/mc (npm run war:textures), в репозиторий не кладутся.
 const FILES = [
 	'block/respawn_anchor_top',
 	'block/respawn_anchor_top_off',
@@ -25,6 +25,14 @@ const FILES = [
 	'block/stone',
 	'block/dark_oak_planks',
 	'entity/bell_body',
+	// подвал бара: сундук, люк, лестница, стены
+	'entity/chest_normal',
+	'block/oak_trapdoor',
+	'block/ladder',
+	'block/cobblestone',
+	'block/mossy_cobblestone',
+	'block/oak_planks',
+	'block/torch',
 ] as const;
 export type P3TexName = (typeof FILES)[number];
 export type P3Tex = Record<P3TexName, THREE.Texture>;

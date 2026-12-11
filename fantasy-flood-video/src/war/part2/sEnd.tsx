@@ -44,7 +44,7 @@ const sstep = (a: number, b: number, t: number) => {
 
 // Снег на лежащем теле: «сугроб» из ступенек 15 см (как в Minecraft) повторяет
 // форму тела — сверху слой снега, по бокам наметено от земли.
-type Part = 'body' | 'head' | 'armR' | 'armL' | 'legR' | 'legL';
+export type Part = 'body' | 'head' | 'armR' | 'armL' | 'legR' | 'legL';
 const PARTS: [Part, number, number, number, number][] = [
 	// часть, центр по Y (пиксели), длина, ширина, половина толщины
 	['body', 6, 12, 8, 2],
@@ -75,13 +75,13 @@ const CELL = 0.15;
 const DRIFT = 0.3;
 const LAYER = 0.04; // высота слоя снега (как snow layer в Minecraft)
 const q = (y: number) => GROUND + Math.max(1, Math.round((y - GROUND) / LAYER)) * LAYER;
-type Cell = {x: number; z: number; y0: number; top: number; k: number; n: number; owner: Part};
+export type Cell = {x: number; z: number; y0: number; top: number; k: number; n: number; owner: Part};
 const hash = (i: number, j: number, s: number) => {
 	let h = Math.imul(i * 374761393 + j * 668265263 + s * 2147483647, 1274126177);
 	h = Math.imul(h ^ (h >>> 13), 1103515245);
 	return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
-const snowField = (a: Actor, seed: number): Cell[] => {
+export const snowField = (a: Actor, seed: number): Cell[] => {
 	const fs = footprint(a, 0);
 	if (fs.length === 0) return [];
 	const r = 1.3;
@@ -158,7 +158,7 @@ const snowField = (a: Actor, seed: number): Cell[] => {
 };
 
 // сугроб: кубики растут (снег идёт), над спиной вздрагивают, над рукой и головой разлетаются
-const SnowHeap: React.FC<{cells: Cell[]; t: number; tex: THREE.Texture; heave?: (t: number) => number; gone?: Partial<Record<Part, number>>}> = ({cells, t, tex, heave, gone}) => {
+export const SnowHeap: React.FC<{cells: Cell[]; t: number; tex: THREE.Texture; heave?: (t: number) => number; gone?: Partial<Record<Part, number>>}> = ({cells, t, tex, heave, gone}) => {
 	const mesh = useMemo(() => {
 		const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({map: tex}), cells.length);
 		m.frustumCulled = false;

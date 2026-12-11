@@ -9,7 +9,7 @@ import {animFrame} from '../blocks';
 import {RIFT, RIFT_ROWS, Rift, RiftLights} from '../Rift';
 import {makeCrownScreen} from '../film/fx';
 import {p3tex} from './p3tex';
-import {ANCHOR_AT, BELL, BLAST, PC3, PC3_K, POND} from './world3';
+import {ANCHOR_AT, BELL, BLAST, CRATER, HILL, HILL_TOP, PC3, PC3_K, POND, groundY3} from './world3';
 
 // Третья часть: что меняется на спавне по ходу фильма (время сцены t).
 export type Spawn3State = {
@@ -30,6 +30,7 @@ export type Spawn3State = {
 	fog?: number; // во сколько раз гуще дымка
 	blast?: number; // секунды после взрыва ТНТ у ворот (<0 или нет — целы)
 	boom?: number; // секунды после взрыва якоря (<0 или нет — холм цел)
+	smoke?: number; // дым над воронкой (0…1)
 };
 
 // ---------------------------------------------------------------- разлом на площади
@@ -84,8 +85,8 @@ const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 // Размер — вдвое больше игрового, чтобы читался рядом с бойцами.
 const BELL_PX = 0.11; // метров на пиксель модели
 // коробка с развёрткой, как у моделей сущностей Minecraft (текстура 32×32)
-const mcBox = (w: number, h: number, d: number, u0: number, v0: number, tw = 32, th = 32) => {
-	const g = new THREE.BoxGeometry(w * BELL_PX, h * BELL_PX, d * BELL_PX);
+export const mcBox = (w: number, h: number, d: number, u0: number, v0: number, tw = 32, th = 32, px = BELL_PX) => {
+	const g = new THREE.BoxGeometry(w * px, h * px, d * px);
 	// порядок граней BoxGeometry: +x, −x, +y, −y, +z, −z
 	const rects: [number, number, number, number][] = [
 		[u0 + d + w, v0 + d, u0 + 2 * d + w, v0 + d + h],
@@ -136,7 +137,7 @@ const Bell3: React.FC<{t: number; rings: number[]}> = ({t, rings}) => {
 };
 
 // ---------------------------------------------------------------- якорь возрождения
-const Anchor3: React.FC<{t: number; charges: number; at: THREE.Vector3}> = ({t, charges, at}) => {
+export const Anchor3: React.FC<{t: number; charges: number; at: THREE.Vector3}> = ({t, charges, at}) => {
 	const tx = p3tex();
 	// гаснет, мерцая: дробная часть — последнее деление ещё вспыхивает
 	const whole = Math.floor(charges + 1e-6);
@@ -304,6 +305,122 @@ const BlastDebris: React.FC<{dt: number}> = ({dt}) => {
 	return <primitive object={mesh} />;
 };
 
+// ---------------------------------------------------------------- взрыв якоря
+// Шар бело-фиолетового огня с вершины, холм разлетается блоками, вниз к спавну
+// катится снежная волна. b — секунды (время сцены) после клика по якорю.
+const HILL_DEBRIS = 320;
+const HillDebris: React.FC<{b: number}> = ({b}) => {
+	const parts = useMemo(() => {
+		const rnd = mulberry32(4242);
+		const cols = ['#f4f7fb', '#e9eef5', '#7a5a3c', '#6a4c31', '#8a8b8f', '#77787c', '#1d1430', '#2a1d3f', '#f4f7fb'];
+		return Array.from({length: HILL_DEBRIS}, () => {
+			const a = rnd() * Math.PI * 2;
+			const up = 6 + rnd() * 26;
+			const sp = 4 + rnd() * 24;
+			return {
+				v: new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp),
+				p: new THREE.Vector3((rnd() - 0.5) * 10, -rnd() * 6, (rnd() - 0.5) * 10),
+				spin: new THREE.Vector3(rnd() * 6, rnd() * 6, rnd() * 6),
+				size: 0.6 + rnd() * 1.4,
+				col: cols[Math.floor(rnd() * cols.length)],
+			};
+		});
+	}, []);
+	const mesh = useMemo(() => {
+		const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), HILL_DEBRIS);
+		parts.forEach((p, i) => m.setColorAt(i, new THREE.Color(p.col)));
+		m.frustumCulled = false;
+		return m;
+	}, [parts]);
+	useLayoutEffect(() => {
+		const M = new THREE.Matrix4();
+		const q = new THREE.Quaternion();
+		const e = new THREE.Euler();
+		const pos = new THREE.Vector3();
+		const sc = new THREE.Vector3();
+		const g = 20;
+		parts.forEach((p, i) => {
+			const s = Math.max(0, b);
+			pos.copy(ANCHOR_AT).add(p.p).addScaledVector(p.v, s);
+			pos.y = ANCHOR_AT.y + p.p.y + p.v.y * s - 0.5 * g * s * s;
+			const floor = groundY3(pos.x, pos.z, true) + p.size / 2;
+			const landed = pos.y < floor && s > 0.4;
+			if (landed) pos.y = floor;
+			e.set(p.spin.x * s, p.spin.y * s, p.spin.z * s);
+			q.setFromEuler(e);
+			sc.setScalar(b < 0 ? 0 : p.size);
+			M.compose(pos, q, sc);
+			mesh.setMatrixAt(i, M);
+		});
+		mesh.instanceMatrix.needsUpdate = true;
+	});
+	return <primitive object={mesh} />;
+};
+const Fireball: React.FC<{b: number}> = ({b}) => {
+	const glow = useMemo(() => radialTexture('rgba(255,255,255,1)', 'rgba(170,80,255,0)', 128, 0.35), []);
+	const core = useMemo(() => new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}), []);
+	const shell = useMemo(() => new THREE.MeshBasicMaterial({color: '#b04cff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide}), []);
+	if (b < 0 || b > 4.5) return null;
+	const r = 30 * (1 - Math.exp(-b * 1.8));
+	const fade = b < 1.1 ? 1 : Math.max(0, 1 - (b - 1.1) / 3.2);
+	const white = Math.max(0, 1 - b / 1.4);
+	core.opacity = fade * (0.55 + 0.45 * white);
+	core.color.setRGB(1, 0.85 + 0.15 * white, 1);
+	shell.opacity = fade * 0.55;
+	return (
+		<group position={ANCHOR_AT}>
+			<mesh material={core} scale={r * 0.62}>
+				<sphereGeometry args={[1, 32, 16]} />
+			</mesh>
+			<mesh material={shell} scale={r}>
+				<sphereGeometry args={[1, 32, 16]} />
+			</mesh>
+			<sprite scale={r * 4.5}>
+				<spriteMaterial map={glow} transparent opacity={fade * 0.9} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+			</sprite>
+			<pointLight color="#e6c8ff" intensity={900 * fade} distance={260} decay={1.2} />
+		</group>
+	);
+};
+// снежная волна: кольцо снега катится от холма во все стороны
+const SnowWave: React.FC<{b: number; tex: THREE.Texture}> = ({b, tex}) => {
+	const mat = useMemo(() => {
+		const t = tex.clone();
+		t.wrapS = THREE.RepeatWrapping;
+		t.wrapT = THREE.RepeatWrapping;
+		t.repeat.set(60, 2);
+		t.needsUpdate = true;
+		return new THREE.MeshLambertMaterial({map: t, color: '#ffffff', transparent: true, side: THREE.DoubleSide, depthWrite: false});
+	}, [tex]);
+	if (b < 0.25 || b > 9) return null;
+	const R = 6 + 24 * (b - 0.25);
+	const h = Math.max(1.2, 9 - b * 0.9);
+	mat.opacity = Math.min(1, (b - 0.25) * 3) * Math.max(0, 1 - (b - 5.5) / 3.5) * 0.85;
+	return (
+		<mesh position={[HILL.x, h / 2 - 0.5, HILL.z]} scale={[R, h, R]}>
+			<cylinderGeometry args={[1, 1.08, 1, 96, 1, true]} />
+			<primitive object={mat} attach="material" />
+		</mesh>
+	);
+};
+// дым над воронкой: столб серых клубов
+const SMOKE = 14;
+const Smoke: React.FC<{t: number; k: number}> = ({t, k}) => {
+	const tex = useMemo(() => radialTexture('rgba(70,66,70,0.9)', 'rgba(70,66,70,0)', 64, 0.1), []);
+	return (
+		<group position={[HILL.x + 0.5, HILL_TOP.y - CRATER.depth + 2, HILL.z + 0.5]}>
+			{Array.from({length: SMOKE}, (_, i) => {
+				const u = (t * 0.06 + i / SMOKE) % 1;
+				return (
+					<sprite key={i} position={[Math.sin(i * 2.3 + u * 3) * (1 + 4 * u), u * 40, Math.cos(i * 1.7) * (1 + 3 * u)]} scale={6 + 18 * u}>
+						<spriteMaterial map={tex} transparent opacity={k * 0.55 * Math.sin(Math.PI * u)} depthWrite={false} />
+					</sprite>
+				);
+			})}
+		</group>
+	);
+};
+
 // ---------------------------------------------------------------- небо и погода
 const ashTexture = () => {
 	const c = document.createElement('canvas');
@@ -338,6 +455,14 @@ export const P3Extras: React.FC<{t: number; state: Spawn3State; assets: WarAsset
 			<Pc3 t={t} k={state.pc ?? 0} crown={state.crown ?? 0} assets={assets} />
 			<Bell3 t={t} rings={state.bell ?? []} />
 			{state.anchor !== undefined && !boomed ? <Anchor3 t={t} charges={state.anchor} at={state.anchorAt ?? ANCHOR_AT} /> : null}
+			{(state.boom ?? -1) >= 0 ? (
+				<>
+					<Fireball b={state.boom!} />
+					<HillDebris b={state.boom!} />
+					<SnowWave b={state.boom!} tex={assets.snowTex} />
+				</>
+			) : null}
+			{(state.smoke ?? 0) > 0 ? <Smoke t={t} k={state.smoke!} /> : null}
 			<Ice3 t={t} crack={state.crack ?? 0} holes={state.holes ?? []} />
 			{(state.blast ?? -1) >= 0 ? <BlastDebris dt={state.blast!} /> : null}
 			<PlazaRift t={t} open={state.rift ?? 0} spin={state.riftSpin ?? 0} assets={assets} cam={cam} />

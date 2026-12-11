@@ -2,6 +2,8 @@
 // Mojang в public/sounds/ (в репозиторий не кладём, это ассеты Mojang).
 //
 // Запуск: npm run war:sounds
+import {spawnSync} from 'node:child_process';
+import {existsSync, mkdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {fetchSounds} from './mc-sounds.mjs';
@@ -111,7 +113,49 @@ export const WAR_SOUNDS = [
 	...range('block/lantern/place', 3),
 	'block/bell/bell_use01',
 	...range('ambient/cave/cave', 3),
+	// третья часть: якорь, сундук, люк в подвал, звон в ушах после взрыва
+	...range('block/respawn_anchor/deplete', 2),
+	...range('block/respawn_anchor/set_spawn', 3),
+	...range('block/respawn_anchor/ambient', 3),
+	'block/chest/open',
+	...range('block/chest/close', 3),
+	...range('block/wooden_trapdoor/open', 5),
+	...range('block/wooden_trapdoor/close', 3),
+	...range('step/ladder', 5),
+	...range('random/explode', 4),
+	'block/beacon/ambient',
 ];
+
+// звон в ушах после взрыва (третья часть) — не звук игры, собираем сами через ffmpeg
+const makeRing = () => {
+	const out = join(OUT, 'custom', 'ring.ogg');
+	if (existsSync(out)) return;
+	mkdirSync(dirname(out), {recursive: true});
+	const r = spawnSync(
+		'ffmpeg',
+		[
+			'-y',
+			'-loglevel',
+			'error',
+			'-f',
+			'lavfi',
+			'-i',
+			'sine=frequency=5200:duration=9',
+			'-f',
+			'lavfi',
+			'-i',
+			'sine=frequency=7350:duration=9',
+			'-filter_complex',
+			'[0][1]amix=inputs=2:weights=1 0.35,afade=t=in:d=0.05,afade=t=out:st=2:d=7,volume=0.5',
+			'-c:a',
+			'libvorbis',
+			out,
+		],
+		{stdio: 'inherit'},
+	);
+	if (r.status !== 0) console.warn('ffmpeg не нашёлся: звона в ушах не будет');
+};
+makeRing();
 
 fetchSounds(OUT, WAR_SOUNDS).catch((err) => {
 	console.error(err);

@@ -119,6 +119,9 @@ export const MC_TEXTURES = {
 		]),
 	),
 	'assets/minecraft/textures/entity/bell/bell_body.png': 'entity/bell_body.png',
+	// подвал бара: сундук со светокамнем, люк, лестница
+	'assets/minecraft/textures/entity/chest/normal.png': 'entity/chest_normal.png',
+	...Object.fromEntries(['oak_trapdoor', 'ladder', 'cobblestone', 'mossy_cobblestone', 'oak_planks', 'torch'].map((b) => [`assets/minecraft/textures/block/${b}.png`, `block/${b}.png`])),
 };
 
 const exists = (p) =>
