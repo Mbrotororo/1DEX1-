@@ -9,6 +9,7 @@ import {sLie} from './sLie';
 import {sBow} from './sBow';
 import {sStorm} from './sStorm';
 import {sBetray} from './sBetray';
+import {sRevenge} from './sRevenge';
 import {stub} from './stub';
 
 // Порядок сцен второй части (8:00)
@@ -23,7 +24,7 @@ export const P2_SCENES: SceneDef[] = [
 	sBow, // 4:45–5:10 Bloodu находит лук
 	sStorm, // 5:10–6:20 штурм в метели
 	sBetray, // 6:20–6:50 предательство
-	stub('p2-revenge', 45), // 6:50–7:35 месть Bloodu
+	sRevenge, // 6:50–7:35 месть Bloodu
 	stub('p2-end', 25), // 7:35–8:00 финал: Кислота опять встаёт
 ];
 

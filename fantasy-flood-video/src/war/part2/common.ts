@@ -4,7 +4,7 @@ import type {Mood} from '../Battlefield';
 import {MOVIE_LEN} from '../film/Movie';
 import {Stage, v3, type Puppet} from '../film/kit';
 import {SOUTH, WALK_A, WALK_B} from '../film/common';
-import type {Actor, PathKey} from '../stage';
+import {placeAt, poseAt, type Actor, type PathKey} from '../stage';
 import type {Ease} from '../anim';
 
 // Вторая часть «Предатель»: всё в мире первой части — поле с ПК на постаменте,
@@ -137,4 +137,15 @@ export const walkPath = (p: Puppet, t0: number, pts: [number, THREE.Vector3][], 
 	p.key(tEnd + 0.2, a ?? p.guard, 'io');
 	if (o.face !== undefined) turn(p, tEnd + 0.2, tEnd + 0.65, o.face);
 	return p;
+};
+
+// Тела из предыдущей сцены: те же бойцы в той позе, в которой сцена их оставила
+// (лежат, оружие рядом). ids — кого переносить.
+export const bodiesFrom = (st: Stage, sc: {actors: Actor[]; len: number}, ids: string[]) => {
+	const end = sc.len + 30;
+	for (const a of sc.actors)
+		if (ids.includes(a.def.id)) {
+			const pl = placeAt(a, end);
+			st.extra.push({...a, pos: pl.pos.clone(), facing: pl.facing, path: undefined, keys: [{t: 0, p: poseAt(a, end)}], hits: [], drop: {t: -10, stick: a.drop?.stick}, deadAt: -10, swaps: undefined});
+		}
 };

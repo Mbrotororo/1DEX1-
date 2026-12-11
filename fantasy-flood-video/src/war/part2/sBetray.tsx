@@ -1,9 +1,9 @@
 import {FALL_BACK, FALL_FWD, KNEEL, PIERCED, RECOIL, THRUST, THRUST_WIND} from '../anim';
-import {headAt, hitBurst, placeAt, poseAt, weaponSeg, type Actor} from '../stage';
+import {headAt, hitBurst, weaponSeg} from '../stage';
 import {Stage, faceTo, v3, who, type Puppet} from '../film/kit';
 import {cam, cuts, fixed, fn} from '../film/common';
 import {scene} from '../film/scene';
-import {NIGHT2, hideSet, memorial, turn} from './common';
+import {NIGHT2, bodiesFrom, hideSet, memorial, turn} from './common';
 import {BL_END, D_PIN, HOLD, K_PIN, LOW, ME_END, PANT, PINNED, sStorm} from './sStorm';
 
 // 10. Предательство (6:20–6:50). Метель. Дедлонели держит Кислоту, 1DEX1 с горящим
@@ -21,13 +21,7 @@ export const sBetray = (() => {
 	const mem = memorial(st);
 
 	// тела FunTime лежат, где упали в штурме
-	for (const a of sStorm.actors)
-		if (['samurai', 'wolf', 'ronin', 'reaper', 'assassin', 'psycho'].includes(a.def.id)) {
-			const end = sStorm.len + 5;
-			const pl = placeAt(a, end);
-			const body: Actor = {...a, pos: pl.pos.clone(), facing: pl.facing, path: undefined, keys: [{t: 0, p: poseAt(a, end)}], hits: [], drop: {t: -10}, deadAt: -10};
-			st.extra.push(body);
-		}
+	bodiesFrom(st, sStorm, ['samurai', 'wolf', 'ronin', 'reaper', 'assassin', 'psycho']);
 
 	const me = st.add('me', ME_END.clone(), EAST, THRUST_WIND);
 	const KIS = {...who('kislota'), id: 'kislota_p2', right: 'dagger' as const};
