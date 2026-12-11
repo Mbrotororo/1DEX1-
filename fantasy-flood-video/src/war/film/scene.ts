@@ -33,7 +33,7 @@ export type SceneDef = {
 	overlay?: React.FC<OverlayProps>;
 	hide?: (id: string, t: number, a: Actor) => boolean;
 	flights: Flight[]; // летящие стрелы, трезубец, жемчуг, тотем (время сцены)
-	headless?: (a: Actor, t: number) => boolean; // вид глазами: голову этого бойца не рисуем (камера в ней)
+	headless?: (a: Actor, t: number) => boolean | 'arm'; // вид глазами: голову не рисуем (камера в ней); 'arm' — как в Minecraft, видна только правая рука
 	filter?: (t: number, ft: number) => string | undefined; // CSS-фильтр картинки (размытие, цвет) — вид глазами
 	audio?: (ft: number) => {muffle: number; gain: number}; // глухой звук (0…1) и общая громкость музыки
 	bolts: Bolt[]; // молнии (время сцены)

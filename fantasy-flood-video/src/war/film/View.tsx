@@ -41,7 +41,8 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 			{def.actors.map((a, i) => {
 				const hidden = def.hide?.(a.def.id, t, a);
 				const m0 = matsAt(a, t);
-				const mats = def.headless?.(a, t) ? {...m0, head: NO_HEAD} : m0;
+				const eyes = def.headless?.(a, t);
+				const mats = eyes === 'arm' ? {...m0, head: NO_HEAD, body: NO_HEAD, legR: NO_HEAD, legL: NO_HEAD, armL: NO_HEAD} : eyes ? {...m0, head: NO_HEAD} : m0;
 				const drop = droppedAt(a, t);
 				const dropId = droppedId(a);
 				return (

@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {DODGE, FALL_BACK, FALL_SIDE, GUARD_HEAVY, HURT, KNEEL, MACE_SLAM, MACE_UP, TOTEM_RISE, WIND_O} from '../anim';
+import {CROUCH, DODGE, FALL_BACK, FALL_SIDE, GUARD_HEAVY, HURT, KNEEL, LAND, LAUNCH, MACE_SLAM, MACE_UP, TOTEM_RISE, TUCK, WIND_O} from '../anim';
 import type {CamState} from '../camera';
 import {maceJump} from '../moves';
 import type {FPose} from '../rig';
@@ -10,7 +10,7 @@ import {Stage, faceTo, v3} from './kit';
 import {NIGHT, NORTH, SOUTH, WAR, actor, breathe, cam, cuts, fixed, fn, goTo, pair} from './common';
 import type {Flight} from './fx';
 import {PovOverlay, povFilter, type PovPlan} from './pov';
-import {scene, sm, type OverlayProps, type SceneDef} from './scene';
+import {scene, sm, type FxProps, type OverlayProps, type SceneDef} from './scene';
 
 // Акт 3 — «Псалом» (2:38–5:00): тишина после боя, Нефор против Пионера над
 // магмой, 1DEX1 против Аквыча (тотем), удар булавой сверху, вид глазами
@@ -59,7 +59,7 @@ const sAfter = (() => {
 	}
 	st.corpse('bain', v3(0, 3, -16.3), SOUTH, 'side');
 	st.corpse('new2', v3(-4.2, 0, -1.2), 0.6);
-	st.corpse('new3', v3(5.6, 0, 0.4), -2.1, 'side');
+	st.corpse('new3', v3(7.4, 0, -2.6), -2.1, 'side');
 	st.corpse('zombie', v3(-7.2, 0, 1.8), 2.6, 'back');
 	st.corpse('raider', v3(7.6, 0, -6.9), NORTH, 'back');
 	st.corpse('cyber', v3(3.1, 0, 3.4), 1.9);
@@ -77,13 +77,13 @@ const sAfter = (() => {
 			0,
 			fn((_s, k) => {
 				const e = sm(0, 1, k);
-				const c = cam(v3(0.25, 4.9, -16.2).lerp(v3(2.6, 7.2, -10.5), e), screen.clone().lerp(v3(0, 1.2, -5.5), sm(0.15, 0.85, k)), 10 + 36 * e);
-				return c;
+				return cam(v3(0.25, 4.95, -16.2).lerp(v3(0.55, 5.5, -13.9), e), screen.clone().add(v3(0, -0.15 * e, 0)), 10 + 14 * e);
 			}),
 		],
+		[1.9, fixed(v3(2.9, 8.4, -12.2), v3(2.6, 7.4, -10.6), v3(0, 0.8, -6.2), v3(0, 1.0, -5.8), 44)],
 		[3.2, fixed(v3(5.2, 0.55, 1.6), v3(4.4, 0.6, 1.2), v3(0, 1.3, -6.2), v3(0, 1.4, -6.2), 46)],
-		[6.0, actor(me.a, [1.4, 0.3, -0.05], [1.3, 0.25, -0.05], 32)],
-		[7.8, actor(nef.a, [1.4, -0.3, -0.05], [1.3, -0.25, -0.05], 32)],
+		[6.0, actor(me.a, [2.3, 0.4, -0.15], [2.1, 0.35, -0.12], 30)],
+		[7.8, actor(nef.a, [2.3, -0.4, -0.15], [2.1, -0.35, -0.12], 30)],
 		[9.4, fixed(v3(0, 1.7, -8.6), v3(0, 1.9, -9.0), v3(0, 1.5, 0), v3(0, 1.5, -1), 40)],
 	]);
 	return scene('aftermath', LEN, b, {shots, mood: (t) => WAR(t, {snow: 0.9})});
@@ -122,7 +122,7 @@ const sNefor = (() => {
 	nef.step(0.3);
 	st.clash(nef, pi, 6.15, {style: 'o', big: true, slow: 0.5});
 	st.dodge(pi, nef, 7.0, DODGE);
-	st.hit(nef, pi, 7.75, {crit: true, knock: 0.35, slow: 0.4});
+	st.hit(nef, pi, 7.75, {crit: true, knock: 0.35});
 	nef.step(0.2);
 	pi.step(0.2);
 	st.clash(pi, nef, 8.7, {style: 'o', big: true, power: 1.3, slow: 0.6});
@@ -130,27 +130,84 @@ const sNefor = (() => {
 	st.clash(pi, nef, 10.35, {style: 'h', power: 0.9});
 	st.hit(pi, nef, 11.1, {knock: 0.45});
 	nef.step(0.35);
-	st.clash(nef, pi, 12.0, {style: 'o', slow: 0.4});
+	st.clash(nef, pi, 12.0, {style: 'o'});
 	st.clash(pi, nef, 12.9, {style: 'h', big: true, slow: 0.45});
-	st.kill(nef, pi, 13.8, {style: 'h', crit: true, slow: 0.6, fall: 'fwd'});
-	// Нефор опускается на колено, переводит дыхание, смотрит на постамент
+	// Нефор колет — Пионер уходит, Нефор проваливается на самый край магмы
+	st.dodge(nef, pi, 13.7, DODGE, {style: 'thrust'});
+	nef.step(0.5);
+	nef.key(14.25, {...nef.guard, lean: nef.guard.lean + 0.5, hp: 0.6, aLf: 1.6, aLo: 0.9, eL: 0.2}, 'out').key(14.7, {...nef.guard, lean: nef.guard.lean + 0.15, hp: 0.3}, 'io');
+	st.slow(14.05, 0.5, 0.2);
+	// Пионер рубит сверху: Нефора отбрасывает на колено
+	st.hit(pi, nef, 15.0, {style: 'o', heavy: true, knock: 0.9});
+	nef.key(15.55, {...KNEEL, hp: 0.2}, 'out');
+	// и перепрыгивает трещину
+	const J = 2 * c.hw + 0.7;
+	pi.key(15.5, pi.guard).key(15.75, CROUCH, 'io');
+	pi.step(J * 0.45).key(16.0, {...LAUNCH, y: 0.55}, 'out');
+	pi.step(J * 0.45).key(16.25, {...TUCK, y: 0.75}, 'lin');
+	pi.step(J * 0.1).key(16.45, LAND, 'in');
+	pi.key(16.9, pi.guard, 'io');
+	nef.hold(16.2).step(-0.8).key(16.75, nef.guard, 'io');
+	// бой на одном берегу
+	st.clash(pi, nef, 17.3, {style: 'o', big: true, slow: 0.5});
+	st.clash(nef, pi, 18.1, {style: 'h'});
+	st.clash(pi, nef, 18.85, {style: 'h', power: 1.1});
+	st.hit(nef, pi, 19.6, {style: 'o', crit: true, knock: 0.3, slow: 0.45});
+	// Пионер на краю, за спиной — магма
+	pi.key(20.2, {...DODGE, lean: -0.7, aLf: 1.9, aLo: 1.1}, 'out').key(20.5, pi.guard, 'io');
+	st.dodge(pi, nef, 20.95, DODGE, {style: 'h'});
+	st.kill(nef, pi, 21.7, {style: 'h', crit: true, slow: 0.7, fall: 'back'});
+	// уходит в магму
+	const SINK = 22.5;
+	pi.key(SINK, FALL_BACK).key(SINK + 1.1, {...FALL_BACK, y: FALL_BACK.y - 3.2}, 'in');
+	const pitAt = () => chestAt(pi.a, SINK).setY(-0.3);
+	st.burst(() => [3.0, 6.2, 8.8, 12.95, 14.2, 17.35].map((t, i) => ({t, pos: v3(c.xc, -0.4, c.z), dir: v3(0, 1, 0), kind: 'fire' as const, power: i === 4 ? 1.2 : 0.7, seed: 1300 + i})));
+	st.burst(() => [
+		{t: SINK + 0.05, pos: pitAt(), dir: v3(0, 1, 0), kind: 'fire', power: 1.8, seed: 1311},
+		{t: SINK + 0.6, pos: pitAt(), dir: v3(0, 1, 0), kind: 'fire', power: 1.3, seed: 1312},
+		{t: SINK + 1.2, pos: pitAt(), dir: v3(0, 1, 0), kind: 'fire', power: 0.9, seed: 1313},
+	]);
+	// Нефор: колено, вдох — и бегом к постаменту, на помощь 1DEX1
 	nef
-		.key(15.6, nef.guard)
-		.key(16.6, {...KNEEL, hy: -0.2}, 'io')
-		.hold(18.6)
-		.key(19.6, {...nef.guard, hy: -0.6, hp: -0.1}, 'io');
-	const here = nef.spot();
-	goTo(nef, 20.4, 23.8, here.clone().add(v3(-2.5, 0, -9)), {arms: nef.guard});
-	// искры над магмой на каждом звоне — плюс угли снизу
-	st.burst(() => [3.0, 6.2, 8.8, 12.95].map((t, i) => ({t, pos: v3(c.xc, -0.4, c.z), dir: v3(0, 1, 0), kind: 'fire' as const, power: 0.7, seed: 1300 + i})));
+		.key(22.6, nef.guard)
+		.key(23.2, {...KNEEL, hy: -0.2}, 'io')
+		.hold(24.3)
+		.key(24.95, {...nef.guard, hy: -0.6, hp: -0.1}, 'io');
+	const from = nef.spot();
+	const to = v3(6.5, 0, -1.0);
+	const dir = to.clone().sub(from).setY(0).normalize();
+	const side = v3(-dir.z, 0, dir.x);
+	const meet = from.clone().lerp(to, 0.42).addScaledVector(side, 0.6);
+	const ron = st.add('ronin', meet.clone().addScaledVector(dir, 6), Math.atan2(-dir.x, -dir.z));
+	goTo(nef, 25.3, 28.6, meet.clone().addScaledVector(dir, -0.85), {arms: nef.guard});
+	goTo(ron, 26.9, 28.75, meet.clone().addScaledVector(dir, 0.85));
+	st.kill(nef, ron, 29.25, {style: 'h', crit: true, slow: 0.55, fall: 'side'});
+	goTo(nef, 30.0, 34.7, to, {arms: nef.guard});
+	// FunTime стягиваются к постаменту
+	const runners: [string, ReturnType<typeof v3>, ReturnType<typeof v3>, number, number][] = [
+		['knight', v3(-9, 0, 27), v3(-3.5, 0, 3), 24.0, 31.5],
+		['joker', v3(-13, 0, 31), v3(-6, 0, 2.5), 25.0, 33.0],
+		['titan', v3(12, 0, 30), v3(10, 0, 6), 26.5, 34.5],
+	];
+	for (const [id, a, z, t0, t1] of runners) goTo(st.add(id, a, faceTo(a, z)), t0, t1, z);
+	st.corpse('vasabi', v3(-5, 0, 11.4), 0.4, 'back');
+	st.corpse('assassin', from.clone().addScaledVector(dir, 7).addScaledVector(side, 5.5), 1.2, 'side');
+	st.corpse('toxik', from.clone().lerp(to, 0.7).addScaledVector(side, -2.6), -0.7);
 	st.sound(0.4, 'ambient/nether/soulsand_valley/wind2', 0.4);
 	st.sound(1.0, 'fire/fire', 0.3);
 	st.sound(7.2, 'fire/fire', 0.25);
-	st.sound(13.8, 'entity/player/attack/crit1', 0.9);
-	st.sound(15.4, 'fire/fire', 0.3);
+	st.sound(14.2, 'fire/fire', 0.5);
+	st.sound(15.75, 'step/snow2', 0.6);
+	st.sound(16.45, 'damage/fallsmall', 0.7);
+	st.sound(20.2, 'random/fizz', 0.4);
+	st.sound(21.7, 'entity/player/attack/crit1', 0.9);
+	st.sound(SINK, 'random/fizz', 0.9);
+	st.sound(SINK + 0.05, 'fire/fire', 0.8);
+	st.sound(SINK + 0.6, 'random/fizz', 0.5, 0.8);
 	const b = st.build(LEN);
 	const N = nef.a;
 	const P = pi.a;
+	const R = ron.a;
 	// косы скрещены: камера в упор
 	const lock = fn((s, k) => {
 		const m = chestAt(N, s)
@@ -158,22 +215,64 @@ const sNefor = (() => {
 			.add(v3(0, 0.55, 0));
 		return cam(m.clone().add(v3(0.25 - k * 0.2, 0.15, 1.35)), m, 34);
 	});
+	// камера едет с бегущим: сзади-сбоку / спереди
+	const run = (back: number, up: number, sd: number, ahead: number, fov: number) =>
+		fn((s) => {
+			const ch = chestAt(N, s);
+			return cam(
+				ch
+					.clone()
+					.addScaledVector(dir, -back)
+					.addScaledVector(side, sd)
+					.add(v3(0, up, 0)),
+				ch.clone().addScaledVector(dir, ahead),
+				fov,
+			);
+		});
+	const pit = chestAt(P, SINK);
 	const shots = cuts(b, LEN, [
 		[0, pair(N, P, {from: [-1.5, 4.2, -0.5], to: [0.5, 3.8, -0.55], fov: 46})],
-		[1.6, actor(P, [1.5, 0.45, 0.0], [1.35, 0.4, 0.0], 32)],
+		[1.6, actor(P, [2.1, 0.5, -0.1], [1.9, 0.45, -0.1], 30)],
 		[2.6, pair(N, P, {from: [-0.6, 2.4, -0.8], to: [0.6, 2.2, -0.85], fov: 44})],
-		[3.6, pair(N, P, {from: [2.4, 0.95, 0.4], to: [2.2, 1.05, 0.35], lookK: 0.2, fov: 40})],
+		[3.6, pair(N, P, {from: [3.7, 1.75, 0.6], to: [3.5, 1.85, 0.55], lookK: 0.25, fov: 34})],
 		[5.1, pair(N, P, {from: [0.2, 2.4, 4.0], to: [0.4, 2.9, 5.0], fov: 46})],
 		[6.0, pair(N, P, {from: [-0.3, -3.6, -0.55], to: [0.3, -3.3, -0.6], fov: 44})],
-		[7.0, pair(N, P, {from: [-2.4, -0.9, 0.4], to: [-2.2, -1.0, 0.35], lookK: 0.8, fov: 40})],
+		[7.0, pair(N, P, {from: [-3.7, -1.75, 0.6], to: [-3.5, -1.85, 0.55], lookK: 0.75, fov: 34})],
 		[8.45, lock],
-		[9.45, pair(N, P, {from: [-2.5, 1.0, 0.45], to: [-2.3, 1.1, 0.4], lookK: 0.8, fov: 40})],
+		[9.45, pair(N, P, {from: [-3.7, 1.75, 0.6], to: [-3.5, 1.85, 0.55], lookK: 0.75, fov: 34})],
 		[11.6, pair(N, P, {from: [-0.5, 4.0, -0.45], to: [0.6, 3.7, -0.5], fov: 46})],
-		[13.5, pair(N, P, {from: [-1.0, -2.6, -0.8], to: [0.8, -2.4, -0.8], fov: 44})],
-		[15.8, pair(N, P, {from: [0, 3.5, 1.5], to: [0, 6.5, 4.5], fov: 46})],
-		[19.4, actor(N, [1.6, 0.6, 0.0], [2.2, 0.9, 0.2], 40)],
+		// край магмы: низко над трещиной
+		[13.5, pair(N, P, {from: [0.15, -2.4, -1.05], to: [0.05, -2.2, -1.1], lookK: 0.3, lookY: -0.35, fov: 46})],
+		// прыжок через трещину — в профиль
+		[14.85, pair(N, P, {from: [0.2, 5.0, 0.1], to: [-0.2, 5.3, 0.35], fov: 44})],
+		[16.9, pair(N, P, {from: [-0.4, -2.9, -0.3], to: [0.3, -2.7, -0.3], fov: 44})],
+		[18.6, pair(N, P, {from: [-3.6, 1.7, 0.6], to: [-3.4, 1.8, 0.55], lookK: 0.8, fov: 34})],
+		// Пионер спиной к магме: камера над трещиной
+		[20.0, pair(N, P, {from: [3.7, -2.1, -0.15], to: [3.6, -2.2, -0.1], lookK: 0.3, fov: 36})],
+		[21.45, pair(N, P, {from: [0.6, -3.7, -0.15], to: [0.9, -4.0, 0.05], lookK: 0.7, fov: 42})],
+		[22.55, fixed(pit.clone().add(v3(0.9, 6.2, 0.9)), pit.clone().add(v3(0.7, 5.4, 0.7)), pit.clone().setY(-0.6), pit.clone().setY(-0.8), 50)],
+		[23.9, actor(N, [2.6, -1.0, -0.2], [2.3, -0.9, -0.15], 36)],
+		[25.4, run(3.3, 0.9, 1.1, 4, 50)],
+		[
+			28.3,
+			fixed(
+				meet
+					.clone()
+					.addScaledVector(side, 3.4)
+					.add(v3(0, 0.55, 0)),
+				meet
+					.clone()
+					.addScaledVector(side, 3.1)
+					.add(v3(0, 0.6, 0)),
+				meet.clone().add(v3(0, 1.1, 0)),
+				meet.clone().add(v3(0, 1.15, 0)),
+				46,
+			),
+		],
+		[30.1, run(-4.2, 0.35, 0.6, 0, 46)],
+		[32.6, run(5.2, 2.0, -0.9, 9, 52)],
 	]);
-	return scene('nefor-pioner', LEN, b, {shots, mood: (t) => WAR(t, {snow: 0.8})});
+	return scene('nefor-pioner', LEN, b, {shots, mood: (t) => WAR(t, {snow: 0.8}), hide: (_id, t, a) => (a === P && t > SINK + 1.0) || (a === R && t < 26.5)});
 })();
 
 // ------------------------------------------------------------------ 3. 1DEX1 против Аквыча: тотем (3:30–3:45)
@@ -211,11 +310,11 @@ const sTotem = (() => {
 	const totem: Flight = {kind: 'totem', t0: TT, t1: TT + 0.75, from: c0.clone().add(v3(0, 0.3, 0)), to: c0.clone().add(v3(0, 2.2, 0)), stay: 0.35};
 	const shots = cuts(b, LEN, [
 		[0, pair(me.a, ak.a, {from: [-0.3, -3.4, -0.3], to: [0.3, -3.1, -0.25], fov: 42})],
-		[1.9, pair(me.a, ak.a, {from: [2.6, 1.1, 0.5], to: [2.4, 1.2, 0.45], lookK: 0.25, fov: 40})],
+		[1.9, pair(me.a, ak.a, {from: [3.3, 1.6, 0.6], to: [3.1, 1.7, 0.55], lookK: 0.25, fov: 36})],
 		[3.6, pair(me.a, ak.a, {from: [-0.8, 2.5, -0.8], to: [0.6, 2.4, -0.8], fov: 44})],
 		[4.6, pair(me.a, ak.a, {from: [0.4, -2.8, -0.6], to: [0.7, -3.2, -0.4], fov: 42})],
 		[TT - 0.2, fixed(c0.clone().add(v3(2.4, 0.9, 1.6)), c0.clone().add(v3(2.1, 1.0, 1.3)), c0.clone().add(v3(0, 1.2, 0)), c0.clone().add(v3(0, 1.4, 0)), 44)],
-		[8.2, actor(ak.a, [2.6, 0.6, -0.4], [2.2, 0.5, -0.3], 38)],
+		[8.2, actor(ak.a, [1.7, -1.6, -0.9], [1.5, -1.5, -0.8], 40)],
 	]);
 	return scene('totem', LEN, b, {shots, mood: (t) => WAR(t), flights: [totem]});
 })();
@@ -262,7 +361,7 @@ const sSlam = (() => {
 	const M = me.a;
 	const A = ak.a;
 	const shots = cuts(b, LEN, [
-		[0, pair(M, A, {from: [-2.3, 0.8, 0.4], to: [-2.1, 0.9, 0.35], lookK: 0.85, fov: 40})],
+		[0, pair(M, A, {from: [-3.2, 1.35, 0.55], to: [-3.0, 1.45, 0.5], lookK: 0.85, fov: 38})],
 		[mj.tBurst, fn((s) => cam(chestAt(M, s).add(v3(0.8, -0.6, -1.6)), chestAt(A, s), 52))],
 		[tS - 0.1, pair(M, A, {from: [0.2, -3.6, -0.5], to: [0.5, -4.2, -0.3], fov: 46})],
 		[tS + 1.4, fn((s) => cam(LIE_AT.clone().add(v3(2.4, 0.35, -0.6)), chestAt(M, s).lerp(chestAt(A, s), 0.25), 42))],
@@ -271,6 +370,8 @@ const sSlam = (() => {
 })();
 
 // ------------------------------------------------------------------ 5. Глазами 1DEX1: Нефор закрывает собой (3:55–4:08)
+// где лежит выбитый меч 1DEX1: задаётся в сцене от первого лица (куда он посмотрит)
+const SWORD_HOLDER = LIE_AT.clone().add(v3(-2.0, 0, 0.5));
 const POV_PLAN: PovPlan = {
 	lids: [
 		[0, 1],
@@ -289,23 +390,23 @@ const POV_PLAN: PovPlan = {
 	],
 	blur: [
 		[0, 16],
-		[1.3, 6],
-		[2.4, 3.5],
-		[3.4, 4.5],
-		[4.6, 3],
-		[4.75, 10],
-		[5.6, 4],
-		[7.5, 5],
-		[8.6, 9],
+		[1.3, 5],
+		[2.4, 2.2],
+		[3.4, 2.4],
+		[4.6, 1.6],
+		[4.75, 9],
+		[5.6, 2.4],
+		[7.5, 3.2],
+		[8.6, 8],
 		[9.4, 14],
 	],
 	dark: [
 		[0, 1],
-		[1.5, 0.55],
-		[4.6, 0.5],
-		[4.8, 0.85],
-		[6.0, 0.6],
-		[8.5, 0.8],
+		[1.5, 0.45],
+		[4.6, 0.38],
+		[4.8, 0.8],
+		[6.0, 0.45],
+		[8.5, 0.75],
 		[9.5, 1],
 	],
 	hurt: [0.05],
@@ -320,22 +421,27 @@ const sPov = (() => {
 	const me = st.add('me', LIE_AT, SOUTH, LIE);
 	me.a.swaps = [{t: -10, right: null}];
 	// меч лежит в снегу справа: не дотянуться (держатель невидим)
-	const holder = st.add('me', LIE_AT.clone().add(v3(-2.0, 0, 0.5)), WEST);
+	const holder = st.add('me', SWORD_HOLDER, WEST);
 	holder.a.drop = {t: -5};
 	const ak = st.add('akvych', v3(0.5, 0, -6.3), NORTH, GUARD_HEAVY);
 	const nef = st.add('nefor', v3(7, 0, -7.5), WEST);
 	// голова и рука 1DEX1: тянется к мечу справа, потом — к Нефору
-	const reachR: FPose = {...LIE, hy: -0.7, hp: 0.3, aRf: 0.5, aRo: 1.45, eR: 0.05};
-	me.key(1.2, LIE)
-		.key(2.1, {...LIE, hy: -0.7, hp: 0.3}, 'io')
-		.key(2.6, reachR, 'out');
-	me.key(2.8, {...reachR, aRo: 1.5, aRf: 0.45})
-		.key(3.0, reachR)
-		.key(3.15, {...reachR, aRo: 1.5});
-	me.key(3.6, {...LIE, aRo: 1.1, aRf: 0.15}, 'io');
+	// сначала только небо и снег; потом щекой к снегу — меч в двух блоках, рука не достаёт;
+	// моргнул — и уже смотрит к ногам: Аквыч с поднятой булавой
+	const sky: FPose = {...LIE, hp: 0.2};
+	const reachR: FPose = {...LIE, hy: -1.3, hp: 0.12, aRf: 0.1, aRo: 1.45, eR: 0.05};
+	const feet: FPose = {...LIE, hp: 1.0, hy: -0.08};
+	me.a.keys[0].p = sky;
+	me.key(1.2, sky)
+		.key(2.2, {...sky, hy: -1.3, hp: 0.12}, 'io')
+		.key(2.7, reachR, 'out');
+	me.key(2.9, {...reachR, aRo: 1.53, aRf: 0.03})
+		.key(3.1, reachR)
+		.key(3.3, {...reachR, aRo: 1.53, aRf: 0.03});
+	me.key(3.85, {...feet, aRo: 1.1, aRf: 0.15}, 'io');
 	me.hold(6.3);
-	me.key(7.0, {...LIE, hp: 0.65, hy: 0.15}, 'io').key(7.8, {...LIE, hp: 0.65, hy: 0.15, aRf: 0.95, aRo: 0.5, eR: 0.15}, 'out');
-	me.key(8.3, {...LIE, hp: 0.65, hy: 0.15, aRf: 0.9, aRo: 0.55, eR: 0.2}).key(9.2, {...LIE, hp: 0.6, hy: 0.1, aRf: 0.5, aRo: 0.8, eR: 0.3}, 'io');
+	me.key(7.0, {...feet, hp: 1.12, hy: 0.08}, 'io').key(7.8, {...feet, hp: 1.12, hy: 0.08, aRf: 0.95, aRo: 0.5, eR: 0.15}, 'out');
+	me.key(8.3, {...feet, hp: 1.12, hy: 0.08, aRf: 0.9, aRo: 0.55, eR: 0.2}).key(9.2, {...feet, hp: 0.9, hy: 0.05, aRf: 0.5, aRo: 0.8, eR: 0.3}, 'io');
 	// Аквыч медленно заносит булаву
 	ak.key(0.6, GUARD_HEAVY).key(3.0, MACE_UP, 'io').hold(4.45).key(4.72, MACE_SLAM, 'in').hold(5.4).key(6.6, GUARD_HEAVY, 'io');
 	// Нефор вбегает и встаёт между
@@ -370,6 +476,9 @@ const sPov = (() => {
 	const F = b.clock.F;
 	const M = me.a;
 	const N = nef.a;
+	// меч — ровно туда, куда повернётся голова: в двух блоках, чуть ближе к ногам
+	const e0 = v3(0, 4.4, 4.3).applyMatrix4(matsAt(M, 2.75).head);
+	SWORD_HOLDER.set(e0.x - 1.6, 0, e0.z + 0.85);
 	// камера в глазах: следует за поворотами головы
 	const eyes = fn((s) => {
 		const h = matsAt(M, s).head;
@@ -386,11 +495,21 @@ const sPov = (() => {
 		[POV_PLAN.end, fixed(v3(4.4, 0.55, -8.0), v3(3.6, 0.5, -8.2), v3(0.5, 0.35, -8.3), v3(0.5, 0.3, -8.3), 38)],
 	]);
 	const Over: React.FC<OverlayProps> = ({t}) => <PovOverlay plan={POV_PLAN} t={t} />;
+	// тёплый свет у глаз: лица над ним читаются на фоне красного неба
+	const Lamp: React.FC<FxProps> = ({t}) => {
+		const h = matsAt(M, t).head;
+		const eye = v3(0, 4.4, 4.3).applyMatrix4(h);
+		const fwd = v3(0, 0, 1).transformDirection(h);
+		const p = eye.addScaledVector(fwd, 0.6).add(v3(0, 0.25, 0));
+		const on = t < POV_PLAN.end ? sm(3.45, 3.9, t) : 0;
+		return <pointLight position={p.toArray()} color="#ffd8c4" intensity={11 * on} distance={8} decay={1.4} />;
+	};
 	return scene('pov', LEN, b, {
 		shots,
+		fx: Lamp,
 		mood: (t) => WAR(t),
 		overlay: Over,
-		headless: (a, t) => a === M && t < POV_PLAN.end - 0.01,
+		headless: (a, t) => (a === M && t < POV_PLAN.end - 0.01 ? 'arm' : false),
 		hide: (_id, t, a) => a === holder.a || (a === N && t < 3.45),
 		filter: (t) => povFilter(POV_PLAN, t),
 		audio: (ft) => ({muffle: 1 - sm(F(9.0), F(POV_PLAN.end), ft), gain: 1 - 0.8 * sm(F(8.6), F(9.1), ft) + 0.8 * sm(F(POV_PLAN.end), F(POV_PLAN.end) + 0.8, ft)}),
@@ -411,7 +530,7 @@ const sScythe = (() => {
 	nef.a.drop = {t: -5, until: 3.6};
 	const ak = st.add('akvych', v3(0.5, 0, -4.6), NORTH, GUARD_HEAVY);
 	breathe(ak, 0, LEN, 2);
-	const holder = st.add('me', LIE_AT.clone().add(v3(-2.0, 0, 0.5)), WEST);
+	const holder = st.add('me', SWORD_HOLDER.clone(), WEST);
 	holder.a.drop = {t: -5};
 	me.hold(0.8).key(1.9, at0(KNEEL), 'io').hold(2.4);
 	me.step(0.7);
@@ -431,9 +550,9 @@ const sScythe = (() => {
 	const b = st.build(LEN);
 	const shots = cuts(b, LEN, [
 		[0, fixed(v3(3.6, 0.5, -9.6), v3(3.4, 0.55, -9.4), v3(0.5, 0.6, -8.8), v3(0.5, 0.8, -8.6), 42)],
-		[2.0, fixed(NEF_AT.clone().add(v3(1.3, 0.7, -1.4)), NEF_AT.clone().add(v3(1.1, 0.8, -1.3)), NEF_AT.clone().add(v3(0, 0.3, -0.6)), NEF_AT.clone().add(v3(0, 0.6, -0.9)), 38)],
+		[2.0, fixed(v3(1.3, 0.75, -6.2), v3(1.15, 0.8, -6.35), v3(0.55, 0.55, -8.0), v3(0.55, 0.78, -8.1), 40)],
 		[3.8, fixed(v3(1.6, 2.0, -3.2), v3(1.4, 2.1, -3.0), v3(0.5, 1.4, -9.0), v3(0.5, 1.5, -9.0), 44)],
-		[5.6, fixed(v3(-1.5, 0.45, -6.8), v3(-1.2, 0.5, -6.6), v3(0.5, 1.9, -10), v3(0.5, 2.0, -10), 46)],
+		[5.6, fixed(v3(-2.6, 0.5, -5.6), v3(-2.3, 0.55, -5.5), v3(0.3, 1.7, -9.2), v3(0.3, 1.8, -9.2), 40)],
 	]);
 	return scene('scythe', LEN, b, {shots, mood: (t) => WAR(t, {snow: 0.9}), hide: (_id, _t, a) => a === holder.a});
 })();
@@ -536,15 +655,18 @@ const sDawn = (() => {
 		p.a.drop = {t: -10, stick: true};
 		return p.a;
 	});
-	// коса Нефора у постамента
-	const scythe = st.add('nefor', v3(2.4, 0, -10.6), SOUTH);
+	// коса Нефора воткнута у ступеней, прямо перед 1DEX1
+	const scythe = st.add('nefor', v3(-0.4, 0, -11.3), SOUTH);
 	scythe.a.drop = {t: -10, stick: true};
 	ghosts.push(scythe.a);
 	const b = st.build(LEN);
 	const shots = cuts(b, LEN, [
-		[0, fixed(v3(-5, 0.45, 12), v3(-4, 0.5, 16), v3(0, 1.6, 60), v3(0, 2.2, 60), 44)],
-		[8, fixed(v3(3.6, 0.7, -8.6), v3(3.2, 0.75, -9.0), v3(2.4, 0.6, -10.6), v3(1.6, 1.2, -11.6), 40)],
-		[14.5, fixed(v3(0.5, 2.2, -7), v3(0, 26, 14), v3(0, 1.6, -12.5), v3(0, 4, 60), 46)],
+		// у самой земли мимо воткнутого оружия — к рассвету
+		[0, fixed(v3(2.8, 0.4, -6.4), v3(3.4, 0.5, -1.6), v3(12, 1.4, 40), v3(14, 1.8, 40), 44)],
+		// коса Нефора — и над ней трое выживших
+		[7, fixed(v3(0.9, 0.85, -8.6), v3(0.5, 1.15, -9.1), v3(-0.4, 0.7, -11.3), v3(-0.4, 2.3, -12.6), 40)],
+		// отъезд: лица, за ними ПК и собранный логотип HolyWorld
+		[13.5, fixed(v3(0.4, 1.9, -7.6), v3(0.9, 6.0, -1.0), v3(-0.3, 2.3, -13), v3(-0.3, 4.6, -17), 42)],
 	]);
 	const Fade: React.FC<OverlayProps> = ({t}) => {
 		const k = sm(19.5, 22.6, t);
