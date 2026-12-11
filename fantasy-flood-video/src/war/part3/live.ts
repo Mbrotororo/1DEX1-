@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {DODGE, FALL_BACK, FALL_FWD, FALL_SIDE, HURT, KNEEL, PIERCED, RUN_A, RUN_B, SLASH_H, WIND_H, at} from '../anim';
+import {CROUCH, DODGE, FALL_BACK, FALL_FWD, FALL_SIDE, GUARD_HEAVY, HURT, KNEEL, LAUNCH, MACE_SLAM, MACE_UP, PIERCED, RUN_A, RUN_B, SLASH_H, TUCK, WIND_H, at, sample, type Key} from '../anim';
 import {Puppet, Stage, faceTo, v3, type Fall, type Style} from '../film/kit';
 import {P, type FPose} from '../rig';
 import type {FighterDef} from '../roster';
@@ -461,6 +461,101 @@ export class LiveStage extends Stage {
 		for (let i = 1; i <= steps; i++) {
 			placeLocal(a, ah.clone().addScaledVector(ad, (keep * i) / steps));
 			a.key(t0 + 0.2 + ((tp - t0) * i) / steps, i % 2 ? {...a.guard, lRf: a.guard.lRf + 0.3, lLf: a.guard.lLf - 0.25} : a.guard, 'io');
+		}
+		return this;
+	}
+
+	// ------------------------------------------------------------------ булава с крыши
+	// p стоит на крыше в точке roof (мировая, с высотой) и в t0 прыгает вниз —
+	// туда, где кукла стоит по своим ключам (обычно её pos). Без сальто: присел,
+	// оттолкнулся, в верхней точке занёс булаву, падает и бьёт в землю. Ударная
+	// волна — вихри и снег; кого раскидать, решает вызывающий (blast).
+	roofSlam(p: Puppet, t0: number, roof: THREE.Vector3, o: {up?: number; g?: number; slow?: number} = {}) {
+		const land = p.spot();
+		const lf = roof.clone().sub(p.a.pos).setY(0).applyAxisAngle(Y, -p.a.facing);
+		const ll = land.clone().sub(p.a.pos).setY(0).applyAxisAngle(Y, -p.a.facing);
+		const y0 = roof.y;
+		const g = o.g ?? 24;
+		const up = o.up ?? 1.6;
+		const v = Math.sqrt(2 * g * up);
+		const T = v / g + Math.sqrt((2 * (y0 + up)) / g);
+		const onRoof = (f: FPose) => ({...f, x: lf.x + f.x, y: y0, z: lf.z + f.z});
+		p.a.keys = [{t: 0, p: onRoof(GUARD_HEAVY)}];
+		p.x = 0;
+		p.z = 0;
+		p.a.keys.push({t: t0 - 0.4, p: onRoof(GUARD_HEAVY)});
+		p.a.keys.push({t: t0, p: onRoof(CROUCH), e: 'io'});
+		// поза в полёте: струна — группировка — булава над головой — удар
+		const ta = v / g;
+		const pk: Key[] = [
+			{t: 0, p: CROUCH},
+			{t: 0.1, p: LAUNCH, e: 'out'},
+			{t: 0.26, p: TUCK},
+			{t: ta + 0.05, p: TUCK},
+			{t: ta + 0.25, p: MACE_UP},
+			{t: T - 0.1, p: MACE_UP},
+			{t: T, p: MACE_SLAM, e: 'in'},
+		];
+		for (let s = 1 / 30; s < T + 1e-6; s += 1 / 30) {
+			const k = Math.min(1, s / T);
+			const base = sample(pk, Math.min(s, T));
+			const y = Math.max(0, y0 + v * s - 0.5 * g * s * s);
+			// корпус чуть вперёд, к цели; у земли выпрямляется для удара
+			const pitch = base.pitch + 0.35 * Math.sin(Math.PI * k);
+			p.a.keys.push({t: t0 + s, p: {...base, x: lf.x + (ll.x - lf.x) * k, y, z: lf.z + (ll.z - lf.z) * k, pitch}, e: 'lin'});
+		}
+		const tS = t0 + T;
+		p.x = ll.x;
+		p.z = ll.z;
+		p.a.keys.push({t: tS + 0.01, p: at(MACE_SLAM, {x: ll.x, z: ll.z})});
+		p.a.keys.push({t: tS + 0.35, p: at(MACE_SLAM, {x: ll.x, z: ll.z + 0.04}), e: 'out'});
+		p.a.keys.push({t: tS + 1.1, p: at(GUARD_HEAVY, {x: ll.x, z: ll.z}), e: 'io'});
+		// ударная волна: большой вихрь, кольцо малых, снег во все стороны
+		const seed = Math.round(tS * 1000);
+		this.gusts.push({t: tS, pos: land.clone().setY(0.4), size: 4.2, seed});
+		for (let i = 0; i < 8; i++) {
+			const ang = (i / 8) * Math.PI * 2 + 0.3;
+			this.gusts.push({t: tS + 0.03 + 0.02 * i, pos: land.clone().add(v3(Math.cos(ang) * 1.6, 0.3 + 0.15 * (i % 3), Math.sin(ang) * 1.6)), size: 1.1, small: true, seed: seed + i + 1});
+		}
+		this.burst(() => [{t: tS, pos: land.clone().setY(0.05), dir: v3(0, 1, 0), kind: 'smash', power: 1.8, seed: 7000 + this.k++}]);
+		this.sound(t0, pick('step/snow', 4, this.k++), 0.6);
+		this.sound(t0 + ta, 'item/mace/smash_air3', 0.8);
+		this.sound(tS, 'item/mace/smash_ground_heavy', 1);
+		this.sound(tS, 'entity/wind_charge/wind_burst3', 0.9);
+		this.sound(tS, 'entity/player/attack/crit2', 0.8);
+		this.sound(tS + 0.05, pick('dig/snow', 4, this.k++), 0.9);
+		if (o.slow) this.slow(tS - 0.1, o.slow, 0.2);
+		return {tSmash: tS, land};
+	}
+
+	// ударная волна из from отбрасывает p: заранее повернулся к удару (смотрит
+	// вверх на летящего), отлетает назад; die — не встаёт
+	blast(p: Puppet, t: number, from: THREE.Vector3, o: {dist?: number; die?: boolean; up?: number; look?: Puppet} = {}) {
+		const here = p.spot();
+		const away = here.clone().sub(from).setY(0);
+		if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
+		away.normalize();
+		const d = o.dist ?? 2.6;
+		this.track(p, t - 0.5, from);
+		if (o.look) this.watch(p, t - 0.75, o.look);
+		p.hold(t);
+		p.hit(t);
+		placeLocal(p, here.clone().addScaledVector(away, d * 0.55));
+		p.key(t + 0.22, {...HURT, air: 1, y: o.up ?? 0.75, pitch: -0.55, lean: -0.5}, 'out');
+		placeLocal(p, here.clone().addScaledVector(away, d));
+		p.key(t + 0.6, FALL_BACK, 'in');
+		this.shove(p, t, Math.atan2(away.x, away.z), 1.2);
+		this.bleed(p, t, 0.3);
+		this.sound(t + 0.6, 'damage/fallbig', 0.6);
+		this.sound(t + 0.6, pick('dig/snow', 4, this.k++), 0.7);
+		if (o.die) {
+			p.a.deadAt = t;
+			p.a.drop = {t: t + 0.1};
+		} else {
+			// очухался: на колено, встал
+			p.key(t + 1.4, FALL_BACK);
+			p.key(t + 2.0, KNEEL, 'io');
+			p.key(t + 2.6, p.guard, 'io');
 		}
 		return this;
 	}
