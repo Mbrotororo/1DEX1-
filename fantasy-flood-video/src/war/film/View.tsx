@@ -16,6 +16,7 @@ import {eyesAt} from '../face';
 import {Gore, withoutSevered} from '../Gore';
 import {SpawnField} from '../part3/SpawnField';
 import {Spawn3Field} from '../part3/Spawn3';
+import {Frost} from '../part3/Frost';
 import {isOff} from '../sever';
 import {Flyers, LOGO_TL, Lightning, pcAt} from './fx';
 import type {SceneDef} from './scene';
@@ -96,6 +97,7 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 					</React.Fragment>
 				);
 			})}
+			{def.world === 'spawn3' ? <Frost actors={def.actors} len={def.len} t={t} /> : null}
 			<Wind gusts={def.gusts} charges={def.charges} t={t} assets={assets} />
 			<Sparks bursts={def.bursts} t={t} snowTex={assets.snowTex} />
 			<FlashLights bursts={def.bursts} t={t} />

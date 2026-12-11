@@ -31,9 +31,9 @@ const inPlaza = (x: number, z: number, grow = 0) => {
 	return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) <= PLAZA.r;
 };
 
-type Ground = 'snow' | 'packed' | 'brick' | 'dark' | 'plank' | 'gold';
+export type Ground = 'snow' | 'packed' | 'brick' | 'dark' | 'plank' | 'gold';
 
-const groundAt = (x: number, z: number): Ground => {
+export const groundAt = (x: number, z: number): Ground => {
 	const r = Math.hypot(x + 0.5, z + 0.5);
 	// круг в центре: золотое кольцо, тёмный камень, светлый центр
 	if (r < 2.2) return 'gold';

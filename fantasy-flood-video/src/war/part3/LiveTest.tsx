@@ -6,7 +6,7 @@ import {useWarAssets} from '../assets';
 import {Sfx} from '../Sfx';
 import {SceneView} from '../film/View';
 import {scene} from '../film/scene';
-import {cam, cuts, fixed, fn, goTo} from '../film/common';
+import {cam, cuts, fn, goTo} from '../film/common';
 import {v3} from '../film/kit';
 import {DAY, END_T} from '../part2/common';
 import type {FighterDef} from '../roster';
@@ -99,7 +99,7 @@ const build = () => {
 	st.face(h1, 14.2, nx);
 	h1.key(14.6, {...h1.guard, lean: 0.25}, 'io').hold(16);
 
-	return {b: st.build(LEN), h1, f1, h5, f2, f5, nx, BEHEAD, ARM};
+	return {b: st.build(LEN), h1, f1, h2, f3, h4, f7, h5, f2, h6, f6, h7, f5, nx, BEHEAD, ARM};
 };
 
 const S = build();
@@ -115,13 +115,19 @@ export const LIVE_SCENE = scene('p3-live', LEN, B, {
 	frozenT: END_T,
 	world: 'spawn3',
 	shots: cuts(B, LEN, [
-		// общий план с юга: бой на площади, за ним — HOLY WORLD над горами
-		[0, fixed(v3(9, 2.8, 17), v3(6, 2.5, 15.5), v3(-1, 1.6, -4), v3(-1, 1.6, -4), 44)],
-		[3.2, calmPair(S.h1.a, S.f1.a, {from: [0.3, 5.4, 0.8], to: [0.5, 4.8, 0.65], fov: 34})],
+		// как в первой и второй частях: крупно одна пара, за ней — немного площади.
+		// Камера низко (чуть ниже груди) и южнее пары, смотрит на север.
+		[0, calmPair(S.h1.a, S.f1.a, {from: [-1.5, 4.2, -0.3], to: [0.4, 3.8, -0.4], fov: 46})],
+		[1.7, calmPair(S.h2.a, S.f3.a, {from: [-0.6, 3.6, -0.45], to: [0.6, 3.4, -0.5], fov: 44})],
+		// из-за плеча нашего на Blaze
+		[3.0, calmPair(S.h1.a, S.f1.a, {from: [-3.6, 1.75, 0.55], to: [-3.4, 1.85, 0.5], fov: 34, lookK: 0.75})],
+		[4.5, calmPair(S.h6.a, S.f6.a, {from: [0.3, 3.6, -0.45], to: [-0.3, 3.4, -0.5], fov: 44})],
+		// FunTime с косой крутится и падает
+		[5.3, calmPair(S.h2.a, S.f3.a, {from: [0.5, 3.6, -0.3], to: [0.3, 3.4, -0.25], fov: 44, lookK: 0.6})],
 		// три четверти на лицо нашего: глаза следят за Blaze, моргает
-		[5.6, calmPair(S.h1.a, S.f1.a, {from: [1.7, 2.9, 0.35], to: [1.5, 2.6, 0.3], fov: 28, lookK: 0.2, lookY: 0.3})],
-		[7.5, calmPair(S.h5.a, S.f2.a, {from: [0.3, 3.8, 0.45], to: [0.1, 3.4, 0.35], fov: 34, lookK: 0.6})],
-		[8.9, calmPair(S.h1.a, S.f1.a, {from: [-0.6, 4.0, 0.5], to: [-0.3, 3.6, 0.4], fov: 32})],
+		[6.6, calmPair(S.h1.a, S.f1.a, {from: [1.7, 2.9, 0.35], to: [1.5, 2.6, 0.3], fov: 30, lookK: 0.2, lookY: 0.3})],
+		[7.6, calmPair(S.h5.a, S.f2.a, {from: [0.3, 3.5, -0.3], to: [0.1, 3.3, -0.35], fov: 44, lookK: 0.6})],
+		[8.9, calmPair(S.h1.a, S.f1.a, {from: [-0.6, 3.2, -0.3], to: [-0.3, 2.9, -0.35], fov: 44})],
 		[S.BEHEAD - 0.5, calmPair(S.h1.a, S.f1.a, {from: [0.6, 3.5, -0.2], to: [1.1, 3.9, 0.15], fov: 34, lookK: 0.6, lookY: 0.2})],
 		// голова в снегу, за ней — тело падает на колени
 		[
@@ -146,10 +152,13 @@ export const LIVE_SCENE = scene('p3-live', LEN, B, {
 				);
 			}),
 		],
-		[12.7, fixed(v3(-9, 5.5, 18), v3(-7, 5.0, 17), v3(1, 0.8, -2), v3(1.5, 0.8, -3), 46)],
+		// Joker улетает от удара
+		[12.25, calmPair(S.h7.a, S.f5.a, {from: [0.4, 3.4, -0.3], to: [0.9, 3.9, -0.1], fov: 46, lookK: 0.6})],
+		// Psycho держится за рану и падает
+		[13.35, calmPair(S.h4.a, S.f7.a, {from: [0.3, 3.5, -0.4], to: [-0.2, 3.3, -0.45], fov: 44, lookK: 0.6})],
 		// наш поворачивает голову к бегущему с севера
 		[
-			14.1,
+			14.45,
 			fn((s, k) => {
 				// с юго-востока: наш в три четверти лицом, за ним слева прибегает FunTime,
 				// внизу — тело Blaze
