@@ -10,6 +10,7 @@ import {MOVIE_FRAMES, WarMovie} from './war/film/Movie';
 import {P2_FRAMES, Part2Movie} from './war/part2/Part2Movie';
 import {ARMY_PREVIEW_FRAMES, WarArmy3} from './war/part3/ArmyPreview';
 import {LIVE_FPS, LIVE_FRAMES, LIVE_H, LIVE_W, WarLive3} from './war/part3/LiveTest';
+import {MOVES_FRAMES, WarMoves3} from './war/part3/MovesTest';
 import {THUMB_H, THUMB_W, WarThumb} from './war/thumb/Thumb';
 import {INTRO_FRAMES, IntroMovie} from './war/intro/IntroMovie';
 import {DURATION_S, FPS, HEIGHT, WIDTH} from './lib/timeline';
@@ -27,6 +28,7 @@ export const RemotionRoot: React.FC = () => {
 			<Composition id="WarField" component={WarField} durationInFrames={30} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarArmy3" component={WarArmy3} durationInFrames={ARMY_PREVIEW_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarLive3" component={WarLive3} durationInFrames={LIVE_FRAMES} fps={LIVE_FPS} width={LIVE_W} height={LIVE_H} />
+			<Composition id="WarMoves3" component={WarMoves3} durationInFrames={MOVES_FRAMES} fps={LIVE_FPS} width={LIVE_W} height={LIVE_H} />
 			<Still id="WarThumb" component={WarThumb} width={THUMB_W} height={THUMB_H} />
 			<Composition id="WarLineup" component={WarLineup} durationInFrames={20} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 		</>

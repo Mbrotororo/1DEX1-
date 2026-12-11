@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import {DODGE, FALL_BACK, FALL_FWD, FALL_SIDE, HURT, KNEEL, PIERCED, SLASH_H, WIND_H, at} from '../anim';
+import {DODGE, FALL_BACK, FALL_FWD, FALL_SIDE, HURT, KNEEL, PIERCED, RUN_A, RUN_B, SLASH_H, WIND_H, at} from '../anim';
 import {Puppet, Stage, faceTo, v3, type Fall, type Style} from '../film/kit';
 import {P, type FPose} from '../rig';
 import type {FighterDef} from '../roster';
 import {looseAt, stumpOnBody, stumpOnPart, type SeverPart} from '../sever';
-import {chestAt, rootAt, type Actor} from '../stage';
+import {chestAt, clashBurst, droppedAt, rootAt, type Actor} from '../stage';
 import {EYE_Y, type LookTarget} from '../vivid';
 
 // Постановка «живого» боя третьей части. Поверх обычной сцены:
@@ -42,6 +42,60 @@ const SLACK: FPose = P({lRf: 0.1, kR: 0.25, lLf: -0.05, kL: 0.2, lRo: 0.1, lLo: 
 const HOLD_STUMP = {
 	R: P({lRf: 0.3, kR: 0.55, lLf: -0.3, kL: 0.45, lRo: 0.1, lLo: 0.12, lean: 0.35, twist: -0.35, hp: 0.3, hy: -0.6, aRf: 0, aRo: 0.2, eR: 0, wpR: 1.2, aLf: 1.2, aLo: -0.75, eL: 1.55, wpL: 1.2}),
 	L: P({lRf: 0.3, kR: 0.45, lLf: -0.3, kL: 0.55, lRo: 0.12, lLo: 0.1, lean: 0.35, twist: 0.35, hp: 0.3, hy: 0.6, aRf: 1.2, aRo: -0.75, eR: 1.55, wpR: 1.2, aLf: 0, aLo: 0.2, eL: 0, wpL: 1.2}),
+};
+
+// оружие выбито: рука отлетает вверх, кисть пустая
+const FLUNG: FPose = P({
+	lRf: 0.45,
+	kR: 0.45,
+	lRo: 0.12,
+	lLf: -0.15,
+	kL: 0.3,
+	lLo: 0.16,
+	lean: -0.35,
+	twist: 0.3,
+	hp: -0.3,
+	hy: 0.15,
+	aRf: 2.5,
+	aRo: 0.55,
+	eR: 0.25,
+	wpR: 1.2,
+	aLf: 0.5,
+	aLo: 0.7,
+	eL: 0.5,
+	wpL: 1.6,
+});
+// без оружия: кулаки у лица
+const FISTS: FPose = P({
+	lRf: 0.25,
+	kR: 0.35,
+	lRo: 0.12,
+	lLf: -0.2,
+	kL: 0.3,
+	lLo: 0.16,
+	lean: 0.12,
+	twist: 0.15,
+	hy: -0.1,
+	aRf: 1.0,
+	aRo: 0.15,
+	eR: 1.75,
+	wpR: 1.5,
+	aLf: 0.9,
+	aLo: 0.2,
+	eL: 1.8,
+	wpL: 1.4,
+});
+// присел и тянется правой к рукояти в снегу
+const PICK: FPose = P({lRf: 0.8, kR: 1.25, lRo: 0.1, lLf: 0.15, kL: 1.0, lLo: 0.12, lean: 0.45, hp: 0.3, aRf: 1.15, aRo: 0.05, eR: 0.1, wpR: 1.5, aLf: 0.25, aLo: 0.35, eL: 0.6, wpL: 1.4});
+
+// где кисть в позе PICK относительно ног: [вперёд, вправо]
+const PICK_REACH = [0.8, 0.43];
+const Y = new THREE.Vector3(0, 1, 0);
+// поставить куклу в мировую точку (сдвиг в осях её исходного разворота)
+const placeLocal = (p: Puppet, w: THREE.Vector3) => {
+	const v = w.clone().sub(p.a.pos).setY(0).applyAxisAngle(Y, -p.a.facing);
+	p.x = v.x;
+	p.z = v.z;
 };
 
 export class LiveStage extends Stage {
@@ -319,6 +373,96 @@ export class LiveStage extends Stage {
 		this.shake(t, 0.9);
 		if (o.slow) this.slow(t - 0.12, o.slow, 0.18);
 		if (o.die) this.die(b, o.dieAt ?? t + 1.1, o.die);
+	}
+
+	// ------------------------------------------------------------------ обезоружить
+	// a снизу вверх бьёт по клинку b: оружие, крутясь, взлетает и втыкается в снег
+	// за спиной b сбоку (side: 1 — слева от b, -1 — справа). b провожает его глазами.
+	// Возвращает точку, куда оно воткнётся.
+	disarm(a: Puppet, b: Puppet, t: number, o: {side?: 1 | -1; dist?: number; slow?: number} = {}) {
+		a.key(t - 0.36, a.guard);
+		a.key(t - 0.24, {...WIND_H, aRf: 0.15, eR: 0.45, lean: 0.35});
+		a.step(0.25);
+		a.key(t, {...SLASH_H, aRf: 2.2, eR: 0.35, lean: -0.15, hp: -0.2}, 'in');
+		a.key(t + 0.55, a.guard, 'io');
+		b.key(t - 0.04, b.guard);
+		b.step(-0.35);
+		b.key(t + 0.18, FLUNG, 'out');
+		b.key(t + 0.75, FISTS, 'io');
+		const fwd = new THREE.Vector3(Math.sin(b.a.facing), 0, Math.cos(b.a.facing));
+		const left = new THREE.Vector3(fwd.z, 0, -fwd.x);
+		const d = o.dist ?? 3.2;
+		const to = b
+			.spot()
+			.addScaledVector(fwd, -0.55 * d)
+			.addScaledVector(left, (o.side ?? 1) * 0.8 * d);
+		b.a.drop = {t: t + 0.03, stick: true, to, up: 5.4, spin: 15};
+		this.burst(() => clashBurst(a.a, b.a, t, 1.3));
+		this.sound(t - 0.06, pick('entity/player/attack/sweep', 7, this.k++), 0.6);
+		this.sound(t, pick('entity/player/attack/knockback', 4, this.k++), 1);
+		this.sound(t, pick('block/chain/break', 4, this.k++), 0.8, 1.2);
+		// падение: звук втыкания там, где клинок остановился
+		this.defer(() => {
+			let prev = droppedAt(b.a, t + 0.05);
+			for (let tt = t + 0.1; tt < t + 3 && prev; tt += 0.02) {
+				const m = droppedAt(b.a, tt);
+				if (!m) break;
+				const y0 = new THREE.Vector3().setFromMatrixPosition(prev).y;
+				const y1 = new THREE.Vector3().setFromMatrixPosition(m).y;
+				if (Math.abs(y1 - y0) < 1e-6 && tt > t + 0.3) {
+					this.sound(tt, pick('item/trident/ground_impact', 4, this.k++), 0.9);
+					this.sound(tt, pick('dig/snow', 4, this.k++), 0.8);
+					break;
+				}
+				prev = m;
+			}
+		});
+		// глаза за летящим клинком
+		this.watch(b, t + 0.08, (tt) => {
+			const m = droppedAt(b.a, tt);
+			return m ? new THREE.Vector3().setFromMatrixPosition(m) : to;
+		});
+		this.watch(b, t + 1.0, a);
+		if (o.slow) this.slow(t - 0.1, o.slow, 0.2);
+		return to;
+	}
+
+	// b бежит к выбитому оружию (с t0), к tp присел и поднял; a идёт следом
+	pickUp(b: Puppet, a: Puppet, t0: number, tp: number) {
+		const to = b.a.drop?.to;
+		if (!to) return this;
+		const here = b.spot();
+		const dir = to.clone().sub(here).setY(0);
+		dir.normalize();
+		const left = new THREE.Vector3(dir.z, 0, -dir.x);
+		// правая кисть — на рукояти: тело левее клинка и не доходя до него,
+		// корпус смотрит вдоль пути (на точку за клинком), глаза — на рукоять
+		const stand = to.clone().addScaledVector(dir, -PICK_REACH[0]).addScaledVector(left, PICK_REACH[1]);
+		const run = Math.max(1, Math.round((tp - 0.3 - t0) / 0.2));
+		this.track(b, t0, stand.clone().addScaledVector(dir, 3)).watch(b, t0, to.clone().setY(0.9));
+		b.key(t0, FISTS);
+		for (let i = 1; i <= run; i++) {
+			const k = i / run;
+			placeLocal(b, here.clone().lerp(stand, k));
+			b.key(t0 + (tp - 0.3 - t0) * k, i % 2 ? RUN_A : RUN_B, i === run ? 'out' : 'lin');
+		}
+		b.key(tp - 0.04, PICK, 'io');
+		b.a.drop!.until = tp;
+		this.sound(tp, 'random/pop', 0.6);
+		this.sound(tp, pick('dig/snow', 4, this.k++), 0.5);
+		b.key(tp + 0.4, b.guard, 'io');
+		this.face(b, tp + 0.15, a);
+		// a не торопясь идёт следом и встаёт в паре шагов
+		const ah = a.spot();
+		const ad = stand.clone().sub(ah).setY(0);
+		const keep = Math.max(0, ad.length() - 2.5);
+		ad.normalize();
+		const steps = 3;
+		for (let i = 1; i <= steps; i++) {
+			placeLocal(a, ah.clone().addScaledVector(ad, (keep * i) / steps));
+			a.key(t0 + 0.2 + ((tp - t0) * i) / steps, i % 2 ? {...a.guard, lRf: a.guard.lRf + 0.3, lLf: a.guard.lLf - 0.25} : a.guard, 'io');
+		}
+		return this;
 	}
 
 	// ------------------------------------------------------------------ схватка

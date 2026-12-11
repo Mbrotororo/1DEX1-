@@ -23,7 +23,8 @@ export type Actor = {
 	facing: number;
 	keys: Key[];
 	hits?: number[];
-	drop?: {t: number; stick?: boolean; until?: number};
+	// to/up/spin — выбили из руки: летит высоко, крутясь, и падает в точку to (третья часть)
+	drop?: {t: number; stick?: boolean; until?: number; to?: THREE.Vector3; up?: number; spin?: number};
 	path?: PathKey[];
 	swaps?: Swap[];
 	chute?: Chute; // прилетел из разлома на парашюте
@@ -279,27 +280,33 @@ export const droppedAt = (a: Actor, t: number): THREE.Matrix4 | null => {
 	const m0 = matsAt(a, td).handR.clone().multiply(spin);
 	const p0 = new THREE.Vector3().setFromMatrixPosition(m0);
 	const pPrev = new THREE.Vector3().setFromMatrixPosition(matsAt(a, td - 0.04).handR);
-	const v0 = p0
-		.clone()
-		.sub(pPrev)
-		.multiplyScalar(0.4 / 0.04)
-		.add(new THREE.Vector3(0, 1.1, 0));
 	const s = new THREE.Vector3();
 	const q0 = new THREE.Quaternion();
 	m0.decompose(new THREE.Vector3(), q0, s);
 	const stick = Boolean(a.drop.stick);
 	// воткнутое оружие стоит рукоятью вверх: кулак на этой высоте
 	const stuckY = stick ? (w.reach ?? w.length * (1 - w.grip)) * s.x * 0.62 : GROUND;
-	// первое касание снега
 	const h = Math.max(0, p0.y - stuckY);
-	const tl = (v0.y + Math.sqrt(v0.y * v0.y + 2 * GRAV * h)) / GRAV;
+	const to = a.drop.to;
+	const up = a.drop.up ?? 4;
+	// первое касание снега; выбитое — ровно в точку to
+	const tl = to ? (up + Math.sqrt(up * up + 2 * GRAV * h)) / GRAV : 0;
+	const v0 = to
+		? new THREE.Vector3((to.x - p0.x) / tl, up, (to.z - p0.z) / tl)
+		: p0
+				.clone()
+				.sub(pPrev)
+				.multiplyScalar(0.4 / 0.04)
+				.add(new THREE.Vector3(0, 1.1, 0));
+	const tLand = to ? tl : (v0.y + Math.sqrt(v0.y * v0.y + 2 * GRAV * h)) / GRAV;
+	const rate = a.drop.spin ?? 7.5;
 	const fly = (dt: number) => {
 		const p = p0.clone().addScaledVector(v0, dt);
 		p.y -= 0.5 * GRAV * dt * dt;
 		return p;
 	};
-	const tumble = (dt: number) => q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 7.5 * dt));
-	const qLand = tumble(tl);
+	const tumble = (dt: number) => q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), rate * dt));
+	const qLand = tumble(tLand);
 	// поза покоя: клинок вдоль земли по направлению падения, плоскостью вверх
 	const yAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(qLand).setY(0);
 	if (yAxis.lengthSq() < 1e-4) yAxis.copy(v0).setY(0);
@@ -318,18 +325,18 @@ export const droppedAt = (a: Actor, t: number): THREE.Matrix4 | null => {
 		rest = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAxis, up));
 	}
 	const age = t - td;
-	if (age <= tl) {
+	if (age <= tLand) {
 		// полёт; воткнуться оружие успевает развернуться остриём вниз
 		const q = tumble(age);
-		if (stick) q.slerp(rest, smooth((age - (tl - 0.25)) / 0.25));
+		if (stick) q.slerp(rest, smooth((age - (tLand - 0.25)) / 0.25));
 		return new THREE.Matrix4().compose(fly(age), q, s);
 	}
-	const land = fly(tl);
+	const land = fly(tLand);
 	if (stick) return new THREE.Matrix4().compose(land.setY(stuckY), rest, s);
 	// отскок: чуть вверх и вперёд, кувырок гаснет, предмет ложится
-	const vy = Math.max(0.7, 0.22 * Math.abs(v0.y - GRAV * tl));
+	const vy = Math.max(0.7, 0.22 * Math.abs(v0.y - GRAV * tLand));
 	const tb = (2 * vy) / GRAV;
-	const b = Math.min(age - tl, tb);
+	const b = Math.min(age - tLand, tb);
 	const pos = land.clone().add(new THREE.Vector3(v0.x * 0.35 * b, vy * b - 0.5 * GRAV * b * b, v0.z * 0.35 * b));
 	pos.y = Math.max(GROUND, pos.y);
 	const q = qLand.clone().slerp(rest, smooth(b / tb));
