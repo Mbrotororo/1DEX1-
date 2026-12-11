@@ -30,6 +30,8 @@ export const eyesOf =
 	};
 
 const pick = (base: string, n: number, i: number) => `${base}${(i % n) + 1}`;
+// оружие уже выбито к моменту t и ещё не поднято — второй раз ронять нечего
+const disarmed = (a: Actor, t: number) => Boolean(a.drop && a.drop.t <= t && (a.drop.until === undefined || a.drop.until > t));
 
 // схватился за горло / грудь
 const CLUTCH: FPose = P({lRf: 0.15, kR: 0.35, lLf: -0.1, kL: 0.3, lRo: 0.08, lLo: 0.08, lean: 0.3, hp: 0.35, aRf: 1.35, aRo: -0.3, eR: 1.95, wpR: 1.2, aLf: 1.3, aLo: -0.3, eL: 2.0, wpL: 1.2});
@@ -259,7 +261,7 @@ export class LiveStage extends Stage {
 				b.a.deadAt = t;
 				this.sound(t + 1.0, pick('step/snow', 4, this.k++), 0.7);
 			}
-			b.a.drop = {t: t + 0.2, stick};
+			if (!disarmed(b.a, t)) b.a.drop = {t: t + 0.2, stick};
 			this.sound(t, pick('damage/hit', 3, this.k++), 0.9);
 			this.sound(down, 'damage/fallbig', 0.5);
 			this.sound(down, pick('dig/snow', 4, this.k++), 0.8);
@@ -427,8 +429,10 @@ export class LiveStage extends Stage {
 			}
 		});
 		// глаза за летящим клинком
+		const mine = b.a.drop;
 		this.watch(b, t + 0.08, (tt) => {
-			const m = droppedAt(b.a, tt);
+			// если оружие потом выпало ещё раз (поднял и снова уронил) — смотреть уже некуда
+			const m = b.a.drop === mine ? droppedAt(b.a, tt) : null;
 			return m ? new THREE.Vector3().setFromMatrixPosition(m) : to;
 		});
 		this.watch(b, t + 1.0, a);
@@ -559,7 +563,7 @@ export class LiveStage extends Stage {
 		this.sound(t + 0.6, pick('dig/snow', 4, this.k++), 0.7);
 		if (o.die) {
 			p.a.deadAt = t;
-			p.a.drop = {t: t + 0.1};
+			if (!disarmed(p.a, t)) p.a.drop = {t: t + 0.1};
 		} else {
 			// очухался: на колено, встал
 			p.key(t + 1.4, FALL_BACK);
