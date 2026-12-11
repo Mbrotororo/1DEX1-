@@ -285,6 +285,7 @@ export class Stage {
 			b.key(t + 1.8, fall === 'side' ? FALL_SIDE : at(FALL_FWD, {z: 0.05}), 'in');
 		}
 		b.a.drop = {t: t + 0.2, stick};
+		b.a.deadAt = t;
 		this.sound(t, pick('damage/hit', 3, this.n++), 0.9);
 		this.sound(t + 0.85, pick('step/snow', 4, this.n++), 0.7);
 		this.sound(t + (fall === 'back' ? 0.75 : 1.8), 'damage/fallbig', 0.5);
@@ -295,6 +296,7 @@ export class Stage {
 	corpse(def: FighterDef | string, pos: THREE.Vector3, facing: number, fall: Fall = 'fwd') {
 		const p = this.add(def, pos, facing, fall === 'back' ? FALL_BACK : fall === 'side' ? FALL_SIDE : FALL_FWD);
 		p.a.drop = {t: -10};
+		p.a.deadAt = -10;
 		return p;
 	}
 

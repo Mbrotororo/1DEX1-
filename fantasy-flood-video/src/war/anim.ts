@@ -1,4 +1,4 @@
-import {K, P, mixP, type FPose} from './rig';
+import {K, P, POSE_KEYS, mixP, wrap, type FPose} from './rig';
 
 // Ключевые кадры поз. Между ключами — смешивание с переходом:
 //  io  — плавно разогнаться и плавно остановиться (обычные движения)
@@ -24,6 +24,49 @@ export const sample = (keys: Key[], t: number): FPose => {
 		if (t <= b.t) {
 			const a = keys[i - 1];
 			return mixP(a.p, b.p, ease(b.e ?? 'io', (t - a.t) / (b.t - a.t)));
+		}
+	}
+	return keys[keys.length - 1].p;
+};
+
+// Плавная выборка (живые герои): на участках 'io' поза идёт по кубическому
+// сплайну через соседние ключи, без перелёта (касательные Фрича–Батленда), —
+// движение не замирает на каждом ключе, а перетекает в следующее. Удары и
+// рывки ('in', 'out', 'lin') — как раньше; на задержках (hold) поза стоит.
+const slope = (y0: number, y1: number, y2: number, h0: number, h1: number) => {
+	const s0 = (y1 - y0) / h0;
+	const s1 = (y2 - y1) / h1;
+	if (s0 * s1 <= 0) return 0;
+	return (3 * (h0 + h1)) / ((2 * h1 + h0) / s0 + (h1 + 2 * h0) / s1);
+};
+
+export const sampleSmooth = (keys: Key[], t: number): FPose => {
+	if (t <= keys[0].t) return keys[0].p;
+	for (let i = 1; i < keys.length; i++) {
+		const b = keys[i];
+		if (t <= b.t) {
+			const a = keys[i - 1];
+			const e = b.e ?? 'io';
+			const h = b.t - a.t;
+			if (e !== 'io' || h < 1e-3) return mixP(a.p, b.p, ease(e, (t - a.t) / Math.max(1e-6, h)));
+			const u = (t - a.t) / h;
+			const pre = i >= 2 && (a.e ?? 'io') === 'io' && a.t - keys[i - 2].t > 1e-3 ? keys[i - 2] : undefined;
+			const nxt = i + 1 < keys.length && (keys[i + 1].e ?? 'io') === 'io' && keys[i + 1].t - b.t > 1e-3 ? keys[i + 1] : undefined;
+			const u2 = u * u;
+			const u3 = u2 * u;
+			const h00 = 2 * u3 - 3 * u2 + 1;
+			const h10 = u3 - 2 * u2 + u;
+			const h01 = -2 * u3 + 3 * u2;
+			const h11 = u3 - u2;
+			const o = {} as FPose;
+			for (const key of POSE_KEYS) {
+				const y1 = a.p[key];
+				const y2 = key === 'yaw' ? y1 + wrap(b.p.yaw - y1) : b.p[key];
+				const m1 = pre ? slope(pre.p[key], y1, y2, a.t - pre.t, h) : 0;
+				const m2 = nxt ? slope(y1, y2, nxt.p[key], h, nxt.t - b.t) : 0;
+				o[key] = h00 * y1 + h10 * h * m1 + h01 * y2 + h11 * h * m2;
+			}
+			return o;
 		}
 	}
 	return keys[keys.length - 1].p;
@@ -441,15 +484,109 @@ export const RUN_A = P({lRf: 0.95, kR: 0.35, lLf: -0.75, kL: 1.25, lean: 0.38, h
 export const RUN_B = P({lRf: -0.75, kR: 1.25, lLf: 0.95, kL: 0.35, lean: 0.38, hp: -0.18, ...RUN_ARMS, aLf: 0.85, aLo: 0.1, eL: 0.9, wpL: 1.4});
 
 // Уклон назад: корпус откинут, шаг назад
-export const DODGE = P({lRf: -0.35, kR: 0.65, lRo: 0.1, lLf: 0.4, kL: 0.3, lLo: 0.1, lean: -0.5, twist: -0.3, hp: -0.25, hy: 0.25, aRf: 0.7, aRo: 0.6, eR: 0.7, wpR: 1.6, aLf: 0.6, aLo: 0.7, eL: 0.6, wpL: 1.4});
+export const DODGE = P({
+	lRf: -0.35,
+	kR: 0.65,
+	lRo: 0.1,
+	lLf: 0.4,
+	kL: 0.3,
+	lLo: 0.1,
+	lean: -0.5,
+	twist: -0.3,
+	hp: -0.25,
+	hy: 0.25,
+	aRf: 0.7,
+	aRo: 0.6,
+	eR: 0.7,
+	wpR: 1.6,
+	aLf: 0.6,
+	aLo: 0.7,
+	eL: 0.6,
+	wpL: 1.4,
+});
 
 // Укол: рука отведена назад и выброшена вперёд, клинок горизонтально
-export const THRUST_WIND = P({lRf: 0.3, kR: 0.6, lRo: 0.08, lLf: -0.4, kL: 0.45, lLo: 0.1, lean: 0.05, twist: -0.45, hy: 0.35, aRf: 0.35, aRo: 0.35, eR: 1.55, wpR: 3.45, aLf: 0.9, aLo: 0.2, eL: 0.6, wpL: 1.4});
-export const THRUST = P({lRf: 1.0, kR: 1.0, lRo: 0.06, lLf: -0.65, kL: 0.3, lLo: 0.1, lean: 0.38, twist: 0.35, hy: -0.3, hp: 0.08, aRf: 1.5, aRo: 0.02, eR: 0.05, wpR: 3.12, aLf: 0.25, aLo: 0.45, eL: 0.4, wpL: 1.4});
+export const THRUST_WIND = P({
+	lRf: 0.3,
+	kR: 0.6,
+	lRo: 0.08,
+	lLf: -0.4,
+	kL: 0.45,
+	lLo: 0.1,
+	lean: 0.05,
+	twist: -0.45,
+	hy: 0.35,
+	aRf: 0.35,
+	aRo: 0.35,
+	eR: 1.55,
+	wpR: 3.45,
+	aLf: 0.9,
+	aLo: 0.2,
+	eL: 0.6,
+	wpL: 1.4,
+});
+export const THRUST = P({
+	lRf: 1.0,
+	kR: 1.0,
+	lRo: 0.06,
+	lLf: -0.65,
+	kL: 0.3,
+	lLo: 0.1,
+	lean: 0.38,
+	twist: 0.35,
+	hy: -0.3,
+	hp: 0.08,
+	aRf: 1.5,
+	aRo: 0.02,
+	eR: 0.05,
+	wpR: 3.12,
+	aLf: 0.25,
+	aLo: 0.45,
+	eL: 0.4,
+	wpL: 1.4,
+});
 
 // Бросок правой рукой из-за головы (трезубец): замах и выброс
-export const SPEAR_WIND = P({lRf: -0.35, kR: 0.4, lRo: 0.08, lLf: 0.4, kL: 0.35, lLo: 0.08, lean: -0.15, twist: -0.55, hy: 0.45, hp: -0.1, aRf: 2.6, aRo: 0.35, eR: 0.9, wpR: 4.9, aLf: 1.4, aLo: -0.1, eL: 0.2, wpL: 1.4});
-export const SPEAR_THROW = P({lRf: 0.8, kR: 0.8, lRo: 0.06, lLf: -0.55, kL: 0.35, lLo: 0.08, lean: 0.42, twist: 0.45, hy: -0.35, hp: 0.15, aRf: 1.55, aRo: -0.1, eR: 0.1, wpR: 3.2, aLf: 0.2, aLo: 0.4, eL: 0.5, wpL: 1.4});
+export const SPEAR_WIND = P({
+	lRf: -0.35,
+	kR: 0.4,
+	lRo: 0.08,
+	lLf: 0.4,
+	kL: 0.35,
+	lLo: 0.08,
+	lean: -0.15,
+	twist: -0.55,
+	hy: 0.45,
+	hp: -0.1,
+	aRf: 2.6,
+	aRo: 0.35,
+	eR: 0.9,
+	wpR: 4.9,
+	aLf: 1.4,
+	aLo: -0.1,
+	eL: 0.2,
+	wpL: 1.4,
+});
+export const SPEAR_THROW = P({
+	lRf: 0.8,
+	kR: 0.8,
+	lRo: 0.06,
+	lLf: -0.55,
+	kL: 0.35,
+	lLo: 0.08,
+	lean: 0.42,
+	twist: 0.45,
+	hy: -0.35,
+	hp: 0.15,
+	aRf: 1.55,
+	aRo: -0.1,
+	eR: 0.1,
+	wpR: 3.2,
+	aLf: 0.2,
+	aLo: 0.4,
+	eL: 0.5,
+	wpL: 1.4,
+});
 
 // Тотем: подброшен силой тотема — руки в стороны, голова запрокинута
 export const TOTEM_RISE = P({lRf: 0.2, kR: 0.35, lLf: -0.15, kL: 0.3, lRo: 0.1, lLo: 0.1, lean: -0.32, hp: -0.6, aRf: 0.9, aRo: 1.0, eR: 0.3, wpR: 1.6, aLf: 0.9, aLo: 1.0, eL: 0.3, wpL: 1.4});

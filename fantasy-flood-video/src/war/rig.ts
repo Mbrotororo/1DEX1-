@@ -113,7 +113,7 @@ export const REST: FPose = {
 
 export const P = (p: Partial<FPose>): FPose => ({...REST, ...p});
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Смешивание поз. Углы сальто/колеса не заворачиваем: 0 -> 2PI — это полный оборот.
 export const mixP = (a: FPose, b: FPose, k: number): FPose => {

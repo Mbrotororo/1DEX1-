@@ -2,6 +2,8 @@ import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {armorMaterial, armorTexture, glintMaterial} from './armor';
 import {bloodStage, bloodTextures} from './blood';
+import {EYES, eyesCanvas} from './face';
+import {imageTexture} from '../lib/textures';
 import {bendable, limbBox, type BendU} from './body';
 import type {ItemModel} from './items';
 import {ELBOW_Y, KNEE_Y, trs, type RigMats} from './rig';
@@ -43,6 +45,7 @@ export type FighterLook = {
 	alpha: number; // 0..1 видимость
 	gold?: number; // золотое сияние (тотем)
 	blood?: number; // 0..1 кровь на скине и броне
+	eyes?: number; // 0 — глаза открыты, 1 — прикрыты, 2 — закрыты (моргание)
 	time: number;
 };
 
@@ -178,18 +181,27 @@ export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: Ri
 		const item = new THREE.MeshLambertMaterial({vertexColors: true});
 		const aura = new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth, fog: false});
 		const itemGlint = def.enchant ? glintMaterial('#8a4dff', null, 0.4) : null;
-		return {sets, item, aura, itemGlint, armorTex, blood: new Map<number, {skin: THREE.Texture; armor: THREE.Texture}>()};
+		return {sets, item, aura, itemGlint, armorTex, tex: new Map<string, {skin: THREE.Texture; armor: THREE.Texture}>()};
 	}, [skin, def]);
 
-	// кровь: окровавленные копии скина и брони, по одной на ступень
+	// кровь и моргание: копии скина (и брони) на каждую ступень крови и положение век
 	const bs = bloodStage(look.blood ?? 0);
+	const eyeSpec = EYES[def.skin];
+	const ev = eyeSpec ? Math.round(look.eyes ?? 0) : 0;
 	let skinMap: THREE.Texture = skin;
 	let armorMap: THREE.Texture = m.armorTex;
-	if (bs > 0) {
-		let b = m.blood.get(bs);
+	if (bs > 0 || ev > 0) {
+		const key = `${bs}:${ev}`;
+		let b = m.tex.get(key);
 		if (!b) {
-			b = bloodTextures(skin.image as CanvasImageSource, m.armorTex.image as CanvasImageSource, def.slim, def.id, bs);
-			m.blood.set(bs, b);
+			const src: CanvasImageSource = ev > 0 ? eyesCanvas(skin.image as CanvasImageSource, eyeSpec, ev) : (skin.image as CanvasImageSource);
+			if (bs > 0) b = bloodTextures(src, m.armorTex.image as CanvasImageSource, def.slim, def.id, bs);
+			else {
+				const t = imageTexture(src as HTMLImageElement, true);
+				t.needsUpdate = true;
+				b = {skin: t, armor: m.armorTex};
+			}
+			m.tex.set(key, b);
 		}
 		skinMap = b.skin;
 		armorMap = b.armor;

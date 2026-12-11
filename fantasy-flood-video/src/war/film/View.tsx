@@ -12,6 +12,7 @@ import {FlashLights, Sparks} from '../Sparks';
 import {droppedAt, droppedId, hurtAt, leftAt, matsAt, placeAt, poseAt, rightAt} from '../stage';
 import {Wind} from '../Wind';
 import {bloodLevel} from '../blood';
+import {eyesAt} from '../face';
 import {Flyers, LOGO_TL, Lightning, pcAt} from './fx';
 import type {SceneDef} from './scene';
 
@@ -69,7 +70,7 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 								def={a.def}
 								assets={assets}
 								mats={mats}
-								look={{hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t, blood: bloodLevel(a.blood, t)}}
+								look={{hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t, blood: bloodLevel(a.blood, t), eyes: a.alive ? eyesAt(a.def.id, t, a.deadAt) : 0}}
 								dropped={Boolean(drop) || (a.drop !== undefined && t >= a.drop.t && (a.drop.until === undefined || t < a.drop.until))}
 								right={rightAt(a, t) ?? null}
 								left={leftAt(a, t) ?? null}

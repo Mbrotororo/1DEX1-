@@ -6,6 +6,7 @@ import {sNight} from './sNight';
 import {sDeal} from './sDeal';
 import {sSmyrf} from './sSmyrf';
 import {sLie} from './sLie';
+import {sBow} from './sBow';
 import {stub} from './stub';
 
 // Порядок сцен второй части (8:00)
@@ -17,9 +18,12 @@ export const P2_SCENES: SceneDef[] = [
 	sDeal, // 2:35–3:25 сделка
 	sSmyrf, // 3:25–4:15 смерть SMYRF
 	sLie, // 4:15–4:45 ложь
-	stub('p2-bow', 25), // 4:45–5:10 Bloodu находит лук
+	sBow, // 4:45–5:10 Bloodu находит лук
 	stub('p2-storm', 70), // 5:10–6:20 штурм
 	stub('p2-betray', 30), // 6:20–6:50 предательство
 	stub('p2-revenge', 45), // 6:50–7:35 месть Bloodu
 	stub('p2-end', 25), // 7:35–8:00 финал: Кислота опять встаёт
 ];
+
+// во второй части все герои «живые»: позы перетекают одна в другую, дышат, моргают
+for (const s of P2_SCENES) for (const a of s.actors) a.alive = true;
