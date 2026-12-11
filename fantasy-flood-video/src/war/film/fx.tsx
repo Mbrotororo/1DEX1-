@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {hash3, mulberry32} from '../../lib/rng';
 import type {WarAssets} from '../assets';
 import type {ItemModel} from '../items';
+import type {WeaponId} from '../roster';
 import {K} from '../rig';
 
 // Эффекты фильма: летящие предметы (горящая стрела, трезубец, эндер-жемчуг,
@@ -22,6 +23,7 @@ export type Flight = {
 	fire?: boolean; // горит (стрела)
 	glow?: string; // светящийся след (трезубец с «Верностью»)
 	stay?: number; // сколько секунд остаётся в цели после попадания
+	item?: WeaponId; // модель из оружия бойцов (синий трезубец Древчика)
 };
 
 export const flightPos = (f: Flight, t: number) => {
@@ -101,9 +103,9 @@ export const Flyers: React.FC<{flights: Flight[]; t: number; assets: WarAssets}>
 						</sprite>
 					);
 				}
-				const model = f.kind === 'arrow' ? assets.arrow : f.kind === 'totem' ? assets.totem : assets.items.trident;
+				const model = f.item ? assets.items[f.item] : f.kind === 'arrow' ? assets.arrow : f.kind === 'totem' ? assets.totem : assets.items.trident;
 				if (!model) return null;
-				const sc = f.kind === 'trident' ? K : K * 1.1;
+				const sc = f.kind === 'trident' || f.item ? K : K * 1.1;
 				// стрела и трезубец летят остриём вперёд; остриё модели — по +Y
 				const tipBack = f.kind === 'arrow' ? model.tip * sc : model.tip * sc * 0.9;
 				const at = pos.clone().addScaledVector(dir, -tipBack);
@@ -308,8 +310,8 @@ export const makePcScreen = (hw: HTMLImageElement, ft: CanvasImageSource) => {
 // Экран ПК по времени фильма T (с): FunTime захватывает с 1:40, к 2:38 —
 // половина, к 4:00 — почти весь; победа HolyWorld — испаряется (4:16).
 // логотип над ПК: разбит в 2:26, собирается обратно после победы
-export const LOGO_TL = {brk: 146, fix0: 262.5, fix1: 266.5};
-export const PC_TAKE = {start: 100, half: 158.3, most: 240, evap0: 256, evap1: 262.5};
+export const LOGO_TL = {brk: 146, fix0: 263.5, fix1: 267.8};
+export const PC_TAKE = {start: 100, half: 158.3, most: 240, evap0: 260.8, evap1: 266};
 export const pcAt = (T: number) => {
 	const sm = (a: number, b: number) => {
 		const k = Math.min(1, Math.max(0, (T - a) / (b - a)));

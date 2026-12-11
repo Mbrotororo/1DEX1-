@@ -251,20 +251,22 @@ const CURTAINS: Curtain[] = [
 const FLAKES = 1400;
 const BOX = 36;
 const Snowfall: React.FC<{t: number; cam: THREE.Vector3; amount: number; tex: THREE.Texture}> = ({t, cam, amount, tex}) => {
-	const seeds = useMemo(() => Array.from({length: FLAKES}, (_, i) => [hash3(i, 1, 2, 3), hash3(i, 4, 5, 6), hash3(i, 7, 8, 9), 0.6 + hash3(i, 9, 9, 9) * 0.8]), []);
+	const seeds = useMemo(() => Array.from({length: FLAKES * 2}, (_, i) => [hash3(i, 1, 2, 3), hash3(i, 4, 5, 6), hash3(i, 7, 8, 9), 0.6 + hash3(i, 9, 9, 9) * 0.8]), []);
 	const geo = useMemo(() => {
 		const g = new THREE.BufferGeometry();
-		g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(FLAKES * 3), 3));
+		g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(FLAKES * 2 * 3), 3));
 		return g;
 	}, []);
 	const mat = useMemo(() => new THREE.PointsMaterial({size: 0.11, map: tex, transparent: true, depthWrite: false, color: '#f0f6ff', alphaTest: 0.05}), [tex]);
-	const n = Math.round(FLAKES * amount);
+	// больше 1 — метель: снега до двух раз больше и сильный боковой ветер
+	const n = Math.min(FLAKES * 2, Math.round(FLAKES * amount));
+	const wind = 0.6 + Math.max(0, amount - 1) * 5;
 	useLayoutEffect(() => {
 		const a = geo.getAttribute('position') as THREE.BufferAttribute;
 		const wrap = (v: number, c: number) => c - BOX / 2 + ((((v - c + BOX / 2) % BOX) + BOX) % BOX);
 		for (let i = 0; i < n; i++) {
 			const [sx, sy, sz, v] = seeds[i];
-			const x = sx * BOX * 3 + Math.sin(t * 0.7 + i) * 0.4 + t * 0.6;
+			const x = sx * BOX * 3 + Math.sin(t * 0.7 + i) * 0.4 + t * wind;
 			const y = sy * BOX * 3 - t * v * 1.6;
 			const z = sz * BOX * 3 + Math.cos(t * 0.5 + i) * 0.3;
 			a.setXYZ(i, wrap(x, cam.x), Math.max(-1, wrap(y, cam.y + 6)), wrap(z, cam.z));

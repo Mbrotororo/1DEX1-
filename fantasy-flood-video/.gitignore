@@ -8,6 +8,7 @@ public/dance/music.*
 # Фильм «Война серверов»: музыка, сведённый звук и оружие из чужого тир-листа
 # в репозиторий не кладём — см. README
 public/war/music.*
+public/war/music_*
 public/war/soundtrack.*
 public/war/weapons/
 # Скины игроков для армии FunTime — чужие скины, качаются скриптом (npm run war:skins)

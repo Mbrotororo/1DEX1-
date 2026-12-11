@@ -4,6 +4,8 @@ import {AbsoluteFill, Audio, staticFile, useCurrentFrame} from 'remotion';
 import {useWarAssets} from '../assets';
 import {Sfx, type SfxEvent} from '../Sfx';
 import {ACT1} from './act1';
+import {ACT2} from './act2';
+import {ACT3} from './act3';
 import type {SceneDef} from './scene';
 import {SceneView} from './View';
 
@@ -11,7 +13,7 @@ import {SceneView} from './View';
 // поверх — музыка (три трека, public/war/music.m4a) и звуки Minecraft.
 
 export const MOVIE_FPS = 30;
-export const SCENES: SceneDef[] = [...ACT1];
+export const SCENES: SceneDef[] = [...ACT1, ...ACT2, ...ACT3];
 export const STARTS: number[] = [];
 {
 	let s = 0;
@@ -30,6 +32,11 @@ export const sceneAt = (T: number) => {
 	return {i, def: SCENES[i], ft: T - STARTS[i]};
 };
 
+const mixAt = (T: number) => {
+	const {def, ft} = sceneAt(T);
+	return def.audio?.(ft) ?? {muffle: 0, gain: 1};
+};
+
 export const WarMovie: React.FC = () => {
 	const assets = useWarAssets();
 	const frame = useCurrentFrame();
@@ -39,12 +46,16 @@ export const WarMovie: React.FC = () => {
 	return (
 		<AbsoluteFill style={{backgroundColor: '#000'}}>
 			{assets ? (
-				<ThreeCanvas width={1920} height={1080} flat camera={{fov: 40, near: 0.1, far: 900}} gl={{antialias: true}}>
-					<SceneView def={def} ft={ft} T={T} assets={assets} />
-				</ThreeCanvas>
+				<AbsoluteFill style={{filter: def.filter?.(def.clock.S(ft), ft)}}>
+					<ThreeCanvas width={1920} height={1080} flat camera={{fov: 40, near: 0.1, far: 900}} gl={{antialias: true}}>
+						<SceneView def={def} ft={ft} T={T} assets={assets} />
+					</ThreeCanvas>
+				</AbsoluteFill>
 			) : null}
 			{Overlay ? <Overlay t={def.clock.S(ft)} ft={ft} /> : null}
-			<Audio src={staticFile('war/music.m4a')} volume={0.85} />
+			{/* музыка: в виде глазами — глухая копия трека (низкие частоты), громкость по сцене */}
+			<Audio src={staticFile('war/music.m4a')} volume={(f) => 0.85 * (1 - mixAt(f / MOVIE_FPS).muffle) * mixAt(f / MOVIE_FPS).gain} />
+			<Audio src={staticFile('war/music_muffled.m4a')} volume={(f) => 0.85 * mixAt(f / MOVIE_FPS).muffle * mixAt(f / MOVIE_FPS).gain} />
 			<Sfx events={ALL_SFX} fps={MOVIE_FPS} />
 		</AbsoluteFill>
 	);

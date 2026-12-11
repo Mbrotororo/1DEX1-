@@ -7,10 +7,12 @@ import {cameraAt} from '../camera';
 import {Chute} from '../Chute';
 import {Fighter, FreeItem} from '../Fighter';
 import {FlashLights, Sparks} from '../Sparks';
-import {droppedAt, droppedId, hurtAt, matsAt, placeAt, poseAt} from '../stage';
+import {droppedAt, droppedId, hurtAt, leftAt, matsAt, placeAt, poseAt, rightAt} from '../stage';
 import {Wind} from '../Wind';
 import {Flyers, LOGO_TL, Lightning, pcAt} from './fx';
 import type {SceneDef} from './scene';
+
+const NO_HEAD = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // Кадр сцены: мир, бойцы, парашюты, выпавшее оружие, вихри, искры, эффекты
 // сцены и камера по планам. Мир один на весь фильм — меняются только актёры.
@@ -21,7 +23,8 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 	const c = cameraAt(def.shots, def.shakes, ft, t);
 	useLayoutEffect(() => {
 		camera.position.copy(c.pos);
-		camera.up.set(0, 1, 0);
+		if (c.up) camera.up.copy(c.up);
+		else camera.up.set(0, 1, 0);
 		camera.lookAt(c.look);
 		if (c.roll) camera.rotateZ(c.roll);
 		camera.fov = c.fov;
@@ -36,15 +39,28 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 			<FieldLights mood={mood} />
 			<Battlefield t={t} assets={assets} mood={mood} cam={c.pos} />
 			{def.actors.map((a, i) => {
-				if (def.hide?.(a.def.id, t)) return null;
-				const mats = matsAt(a, t);
+				const hidden = def.hide?.(a.def.id, t, a);
+				const m0 = matsAt(a, t);
+				const mats = def.headless?.(a, t) ? {...m0, head: NO_HEAD} : m0;
 				const drop = droppedAt(a, t);
 				const dropId = droppedId(a);
 				return (
 					<React.Fragment key={`${a.def.id}-${i}`}>
-						<Fighter def={a.def} assets={assets} mats={mats} look={{hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t}} dropped={Boolean(drop) || (a.drop !== undefined && t >= a.drop.t)} />
+						{hidden ? null : (
+							<Fighter
+								def={a.def}
+								assets={assets}
+								mats={mats}
+								look={{hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t}}
+								dropped={Boolean(drop) || (a.drop !== undefined && t >= a.drop.t && (a.drop.until === undefined || t < a.drop.until))}
+								right={rightAt(a, t) ?? null}
+								left={leftAt(a, t) ?? null}
+							/>
+						)}
 						{drop && dropId ? <FreeItem m={drop} id={dropId} assets={assets} /> : null}
-						{a.chute && t >= a.chute.t0 - 0.05 && t < a.chute.t1 + 2 ? <Chute span={a.chute} t={t} mats={mats} facing={placeAt(a, t).facing + poseAt(a, t).yaw} logo={assets.ftLogo} /> : null}
+						{!hidden && a.chute && t >= a.chute.t0 - 0.05 && t < a.chute.t1 + 2 ? (
+							<Chute span={a.chute} t={t} mats={mats} facing={placeAt(a, t).facing + poseAt(a, t).yaw} logo={assets.ftLogo} />
+						) : null}
 					</React.Fragment>
 				);
 			})}

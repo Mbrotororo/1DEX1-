@@ -1,61 +1,19 @@
-import React from 'react';
 import * as THREE from 'three';
 import {BOW_AIM, BOW_DOWN} from '../anim';
-import type {Mood} from '../Battlefield';
 import type {CamState, Shot} from '../camera';
 import {skydive} from '../moves';
-import {REST, type FPose} from '../rig';
+import {REST} from '../rig';
 import {RIFT, RIFT_ROWS} from '../Rift';
 import {FUNTIME, PLAYERS, type FighterDef} from '../roster';
 import {mulberry32} from '../../lib/rng';
 import {chestAt, headAt, weaponPoint, type Actor} from '../stage';
 import {Stage, guardOf, v3, type Puppet} from './kit';
-import {lerp, scene, sm, type FxProps, type SceneDef} from './scene';
+import {lerp, scene, sm, type SceneDef} from './scene';
+import {NIGHT, NORTH, breathe, cam, glide, hwLine, skyFlash} from './common';
 
 // Акт 1 — «Противостояние» (0:00–1:01): ночь у постамента, сияние краснеет,
 // раскрывается разлом, по полю бежит трещина, FunTime сыплется из разлома
 // на парашютах, приземления героев, две линии друг против друга.
-
-const SOUTH = 0; // лицом к разлому
-const NORTH = Math.PI; // лицом к постаменту
-const NIGHT: Mood = {dawn: 0, rift: 0, snow: 0.6, aurora: 1, red: 0, scar: 0};
-
-// наша линия перед постаментом: слева направо (если смотреть с поля)
-const HW_ORDER = ['new4', 'new3', 'new2', 'drevchik', 'bloodu', 'smyrf', 'me', 'nefor', 'zako', 'bain', 'deadlonely', 'vasabi', 'new1'];
-const hwLine = (st: Stage, z: number, pose: (id: string, def: FighterDef) => FPose) => {
-	const out: Record<string, Puppet> = {};
-	HW_ORDER.forEach((id, i) => {
-		const x = (i - 6) * 2.05;
-		const p = st.add(id, v3(x, 0, z - Math.abs(x) * 0.07), SOUTH);
-		p.a.keys[0].p = pose(id, p.a.def);
-		out[id] = p;
-	});
-	return out;
-};
-
-// дыхание: еле заметно качается, чтобы стоящие не были статуями
-const breathe = (p: Puppet, t0: number, t1: number, seed: number) => {
-	const base = p.last.p;
-	for (let t = t0 + 0.4 + (seed % 5) * 0.13, i = 0; t < t1; t += 1.05, i++) p.key(t, {...base, lean: base.lean + (i % 2 ? 0.035 : -0.01), hp: base.hp + (i % 2 ? 0.03 : -0.02)});
-};
-
-const cam = (pos: THREE.Vector3, look: THREE.Vector3, fov = 40): CamState => ({pos, look, fov});
-const glide = (t0: number, t1: number, a: THREE.Vector3, b: THREE.Vector3, la: THREE.Vector3, lb: THREE.Vector3, fov = 40): Shot => ({
-	kind: 'fn',
-	t0,
-	t1,
-	f: (_ft, _st, k) => cam(a.clone().lerp(b, sm(0, 1, k)), la.clone().lerp(lb, sm(0, 1, k)), fov),
-});
-
-// вспышка молнии в небе: белый заполняющий свет на миг
-const skyFlash = (at: number[]) => {
-	const Flash: React.FC<FxProps> = ({t}) => {
-		let k = 0;
-		for (const a of at) if (t >= a && t < a + 0.5) k = Math.max(k, (1 - (t - a) / 0.5) ** 2 * (0.6 + 0.4 * Math.sin((t - a) * 60)));
-		return k > 0.01 ? <ambientLight color="#dfe8ff" intensity={k * 4} /> : null;
-	};
-	return Flash;
-};
 
 // ------------------------------------------------------------------ 1. ПК и герои (0:00–0:08)
 const s1 = (() => {

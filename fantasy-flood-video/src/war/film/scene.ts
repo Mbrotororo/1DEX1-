@@ -31,8 +31,11 @@ export type SceneDef = {
 	mood: (t: number, ft: number) => Mood;
 	fx?: React.FC<FxProps>;
 	overlay?: React.FC<OverlayProps>;
-	hide?: (id: string, t: number) => boolean;
+	hide?: (id: string, t: number, a: Actor) => boolean;
 	flights: Flight[]; // летящие стрелы, трезубец, жемчуг, тотем (время сцены)
+	headless?: (a: Actor, t: number) => boolean; // вид глазами: голову этого бойца не рисуем (камера в ней)
+	filter?: (t: number, ft: number) => string | undefined; // CSS-фильтр картинки (размытие, цвет) — вид глазами
+	audio?: (ft: number) => {muffle: number; gain: number}; // глухой звук (0…1) и общая громкость музыки
 	bolts: Bolt[]; // молнии (время сцены)
 };
 
@@ -43,7 +46,19 @@ export const scene = (
 	id: string,
 	len: number,
 	b: Built,
-	o: {shots: Shot[]; mood: SceneDef['mood']; fx?: SceneDef['fx']; overlay?: SceneDef['overlay']; hide?: SceneDef['hide']; sfx?: SfxEvent[]; flights?: Flight[]; bolts?: Bolt[]},
+	o: {
+		shots: Shot[];
+		mood: SceneDef['mood'];
+		fx?: SceneDef['fx'];
+		overlay?: SceneDef['overlay'];
+		hide?: SceneDef['hide'];
+		sfx?: SfxEvent[];
+		flights?: Flight[];
+		bolts?: Bolt[];
+		headless?: SceneDef['headless'];
+		filter?: SceneDef['filter'];
+		audio?: SceneDef['audio'];
+	},
 ): SceneDef => ({
 	id,
 	len,
@@ -61,6 +76,9 @@ export const scene = (
 	hide: o.hide,
 	flights: o.flights ?? [],
 	bolts: o.bolts ?? [],
+	headless: o.headless,
+	filter: o.filter,
+	audio: o.audio,
 });
 
 // плавная ступенька и линейная интерполяция для настроения и камер

@@ -19,7 +19,7 @@ export type Shot =
 
 export type Shake = {t: number; power: number; len?: number};
 
-export type CamState = {pos: THREE.Vector3; look: THREE.Vector3; fov: number; roll?: number};
+export type CamState = {pos: THREE.Vector3; look: THREE.Vector3; fov: number; roll?: number; up?: THREE.Vector3};
 
 const sm = (k: number) => {
 	const x = Math.min(1, Math.max(0, k));

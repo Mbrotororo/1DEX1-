@@ -100,7 +100,7 @@ const Held: React.FC<{m: THREE.Matrix4; id: WeaponId; assets: FighterAssets; loo
 const LIMBS = ['armR', 'armL', 'legR', 'legL'] as const;
 
 // right/left — оружие в руках сейчас (если боец подобрал чужое), иначе из def
-export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: RigMats; look: FighterLook; dropped?: boolean; right?: WeaponId; left?: WeaponId}> = ({
+export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: RigMats; look: FighterLook; dropped?: boolean; right?: WeaponId | null; left?: WeaponId | null}> = ({
 	def,
 	assets,
 	mats,

@@ -117,6 +117,13 @@ export class Stage {
 	shakes: [number, number, number][] = [];
 	private later: (() => void)[] = [];
 	private n = 0;
+	private muted = false;
+	// фоновые бои: без звука и без тряски камеры
+	quiet(fn: () => void) {
+		this.muted = true;
+		fn();
+		this.muted = false;
+	}
 
 	add(def: FighterDef | string, pos: THREE.Vector3, facing: number, pose?: FPose) {
 		const p = new Puppet(typeof def === 'string' ? who(def) : def, pos, facing, pose);
@@ -131,12 +138,14 @@ export class Stage {
 		return [this.add(a, pa, ang), this.add(b, pb, ang + Math.PI)] as const;
 	}
 	sound(t: number, s: string, v = 1, pitch?: number) {
+		if (this.muted) return;
 		this.sfx.push({t, s, v, pitch});
 	}
 	slow(t: number, len: number, speed = 0.2) {
 		this.slows.push([t, len, speed]);
 	}
 	shake(t: number, power: number, len = 0.4) {
+		if (this.muted) return;
 		this.shakes.push([t, power, len]);
 	}
 	burst(fn: () => Burst | Burst[]) {
@@ -161,13 +170,17 @@ export class Stage {
 			p.key(t + 0.28, at(RECOIL, {z: -0.15}), 'out');
 			p.key(t + 0.62, p.guard);
 		}
-		this.burst(() => clashBurst(a.a, b.a, t, o.power ?? 1));
+		this.clashFx(a, b, t, o.power ?? 1, o.big);
+		if (o.slow) this.slow(t - 0.12, o.slow, 0.2);
+	}
+	// только искры, звон и тряска (позы задаёт сам вызывающий)
+	clashFx(a: Puppet, b: Puppet, t: number, power = 1, big?: boolean) {
+		this.burst(() => clashBurst(a.a, b.a, t, power));
 		this.swingSound(t, false);
 		this.sound(t, pick('entity/player/attack/strong', 6, this.n++), 0.9);
 		this.sound(t, pick('block/chain/break', 4, this.n++), 0.7, 0.8);
-		if (o.big) this.sound(t, 'random/anvil_land', 0.35, 1.4);
-		this.shake(t, (o.power ?? 1) * 0.7);
-		if (o.slow) this.slow(t - 0.12, o.slow, 0.2);
+		if (big) this.sound(t, 'random/anvil_land', 0.35, 1.4);
+		this.shake(t, power * 0.7);
 	}
 
 	// Удар в щит: b прикрывается щитом (левая рука)
