@@ -89,11 +89,18 @@ const snowField = (a: Actor, seed: number): Cell[] => {
 	const x1 = Math.max(...fs.map((f) => f.cx)) + r;
 	const z0 = Math.min(...fs.map((f) => f.cz)) - r;
 	const z1 = Math.max(...fs.map((f) => f.cz)) + r;
-	const out: Cell[] = [];
-	for (let i = 0, x = Math.floor(x0 / CELL) * CELL; x < x1; x += CELL, i++)
-		for (let j = 0, z = Math.floor(z0 / CELL) * CELL; z < z1; z += CELL, j++) {
-			const px = x + CELL / 2;
-			const pz = z + CELL / 2;
+	const xs: number[] = [];
+	const zs: number[] = [];
+	for (let x = Math.floor(x0 / CELL) * CELL; x < x1; x += CELL) xs.push(x + CELL / 2);
+	for (let z = Math.floor(z0 / CELL) * CELL; z < z1; z += CELL) zs.push(z + CELL / 2);
+	const nx = xs.length;
+	const nz = zs.length;
+	// высота «под снегом»: верх тела или нанос у его края
+	let H = new Float32Array(nx * nz).fill(GROUND);
+	const IN = new Float32Array(nx * nz).fill(-1);
+	const own: Part[] = [];
+	xs.forEach((px, i) =>
+		zs.forEach((pz, j) => {
 			let top = -1;
 			let owner: Part = 'body';
 			let dmin = 9;
@@ -113,15 +120,40 @@ const snowField = (a: Actor, seed: number): Cell[] => {
 					near = f;
 				}
 			}
-			const n = hash(Math.round(px / CELL), Math.round(pz / CELL), seed);
-			if (top > 0) out.push({x: px, z: pz, y0: top - 0.06, top, k: 1, n, owner});
-			else if (dmin < DRIFT) {
-				const e = 1 - dmin / DRIFT;
-				const k = e * e * (3 - 2 * e);
-				const y = GROUND + (near.top - GROUND) * k;
-				if (y - GROUND > 0.03) out.push({x: px, z: pz, y0: GROUND - 0.03, top: y, k, n, owner: near.part});
+			const id = i * nz + j;
+			if (top > 0) {
+				H[id] = top;
+				IN[id] = top;
+				own[id] = owner;
+			} else {
+				const e = Math.max(0, 1 - dmin / DRIFT);
+				H[id] = GROUND + (near.top - GROUND) * e * e * (3 - 2 * e);
+				own[id] = near.part;
 			}
-		}
+		}),
+	);
+	// сглаживание: сугроб без резких ям и зубцов
+	for (let pass = 0; pass < 2; pass++) {
+		const B = new Float32Array(H);
+		for (let i = 1; i < nx - 1; i++)
+			for (let j = 1; j < nz - 1; j++) {
+				let sum = 0;
+				for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) sum += H[(i + di) * nz + j + dj];
+				B[i * nz + j] = Math.max(sum / 9, IN[i * nz + j]);
+			}
+		H = B;
+	}
+	const out: Cell[] = [];
+	xs.forEach((px, i) =>
+		zs.forEach((pz, j) => {
+			const id = i * nz + j;
+			const top = H[id];
+			if (top - GROUND < 0.03) return;
+			const inside = IN[id] > 0;
+			const k = inside ? 1 : Math.min(1, (top - GROUND) / 0.18);
+			out.push({x: px, z: pz, y0: inside ? IN[id] - 0.06 : GROUND - 0.03, top, k, n: hash(Math.round(px / CELL), Math.round(pz / CELL), seed), owner: own[id]});
+		}),
+	);
 	return out;
 };
 
@@ -140,7 +172,7 @@ const SnowHeap: React.FC<{cells: Cell[]; t: number; tex: THREE.Texture; heave?: 
 			M4.makeScale(0, 0, 0);
 		} else {
 			const lift = c.owner === 'body' ? hv * c.k : c.owner === 'legR' || c.owner === 'legL' || c.owner === 'armL' ? hv * 0.35 * c.k : 0;
-			const y1 = q(c.top + depth * (c.n < 0.8 ? 1 : 1.6) * c.k) + lift;
+			const y1 = q(c.top + depth * (c.n < 0.85 ? 1 : 1.5) * c.k) + lift;
 			const y0 = c.y0 + lift * 0.5;
 			M4.compose(V3.set(c.x, (y0 + y1) / 2, c.z), Q0, S3.set(CELL, y1 - y0, CELL));
 		}
@@ -355,12 +387,12 @@ export const sEnd = (() => {
 		[2.4, fixed(v3(6.4, 3.0, -11.0), v3(6.2, 3.1, -11.3), v3(0.6, 3.4, -14.8), v3(0.4, 3.8, -15.6), 42)],
 		// из-за спины: перед ним ПК
 		[4.2, fn((t) => cam(hBl(t).add(v3(1.25, 0.3, 2.0)), v3(-0.2, 4.4, -18.0), 42))],
-		// лицо в голубом свете экрана
+		// лицо в голубом свете экрана — сверху, из-за ПК
 		[
 			5.6,
 			fn((t) => {
 				const h = hBl(t);
-				return cam(v3(h.x - 0.45, h.y - 0.15, Math.max(-17.02, h.z - 0.75)), h, 38);
+				return cam(v3(h.x - 0.25, 6.2, -17.35), h, 40);
 			}),
 		],
 		// выбивает ПК
@@ -374,7 +406,7 @@ export const sEnd = (() => {
 		// проходит мимо тела Дедлонели
 		[14.6, fn((t) => cam(v3(8.2, 1.3, -4.2), hBl(t), 40))],
 		// от Кислоты: Bloodu уходит в метель — а снег над Кислотой вздрагивает, раз, другой
-		[18.4, fixed(v3(-1.2, 0.95, -10.0), v3(-1.15, 0.93, -9.95), v3(3.0, 0.8, -3.8), v3(3.1, 0.75, -3.6), 40)],
+		[18.4, fixed(v3(-1.7, 1.7, -10.8), v3(-1.62, 1.66, -10.7), v3(3.0, 0.5, -3.9), v3(3.1, 0.5, -3.6), 40)],
 		// рука сжимает кинжал
 		[21.7, fixed(v3(1.45, 0.85, -9.55), v3(1.42, 0.82, -9.5), v3(0.95, 0.12, -8.5), v3(0.95, 0.14, -8.5), 36)],
 		// глаза открываются
