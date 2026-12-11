@@ -83,7 +83,7 @@ export const sKislota = (() => {
 	goTo(kis, 16.4, 19.4, v3(0.3, 0, -4.7), {walk: true, period: 0.36, arms: {...STAND, aRf: 0.25, aRo: 0.15, eR: 0.45, wpR: 1.3}});
 	goTo(kis, 19.6, 21.0, v3(0.1, 0, -0.9), {walk: true, period: 0.36, face: 0, arms: {...STAND, aRf: 0.25, aRo: 0.15, eR: 0.45, wpR: 1.3}});
 	for (let t = 16.7, i = 0; t < 19.4; t += 0.36, i++) st.sound(t, `step/wood${(i % 4) + 1}`, 0.6);
-	st.sound(19.2, 'block/wooden_door/open', 0.9);
+	st.sound(19.2, 'block/wooden_door/open1', 0.9);
 	for (let t = 19.8, i = 0; t < 21; t += 0.36, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.6);
 
 	// ---- из переулков стягиваются FunTime
