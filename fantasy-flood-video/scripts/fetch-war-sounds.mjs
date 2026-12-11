@@ -72,6 +72,16 @@ export const WAR_SOUNDS = [
 	...range('mob/blaze/breathe', 4),
 	'mob/ghast/fireball4',
 	...range('item/armor/equip_generic', 6),
+	// эндер-жемчуг, сердце (вид глазами), трезубец возвращается, огонь
+	'mob/endermen/portal',
+	'mob/endermen/portal2',
+	...range('mob/warden/heartbeat_', 4),
+	...range('item/trident/return', 3),
+	'fire/ignite',
+	'fire/fire',
+	...range('random/glass', 3),
+	'random/levelup',
+	'random/orb',
 ];
 
 fetchSounds(OUT, WAR_SOUNDS).catch((err) => {

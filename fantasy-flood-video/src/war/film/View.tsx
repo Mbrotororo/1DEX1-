@@ -1,0 +1,59 @@
+import {useThree} from '@react-three/fiber';
+import React, {useLayoutEffect} from 'react';
+import * as THREE from 'three';
+import type {WarAssets} from '../assets';
+import {Battlefield, FieldLights} from '../Battlefield';
+import {cameraAt} from '../camera';
+import {Chute} from '../Chute';
+import {Fighter, FreeItem} from '../Fighter';
+import {FlashLights, Sparks} from '../Sparks';
+import {droppedAt, droppedId, hurtAt, matsAt, placeAt, poseAt} from '../stage';
+import {Wind} from '../Wind';
+import {Flyers, LOGO_TL, Lightning, pcAt} from './fx';
+import type {SceneDef} from './scene';
+
+// Кадр сцены: мир, бойцы, парашюты, выпавшее оружие, вихри, искры, эффекты
+// сцены и камера по планам. Мир один на весь фильм — меняются только актёры.
+// T — время от начала фильма: по нему идут сквозные вещи (экран ПК, разбитый логотип)
+export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: WarAssets}> = ({def, ft, T, assets}) => {
+	const t = def.clock.S(ft);
+	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+	const c = cameraAt(def.shots, def.shakes, ft, t);
+	useLayoutEffect(() => {
+		camera.position.copy(c.pos);
+		camera.up.set(0, 1, 0);
+		camera.lookAt(c.look);
+		if (c.roll) camera.rotateZ(c.roll);
+		camera.fov = c.fov;
+		camera.updateProjectionMatrix();
+	});
+	const pc = pcAt(T);
+	const fix = Math.min(1, Math.max(0, (T - LOGO_TL.fix0) / (LOGO_TL.fix1 - LOGO_TL.fix0)));
+	const mood = {pcTake: pc.take, pcEvap: pc.evap, logoBrk: T - LOGO_TL.brk, logoFix: fix, ...def.mood(t, ft)};
+	const Fx = def.fx;
+	return (
+		<>
+			<FieldLights mood={mood} />
+			<Battlefield t={t} assets={assets} mood={mood} cam={c.pos} />
+			{def.actors.map((a, i) => {
+				if (def.hide?.(a.def.id, t)) return null;
+				const mats = matsAt(a, t);
+				const drop = droppedAt(a, t);
+				const dropId = droppedId(a);
+				return (
+					<React.Fragment key={`${a.def.id}-${i}`}>
+						<Fighter def={a.def} assets={assets} mats={mats} look={{hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t}} dropped={Boolean(drop) || (a.drop !== undefined && t >= a.drop.t)} />
+						{drop && dropId ? <FreeItem m={drop} id={dropId} assets={assets} /> : null}
+						{a.chute && t >= a.chute.t0 - 0.05 && t < a.chute.t1 + 2 ? <Chute span={a.chute} t={t} mats={mats} facing={placeAt(a, t).facing + poseAt(a, t).yaw} logo={assets.ftLogo} /> : null}
+					</React.Fragment>
+				);
+			})}
+			<Wind gusts={def.gusts} charges={def.charges} t={t} assets={assets} />
+			<Sparks bursts={def.bursts} t={t} snowTex={assets.snowTex} />
+			<FlashLights bursts={def.bursts} t={t} />
+			{def.flights.length ? <Flyers flights={def.flights} t={t} assets={assets} /> : null}
+			{def.bolts.length ? <Lightning bolts={def.bolts} t={t} /> : null}
+			{Fx ? <Fx t={t} ft={ft} assets={assets} cam={camera} /> : null}
+		</>
+	);
+};

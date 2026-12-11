@@ -11,7 +11,14 @@ import {ALL_FIGHTERS, WEAPONS, type WeaponId} from './roster';
 
 export type WarAssets = FighterAssets &
 	WindAssets &
-	BattlefieldAssets & {snowTex: THREE.Texture; ftLogo: THREE.Texture} & {logo: THREE.Texture; letters: THREE.Texture; hwLogoImg: HTMLImageElement; totem: ItemModel; arrow: ItemModel};
+	BattlefieldAssets & {snowTex: THREE.Texture; ftLogo: THREE.Texture} & {
+		logo: THREE.Texture;
+		letters: THREE.Texture;
+		hwLogoImg: HTMLImageElement;
+		totem: ItemModel;
+		arrow: ItemModel;
+		pearl: HTMLImageElement;
+	};
 
 const loadImage = (src: string) =>
 	new Promise<HTMLImageElement>((resolve, reject) => {
@@ -69,7 +76,7 @@ const flakeTexture = () => {
 };
 
 // Ванильные предметы Minecraft (public/war/mc, npm run war:textures)
-const MC_FILES = ['mace', 'netherite_sword', 'netherite_axe', 'bow', 'arrow', 'totem_of_undying', 'trident', 'shield', 'wind_charge'] as const;
+const MC_FILES = ['mace', 'netherite_sword', 'netherite_axe', 'bow', 'arrow', 'totem_of_undying', 'trident', 'shield', 'wind_charge', 'ender_pearl'] as const;
 const GUST = Array.from({length: 12}, (_, i) => `gust_${i}`);
 const SMALL_GUST = Array.from({length: 7}, (_, i) => `small_gust_${i}`);
 const SPRITE_SCALE = 1.1;
@@ -122,6 +129,7 @@ export const useWarAssets = () => {
 					hwLogoImg: logo,
 					totem: sprite('totem_of_undying', false),
 					arrow: sprite('arrow'),
+					pearl: mc.ender_pearl,
 					gust: gustImgs.slice(0, GUST.length).map((im) => imageTexture(im, true)),
 					smallGust: gustImgs.slice(GUST.length).map((im) => imageTexture(im, true)),
 					windCharge: spriteItem(artFromImage(mc.wind_charge), [8, 8], false),

@@ -322,13 +322,17 @@ void main() {
 	gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const glowFragment = /* glsl */ `
-uniform float uOpen, uTime;
+uniform float uOpen, uTime, uFront;
 varying float vK;
 varying vec3 vW;
 void main() {
 	float y = clamp((vW.y + 5.0) / 8.0, 0.0, 1.0);
 	float flick = 0.8 + 0.2 * sin(uTime * 4.0 + vW.z * 0.7) * sin(uTime * 2.3 + vW.x);
-	float g = (1.0 - y) * 1.4 * flick * uOpen * vK;
+	// трещина бежит от разлома на север: светится только позади фронта, у самого фронта — ярче
+	float d = vW.z - uFront;
+	if (d < 0.0) discard;
+	float edge = 1.0 + 2.5 * exp(-d * 0.8);
+	float g = (1.0 - y) * 1.4 * flick * uOpen * vK * edge;
 	gl_FragColor = vec4(vec3(1.0, 0.22, 0.42) * g, 1.0);
 }`;
 
@@ -352,7 +356,7 @@ const crackGlowGeometry = () => {
 // ------------------------------------------------------------------ всё вместе
 export type RiftAssets = {atlas: Atlas; portalTex: THREE.Texture};
 
-export const Rift: React.FC<{t: number; open: number; pulse?: number; cam: THREE.Vector3; assets: RiftAssets}> = ({t, open, pulse = 0, cam, assets}) => {
+export const Rift: React.FC<{t: number; open: number; pulse?: number; front?: number; cam: THREE.Vector3; assets: RiftAssets}> = ({t, open, pulse = 0, front = -1000, cam, assets}) => {
 	const mat = useMemo(
 		() =>
 			new THREE.ShaderMaterial({
@@ -385,7 +389,7 @@ export const Rift: React.FC<{t: number; open: number; pulse?: number; cam: THREE
 			new THREE.ShaderMaterial({
 				vertexShader: glowVertex,
 				fragmentShader: glowFragment,
-				uniforms: {uOpen: {value: 0}, uTime: {value: 0}},
+				uniforms: {uOpen: {value: 0}, uTime: {value: 0}, uFront: {value: -1000}},
 				transparent: true,
 				depthWrite: false,
 				side: THREE.DoubleSide,
@@ -406,6 +410,7 @@ export const Rift: React.FC<{t: number; open: number; pulse?: number; cam: THREE
 	u.uPulse.value = pulse;
 	glowMat.uniforms.uOpen.value = wid;
 	glowMat.uniforms.uTime.value = t;
+	glowMat.uniforms.uFront.value = front;
 	// плоскость поворачивается к камере вокруг вертикали
 	const yaw = Math.atan2(cam.x - RIFT.x, cam.z - RIFT.z);
 	if (open <= 0.001) return null;

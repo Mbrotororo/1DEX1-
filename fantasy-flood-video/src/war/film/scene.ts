@@ -1,0 +1,71 @@
+import type React from 'react';
+import type * as THREE from 'three';
+import type {Mood} from '../Battlefield';
+import type {Shake, Shot} from '../camera';
+import type {Clock} from '../clock';
+import type {Charge, Gust} from '../moves';
+import type {SfxEvent} from '../Sfx';
+import type {Burst} from '../Sparks';
+import type {Actor} from '../stage';
+import type {WarAssets} from '../assets';
+import type {Stage} from './kit';
+import type {Bolt, Flight} from './fx';
+
+// Сцена фильма: длина во времени фильма, часы со слоу-мо, актёры, искры,
+// звуки (уже во времени фильма от начала сцены), планы камеры и настроение.
+
+export type FxProps = {t: number; ft: number; assets: WarAssets; cam: THREE.Camera};
+export type OverlayProps = {t: number; ft: number};
+
+export type SceneDef = {
+	id: string;
+	len: number;
+	clock: Clock;
+	actors: Actor[];
+	bursts: Burst[];
+	gusts: Gust[];
+	charges: Charge[];
+	sfx: SfxEvent[];
+	shots: Shot[];
+	shakes: Shake[];
+	mood: (t: number, ft: number) => Mood;
+	fx?: React.FC<FxProps>;
+	overlay?: React.FC<OverlayProps>;
+	hide?: (id: string, t: number) => boolean;
+	flights: Flight[]; // летящие стрелы, трезубец, жемчуг, тотем (время сцены)
+	bolts: Bolt[]; // молнии (время сцены)
+};
+
+type Built = ReturnType<Stage['build']>;
+
+// собрать сцену из постановки: звуки переводятся во время фильма
+export const scene = (
+	id: string,
+	len: number,
+	b: Built,
+	o: {shots: Shot[]; mood: SceneDef['mood']; fx?: SceneDef['fx']; overlay?: SceneDef['overlay']; hide?: SceneDef['hide']; sfx?: SfxEvent[]; flights?: Flight[]; bolts?: Bolt[]},
+): SceneDef => ({
+	id,
+	len,
+	clock: b.clock,
+	actors: b.actors,
+	bursts: b.bursts,
+	gusts: b.gusts,
+	charges: b.charges,
+	sfx: [...b.sfxScene.map((e) => ({...e, t: b.clock.F(e.t)})), ...(o.sfx ?? [])].filter((e) => e.t < len),
+	shots: o.shots,
+	shakes: b.shakes,
+	mood: o.mood,
+	fx: o.fx,
+	overlay: o.overlay,
+	hide: o.hide,
+	flights: o.flights ?? [],
+	bolts: o.bolts ?? [],
+});
+
+// плавная ступенька и линейная интерполяция для настроения и камер
+export const sm = (a: number, b: number, x: number) => {
+	const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+	return k * k * (3 - 2 * k);
+};
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;

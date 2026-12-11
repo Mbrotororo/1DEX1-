@@ -85,6 +85,9 @@ export const weaponPoint = (a: Actor, t: number, along = 0.75, tip?: number) => 
 	return h.lerp(e, along);
 };
 
+// Центр головы (глаза чуть впереди)
+export const headAt = (a: Actor, t: number) => new THREE.Vector3(0, 4, 0).applyMatrix4(matsAt(a, t).head);
+
 // Центр груди
 export const chestAt = (a: Actor, t: number) => new THREE.Vector3(0, 6, 0).applyMatrix4(matsAt(a, t).body);
 

@@ -91,10 +91,11 @@ const hazeFragment = /* glsl */ `
 `;
 const NIGHT_HOR = new THREE.Color(0.07, 0.1, 0.2);
 const DAWN_HOR = new THREE.Color(1.0, 0.7, 0.55);
+const RED_HOR = new THREE.Color(0.3, 0.035, 0.06);
 
 export type BackdropAssets = {atlas: Atlas};
 
-export const Backdrop: React.FC<{assets: BackdropAssets; near: Region; groundHeight: (x: number, z: number) => number; dawn: number}> = ({assets, near, groundHeight, dawn}) => {
+export const Backdrop: React.FC<{assets: BackdropAssets; near: Region; groundHeight: (x: number, z: number) => number; dawn: number; red?: number}> = ({assets, near, groundHeight, dawn, red = 0}) => {
 	const geo = useMemo(() => buildMountains(assets.atlas, near, groundHeight), [assets.atlas, near, groundHeight]);
 	const haze = useMemo(() => ({value: new THREE.Color()}), []);
 	const mat = useMemo(() => {
@@ -111,6 +112,10 @@ export const Backdrop: React.FC<{assets: BackdropAssets; near: Region; groundHei
 		return m;
 	}, [assets.atlas, haze]);
 	// смешиваем уже в sRGB (после перевода цвета), как небо на экране
-	haze.value.copy(NIGHT_HOR).lerp(DAWN_HOR, dawn).convertLinearToSRGB();
+	haze.value
+		.copy(NIGHT_HOR)
+		.lerp(RED_HOR, red * (1 - dawn))
+		.lerp(DAWN_HOR, dawn)
+		.convertLinearToSRGB();
 	return <mesh geometry={geo} material={mat} scale={C} />;
 };

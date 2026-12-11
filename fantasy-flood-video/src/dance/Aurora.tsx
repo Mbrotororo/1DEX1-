@@ -78,7 +78,10 @@ export const SPAWN_CURTAINS: Curtain[] = [
 	{pos: [0, 48, -235], rotY: 0.04, width: 460, height: 60, seed: 6.2, i: 1.0},
 ];
 
-const CurtainMesh: React.FC<{c: Curtain; t: number; dim: number}> = ({c, t, dim}) => {
+// красное сияние (война): цвета занавеси уходят в багровый
+const RED: [string, string, string] = ['#ff2a3c', '#ff2a8a', '#8a1cff'];
+
+const CurtainMesh: React.FC<{c: Curtain; t: number; dim: number; red: number}> = ({c, t, dim, red}) => {
 	const mat = useMemo(() => {
 		const [lo, mid, hi] = c.colors ?? GREEN;
 		return new THREE.ShaderMaterial({
@@ -101,6 +104,10 @@ const CurtainMesh: React.FC<{c: Curtain; t: number; dim: number}> = ({c, t, dim}
 	}, [c]);
 	mat.uniforms.uTime.value = t;
 	mat.uniforms.uI.value = c.i * dim;
+	const [lo, mid, hi] = c.colors ?? GREEN;
+	mat.uniforms.uLow.value.set(lo).lerp(new THREE.Color(RED[0]), red);
+	mat.uniforms.uMid.value.set(mid).lerp(new THREE.Color(RED[1]), red);
+	mat.uniforms.uHigh.value.set(hi).lerp(new THREE.Color(RED[2]), red);
 	return (
 		<mesh material={mat} position={[c.pos[0], c.pos[1] + c.height / 2, c.pos[2]]} rotation={[0, c.rotY, 0]} renderOrder={-5} frustumCulled={false}>
 			<planeGeometry args={[c.width, c.height, 220, 1]} />
@@ -108,12 +115,12 @@ const CurtainMesh: React.FC<{c: Curtain; t: number; dim: number}> = ({c, t, dim}
 	);
 };
 
-export const Aurora: React.FC<{t: number; curtains: Curtain[]; dim?: number}> = ({t, curtains, dim = 1}) => {
+export const Aurora: React.FC<{t: number; curtains: Curtain[]; dim?: number; red?: number}> = ({t, curtains, dim = 1, red = 0}) => {
 	if (dim <= 0.01) return null;
 	return (
 		<group>
 			{curtains.map((c, i) => (
-				<CurtainMesh key={i} c={c} t={t} dim={dim} />
+				<CurtainMesh key={i} c={c} t={t} dim={dim} red={red} />
 			))}
 		</group>
 	);

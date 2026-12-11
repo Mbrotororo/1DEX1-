@@ -78,7 +78,7 @@ export const HwLogo: React.FC<{t: number; assets: LogoAssets; dim: number}> = ({
 // ---------------------------------------------------------------- кубики
 type Voxel = {a: THREE.Vector3; b: THREE.Vector3; e: THREE.Vector3; e2: THREE.Vector3; ca: THREE.Color; cb: THREE.Color; spin: number};
 
-const voxelizeLogo = (assets: LogoAssets, grid: number) => {
+export const voxelizeLogo = (assets: LogoAssets, grid: number) => {
 	const imgL = assets.logo.image as HTMLImageElement;
 	const imgW = assets.letters.image as HTMLImageElement;
 	const gx = grid;

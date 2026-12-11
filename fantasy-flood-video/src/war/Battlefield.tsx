@@ -6,7 +6,8 @@ import {VoxelWorld, animFrame, type Atlas, type BlockId} from './blocks';
 import {Rift, RiftLights, fissureDist, nearRift} from './Rift';
 import {nearHouse, placeHouses, planHouses} from './houses';
 import {Backdrop} from './Backdrop';
-import {ShrineTop} from './Shrine';
+import {HW_LOGO_AT, HW_LOGO_W, LOGO_HIT, ShrineTop} from './Shrine';
+import {LogoPieces, makePcScreen} from './film/fx';
 
 // Поле боя у спавна HolyWorld: ровная заснеженная равнина в чаше холмов с
 // елями и валунами. На севере — ступенчатый постамент из каменных кирпичей с
@@ -55,8 +56,13 @@ export const groundHeight = (x: number, z: number) => {
 // большие дома на опушке (houses.ts)
 export const HOUSES = planHouses({ext: EXT, field: FIELD, fieldDist, groundHeight, nearRift});
 
+// клетки, которые разлом выжигает (незерак, трещина): до прихода трещины их
+// закрывает «крышка» из снега (Battlefield, mood.scar), x/z/высота верха
+const LID: [number, number, number][] = [];
+
 const buildWorld = () => {
 	const w = new VoxelWorld();
+	LID.length = 0;
 	// земля столбиками: сверху снег, под ним земля, глубже камень
 	for (let x = EXT.x0; x < EXT.x1; x++)
 		for (let z = EXT.z0; z < EXT.z1; z++) {
@@ -71,6 +77,7 @@ const buildWorld = () => {
 			}
 			// выжженный разломом снег: незерак, багровый нилий, магма
 			const pd = nearRift(x + 0.5, z + 0.5) + vnoise(x, z, 3, 31) * 4;
+			if (pd < 12 || fissureDist(x + 0.5, z + 0.5) < 0) LID.push([x, z, h]);
 			if (pd < 12) {
 				const r = hash3(x, z, 32, 1);
 				top = pd < 5 ? (r > 0.86 ? 'magma' : r > 0.45 ? 'netherrack' : 'nylium') : r > 0.55 ? 'nylium' : r > 0.3 ? 'netherrack' : top;
@@ -114,6 +121,32 @@ const buildWorld = () => {
 	placeHouses(w, HOUSES, groundHeight);
 	return w;
 };
+
+// Снежная крышка над будущими шрамами разлома: тонкие квадраты на уровне
+// снега. Видна только севернее «фронта» трещины (uFront); у фронта снег тает
+// раскалённой кромкой.
+const lidGeometry = () => {
+	const pos: number[] = [];
+	const uv: number[] = [];
+	const nrm: number[] = [];
+	const idx: number[] = [];
+	for (const [x, z, h] of LID) {
+		const b = pos.length / 3;
+		const y = h + 0.004;
+		pos.push(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z);
+		uv.push(0, 1, 0, 0, 1, 0, 1, 1);
+		for (let i = 0; i < 4; i++) nrm.push(0, 1, 0);
+		idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+	g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+	g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+	g.setIndex(idx);
+	return g;
+};
+// где фронт трещины при данном scar: 0 — разлома ещё не было, 1 — трещина дошла до конца
+export const scarFront = (scar: number) => (scar <= 0 ? 1000 : 82 - 50 * Math.min(1, scar));
 
 const spruce = (w: VoxelWorld, x: number, y0: number, z: number, r: number) => {
 	const H = 7 + Math.floor(r * 5);
@@ -177,6 +210,7 @@ void main() {
 const skyFragment = /* glsl */ `
 uniform float uDawn;
 uniform float uRift;
+uniform float uRed;
 varying vec3 vDir;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
 void main() {
@@ -185,8 +219,10 @@ void main() {
 	vec3 nightHor = vec3(0.07, 0.1, 0.2);
 	vec3 dawnTop = vec3(0.16, 0.25, 0.45);
 	vec3 dawnHor = vec3(1.0, 0.62, 0.42);
-	vec3 top = mix(nightTop, dawnTop, uDawn);
-	vec3 hor = mix(nightHor, dawnHor, uDawn);
+	// кровавое небо, пока открыт разлом
+	float rr = uRed * (1.0 - uDawn);
+	vec3 top = mix(mix(nightTop, vec3(0.07, 0.004, 0.018), rr), dawnTop, uDawn);
+	vec3 hor = mix(mix(nightHor, vec3(0.3, 0.035, 0.06), rr), dawnHor, uDawn);
 	// рассвет на юге (+z), где был разлом — тёплое пятно у горизонта
 	float sunSide = pow(max(0.0, vDir.z * 0.8 + 0.2), 2.0) * uDawn;
 	vec3 c = mix(hor, top, pow(max(h, 0.0), 0.45));
@@ -204,10 +240,11 @@ void main() {
 }`;
 
 const GREEN: [string, string, string] = ['#3dff9a', '#35d8ff', '#a35cff'];
+// сияние высоко и далеко на севере — над горами
 const CURTAINS: Curtain[] = [
-	{pos: [-70, 30, -190], rotY: 0.2, width: 340, height: 70, seed: 1.4, i: 1.1, colors: GREEN},
-	{pos: [80, 36, -210], rotY: -0.25, width: 360, height: 78, seed: 3.3, i: 0.9},
-	{pos: [0, 52, -250], rotY: 0.04, width: 460, height: 60, seed: 6.2, i: 0.75, colors: GREEN},
+	{pos: [-80, 112, -330], rotY: 0.2, width: 480, height: 95, seed: 1.4, i: 1.25, colors: GREEN},
+	{pos: [90, 124, -360], rotY: -0.25, width: 500, height: 100, seed: 3.3, i: 1.0},
+	{pos: [0, 150, -400], rotY: 0.04, width: 620, height: 80, seed: 6.2, i: 0.85, colors: GREEN},
 ];
 
 // ------------------------------------------------------------------ снегопад у камеры
@@ -249,13 +286,42 @@ export type BattlefieldAssets = {
 	flake: THREE.Texture;
 	logo: THREE.Texture;
 	letters: THREE.Texture;
+	snowTex: THREE.Texture;
+	ftLogo?: THREE.Texture;
 };
 
 // dawn: 0 — ночь, 1 — рассвет; rift: 0 — разлома нет, 1 — раскрыт; pulse — вспышки разлома в такт; snow — снегопад
-export type Mood = {dawn: number; rift: number; pulse?: number; snow: number; aurora: number};
+// red — сияние краснеет; scar — трещина бежит по полю (0 — поле ещё целое, 1 — вся выжжена; по умолчанию 1)
+// pcTake/pcEvap — FunTime на экране ПК (fx.makePcScreen); logoBrk — секунды после того, как логотип HW разбит (<0 — целый), logoFix — сборка 0…1
+export type Mood = {dawn: number; rift: number; pulse?: number; snow: number; aurora: number; red?: number; scar?: number; pcTake?: number; pcEvap?: number; logoBrk?: number; logoFix?: number};
 
 export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: Mood; cam: THREE.Vector3}> = ({t, assets, mood, cam}) => {
 	const geo = useMemo(() => buildWorld().build(assets.atlas), [assets.atlas]);
+	const lidGeo = useMemo(() => (geo ? lidGeometry() : null), [geo]);
+	const lid = useMemo(() => ({value: 1000}), []);
+	const lidMat = useMemo(() => {
+		const m = new THREE.MeshLambertMaterial({map: assets.snowTex});
+		m.onBeforeCompile = (sh) => {
+			sh.uniforms.uFront = lid;
+			sh.vertexShader = sh.vertexShader
+				.replace('#include <common>', '#include <common>\nvarying float vLidZ;')
+				.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidZ = position.z + 0.5;');
+			sh.fragmentShader = sh.fragmentShader
+				.replace('#include <common>', '#include <common>\nuniform float uFront;\nvarying float vLidZ;')
+				.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vLidZ > uFront) discard;')
+				.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.35, 0.08) * exp(-(uFront - vLidZ) * 1.4) * 2.2 * step(uFront, 900.0);');
+		};
+		m.customProgramCacheKey = () => 'scar-lid';
+		return m;
+	}, [assets.snowTex, lid]);
+	const pc = useMemo(() => (assets.ftLogo ? makePcScreen(assets.logo.image as HTMLImageElement, assets.ftLogo.image as CanvasImageSource) : null), [assets.logo, assets.ftLogo]);
+	const take = mood.pcTake ?? 0;
+	const evap = mood.pcEvap ?? 0;
+	const onScreen = pc && take > 0.001 && evap < 0.999 ? pc : null;
+	onScreen?.draw({take, evap, t});
+	const logoWhole = (mood.logoBrk ?? -1) < 0 || (mood.logoFix ?? 0) >= 1;
+	const front = scarFront(mood.scar ?? 1);
+	lid.value = front;
 	const mat = useMemo(() => {
 		const m = new THREE.MeshLambertMaterial({map: assets.atlas.tex, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide});
 		// магма, светокамень, плачущий обсидиан светятся сами, даже в темноте
@@ -271,7 +337,15 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 		return m;
 	}, [assets.atlas]);
 	const skyMat = useMemo(
-		() => new THREE.ShaderMaterial({vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: {uDawn: {value: 0}, uRift: {value: 0}}, side: THREE.BackSide, depthWrite: false, fog: false}),
+		() =>
+			new THREE.ShaderMaterial({
+				vertexShader: skyVertex,
+				fragmentShader: skyFragment,
+				uniforms: {uDawn: {value: 0}, uRift: {value: 0}, uRed: {value: 0}},
+				side: THREE.BackSide,
+				depthWrite: false,
+				fog: false,
+			}),
 		[],
 	);
 	const fireMat = useMemo(() => new THREE.MeshBasicMaterial({map: assets.fireTex, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, depthWrite: false, toneMapped: false}), [assets.fireTex]);
@@ -284,10 +358,12 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 	}, [assets.clouds]);
 	skyMat.uniforms.uDawn.value = mood.dawn;
 	skyMat.uniforms.uRift.value = mood.rift;
+	skyMat.uniforms.uRed.value = mood.red ?? 0;
 	animFrame(assets.portalTex, 32, t);
 	animFrame(assets.fireTex, 8, t);
 	assets.clouds.offset.set(t * 0.002, 0);
-	cloudMat.color.setRGB(0.18 + 0.8 * mood.dawn, 0.2 + 0.62 * mood.dawn, 0.3 + 0.5 * mood.dawn);
+	const rr = (mood.red ?? 0) * (1 - mood.dawn);
+	cloudMat.color.setRGB(0.18 + 0.8 * mood.dawn + 0.34 * rr, 0.2 + 0.62 * mood.dawn - 0.12 * rr, 0.3 + 0.5 * mood.dawn - 0.16 * rr);
 	const flick = (i: number) => 0.85 + 0.15 * Math.sin(t * 11 + i * 2.1) * Math.sin(t * 7.3 + i);
 	return (
 		<group>
@@ -306,11 +382,13 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 			<mesh material={cloudMat} position={[0, 170, 0]} rotation={[-Math.PI / 2, 0, 0]}>
 				<planeGeometry args={[900, 900]} />
 			</mesh>
-			<Aurora t={t} curtains={CURTAINS} dim={mood.aurora} />
+			<Aurora t={t} curtains={CURTAINS} dim={mood.aurora} red={mood.red ?? 0} />
 			<mesh geometry={geo} material={mat} />
-			<Backdrop assets={assets} near={EXT} groundHeight={groundHeight} dawn={mood.dawn} />
-			<ShrineTop t={t} assets={assets} dim={1} />
-			<Rift t={t} open={mood.rift} pulse={mood.pulse} cam={cam} assets={assets} />
+			{lidGeo && front > -40 ? <mesh geometry={lidGeo} material={lidMat} /> : null}
+			<Backdrop assets={assets} near={EXT} groundHeight={groundHeight} dawn={mood.dawn} red={mood.red ?? 0} />
+			<ShrineTop t={t} assets={assets} dim={1} screen={onScreen?.tex} logo={logoWhole} />
+			{logoWhole ? null : <LogoPieces logo={assets.logo} letters={assets.letters} at={HW_LOGO_AT} width={HW_LOGO_W} hit={LOGO_HIT} brk={mood.logoBrk ?? 0} fix={mood.logoFix ?? 0} />}
+			<Rift t={t} open={mood.rift} pulse={mood.pulse} front={front > 900 ? 1000 : front} cam={cam} assets={assets} />
 			<RiftLights open={mood.rift} pulse={mood.pulse} />
 			{/* костры на столбах постамента */}
 			{CAMPFIRES.map((c, i) => (
@@ -333,7 +411,7 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 // Свет ночи и рассвета: луна, небо, тёплое солнце
 export const FieldLights: React.FC<{mood: Mood}> = ({mood}) => {
 	const d = mood.dawn;
-	const sky = new THREE.Color('#7f9cff').lerp(new THREE.Color('#ffd6b0'), d);
+	const sky = new THREE.Color('#7f9cff').lerp(new THREE.Color('#ff7f95'), 0.45 * (mood.red ?? 0) * (1 - d)).lerp(new THREE.Color('#ffd6b0'), d);
 	const ground = new THREE.Color('#202838').lerp(new THREE.Color('#6a5a60'), d);
 	return (
 		<>
@@ -341,7 +419,7 @@ export const FieldLights: React.FC<{mood: Mood}> = ({mood}) => {
 			<directionalLight position={[-30, 60, 40]} intensity={(1.05 - 0.6 * d) * Math.PI} color="#c4d4ff" />
 			<directionalLight position={[40, 18, 120]} intensity={1.5 * d * Math.PI} color="#ffb27a" />
 			{/* экспоненциальный туман: поле чистое, дальние горы и эмблемы — в дымке */}
-			<fogExp2 attach="fog" args={[new THREE.Color('#121c33').lerp(new THREE.Color('#c99a8a'), d), 0.0038]} />
+			<fogExp2 attach="fog" args={[new THREE.Color('#121c33').lerp(new THREE.Color('#3b0c16'), (mood.red ?? 0) * (1 - d)).lerp(new THREE.Color('#c99a8a'), d), 0.0038]} />
 		</>
 	);
 };

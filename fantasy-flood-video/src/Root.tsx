@@ -6,6 +6,7 @@ import {DanceVideo} from './dance/DanceVideo';
 import {DROP_DUR} from './war/DropScene';
 import {TEST_DUR} from './war/TestScene';
 import {WAR_FPS, WAR_H, WAR_W, WarDrop, WarField, WarLineup, WarTest} from './war/WarFilm';
+import {MOVIE_FRAMES, WarMovie} from './war/film/Movie';
 import {DURATION_S, FPS, HEIGHT, WIDTH} from './lib/timeline';
 
 export const RemotionRoot: React.FC = () => {
@@ -15,6 +16,7 @@ export const RemotionRoot: React.FC = () => {
 			<Composition id="DanceVideo" component={DanceVideo} durationInFrames={DANCE_DURATION_S * DANCE_FPS} fps={DANCE_FPS} width={DANCE_WIDTH} height={DANCE_HEIGHT} />
 			<Composition id="WarTest" component={WarTest} durationInFrames={TEST_DUR} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarDrop" component={WarDrop} durationInFrames={DROP_DUR} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
+			<Composition id="WarMovie" component={WarMovie} durationInFrames={MOVIE_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarField" component={WarField} durationInFrames={30} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarLineup" component={WarLineup} durationInFrames={20} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 		</>

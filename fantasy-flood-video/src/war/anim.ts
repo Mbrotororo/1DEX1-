@@ -428,3 +428,50 @@ export const FALL_BACK = P({
 	aLo: 1.1,
 	eL: 0.4,
 });
+
+// ------------------------------------------------------------------ для фильма
+// Лук как в игре: обе руки вперёд, правая чуть к центру (тетива у груди)
+export const BOW_AIM = P({...STANCE, lean: 0.05, twist: 0.1, hy: 0.05, hp: 0.02, aRf: 1.5, aRo: -0.32, eR: 0.15, wpR: 1.0, aLf: 1.55, aLo: -0.04, eL: 0.05, wpL: 1.6});
+// лук опущен, стрела ещё не наложена
+export const BOW_DOWN = P({...STANCE, lean: 0.1, aRf: 0.2, aRo: 0.1, eR: 0.4, wpR: 1.0, aLf: 0.45, aLo: 0.05, eL: 0.4, wpL: 1.2});
+
+// Бег: два крайних положения шага, оружие держит у груди
+const RUN_ARMS = {aRf: 0.6, aRo: 0.15, eR: 1.1, wpR: 1.5};
+export const RUN_A = P({lRf: 0.95, kR: 0.35, lLf: -0.75, kL: 1.25, lean: 0.38, hp: -0.18, ...RUN_ARMS, aLf: -0.55, aLo: 0.12, eL: 0.6, wpL: 1.4});
+export const RUN_B = P({lRf: -0.75, kR: 1.25, lLf: 0.95, kL: 0.35, lean: 0.38, hp: -0.18, ...RUN_ARMS, aLf: 0.85, aLo: 0.1, eL: 0.9, wpL: 1.4});
+
+// Уклон назад: корпус откинут, шаг назад
+export const DODGE = P({lRf: -0.35, kR: 0.65, lRo: 0.1, lLf: 0.4, kL: 0.3, lLo: 0.1, lean: -0.5, twist: -0.3, hp: -0.25, hy: 0.25, aRf: 0.7, aRo: 0.6, eR: 0.7, wpR: 1.6, aLf: 0.6, aLo: 0.7, eL: 0.6, wpL: 1.4});
+
+// Укол: рука отведена назад и выброшена вперёд, клинок горизонтально
+export const THRUST_WIND = P({lRf: 0.3, kR: 0.6, lRo: 0.08, lLf: -0.4, kL: 0.45, lLo: 0.1, lean: 0.05, twist: -0.45, hy: 0.35, aRf: 0.35, aRo: 0.35, eR: 1.55, wpR: 3.45, aLf: 0.9, aLo: 0.2, eL: 0.6, wpL: 1.4});
+export const THRUST = P({lRf: 1.0, kR: 1.0, lRo: 0.06, lLf: -0.65, kL: 0.3, lLo: 0.1, lean: 0.38, twist: 0.35, hy: -0.3, hp: 0.08, aRf: 1.5, aRo: 0.02, eR: 0.05, wpR: 3.12, aLf: 0.25, aLo: 0.45, eL: 0.4, wpL: 1.4});
+
+// Бросок правой рукой из-за головы (трезубец): замах и выброс
+export const SPEAR_WIND = P({lRf: -0.35, kR: 0.4, lRo: 0.08, lLf: 0.4, kL: 0.35, lLo: 0.08, lean: -0.15, twist: -0.55, hy: 0.45, hp: -0.1, aRf: 2.6, aRo: 0.35, eR: 0.9, wpR: 4.9, aLf: 1.4, aLo: -0.1, eL: 0.2, wpL: 1.4});
+export const SPEAR_THROW = P({lRf: 0.8, kR: 0.8, lRo: 0.06, lLf: -0.55, kL: 0.35, lLo: 0.08, lean: 0.42, twist: 0.45, hy: -0.35, hp: 0.15, aRf: 1.55, aRo: -0.1, eR: 0.1, wpR: 3.2, aLf: 0.2, aLo: 0.4, eL: 0.5, wpL: 1.4});
+
+// Тотем: подброшен силой тотема — руки в стороны, голова запрокинута
+export const TOTEM_RISE = P({lRf: 0.2, kR: 0.35, lLf: -0.15, kL: 0.3, lRo: 0.1, lLo: 0.1, lean: -0.32, hp: -0.6, aRf: 0.9, aRo: 1.0, eR: 0.3, wpR: 1.6, aLf: 0.9, aLo: 1.0, eL: 0.3, wpL: 1.4});
+
+// Лежит на спине и тянет руку вперёд-вверх (к мечу, к Нефору)
+export const LIE_REACH = P({
+	pitch: -Math.PI / 2,
+	air: 1,
+	y: -12 * K,
+	z: -0.4,
+	lRf: 0.35,
+	kR: 0.5,
+	lLf: 0.1,
+	kL: 0.2,
+	lRo: 0.12,
+	lLo: 0.18,
+	hp: -0.25,
+	hy: 0.2,
+	aRf: 1.35,
+	aRo: 0.35,
+	eR: 0.25,
+	aLf: 0.3,
+	aLo: 0.9,
+	eL: 0.4,
+});

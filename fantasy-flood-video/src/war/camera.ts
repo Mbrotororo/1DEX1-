@@ -13,11 +13,13 @@ export type Shot =
 	// за одним бойцом: камера в осях бойца (x — вправо, z — вперёд)
 	| {kind: 'follow'; t0: number; t1: number; a: Actor; offset: THREE.Vector3; look?: THREE.Vector3; fov?: number}
 	// общий план: из точки в точку, смотрит из цели в цель
-	| {kind: 'wide'; t0: number; t1: number; from: [THREE.Vector3, THREE.Vector3]; look: [THREE.Vector3, THREE.Vector3]; fov?: number};
+	| {kind: 'wide'; t0: number; t1: number; from: [THREE.Vector3, THREE.Vector3]; look: [THREE.Vector3, THREE.Vector3]; fov?: number}
+	// свой план: функция от времени фильма, сцены и доли плана k (0..1)
+	| {kind: 'fn'; t0: number; t1: number; f: (ft: number, st: number, k: number) => CamState};
 
 export type Shake = {t: number; power: number; len?: number};
 
-export type CamState = {pos: THREE.Vector3; look: THREE.Vector3; fov: number};
+export type CamState = {pos: THREE.Vector3; look: THREE.Vector3; fov: number; roll?: number};
 
 const sm = (k: number) => {
 	const x = Math.min(1, Math.max(0, k));
@@ -27,6 +29,7 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 // положение камеры в плане: ft — время фильма, st — время сцены
 const inShot = (s: Shot, ft: number, st: number): CamState => {
+	if (s.kind === 'fn') return s.f(ft, st, Math.min(1, Math.max(0, (ft - s.t0) / Math.max(1e-6, s.t1 - s.t0))));
 	const k = sm((ft - s.t0) / Math.max(1e-6, s.t1 - s.t0));
 	if (s.kind === 'wide') return {pos: s.from[0].clone().lerp(s.from[1], k), look: s.look[0].clone().lerp(s.look[1], k), fov: s.fov ?? 50};
 	if (s.kind === 'follow') {
