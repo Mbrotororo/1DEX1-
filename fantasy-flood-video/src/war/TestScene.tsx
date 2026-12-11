@@ -12,6 +12,9 @@ import {makeClock, type Slow} from './clock';
 import type {SfxEvent} from './Sfx';
 import {Wind} from './Wind';
 import {Battlefield, FieldLights, HOUSES, groundHeight, type Mood} from './Battlefield';
+import {GUARD, GUARD_HEAVY, GUARD_SHIELD} from './anim';
+import {HOLYWORLD, WEAPONS} from './roster';
+import type {Actor} from './stage';
 
 const MOOD: Mood = {dawn: 0, rift: 1, snow: 0.6, aurora: 1};
 
@@ -90,11 +93,24 @@ const VIEWS: [number, number, number, number, number, number][] = [
 ];
 // кадры 0–5: ночь, 6–11: рассвет, 12–17: разлом раскрывается (вид с поля на юг),
 // 18–23: дома на опушке (по одному каждого вида и два общих плана),
-// 24–27: дальний фон — горы в дымке (ночь, рассвет)
+// 24–27: дальний фон — горы в дымке (ночь, рассвет),
+// 28–29: наши перед постаментом, за спиной ПК и логотип HW
 const BACKDROP: [number, number, number, number, number, number][] = [
 	[-6, 12, -8, 40, 40, 300],
 	[8, 12, 48, -45, 42, -250],
 ];
+const GUARDS_VIEW: [number, number, number, number, number, number][] = [
+	[2.5, 2.2, -2.5, 0, 3.2, -14],
+	[-3, 3.5, 8, 0, 3.5, -14],
+];
+const GUARDS = HOLYWORLD.slice(0, 5).map(
+	(def, i): Actor => ({
+		def,
+		pos: new THREE.Vector3((i - 2) * 2.1, 0, -9.5 + Math.abs(i - 2) * 0.6),
+		facing: 0,
+		keys: [{t: 0, p: def.left === 'shield' ? GUARD_SHIELD : def.right && WEAPONS[def.right].kind === 'heavy' ? GUARD_HEAVY : GUARD}],
+	}),
+);
 const OPENING = [0.08, 0.22, 0.4, 0.6, 0.8, 1];
 const hutView = (i: number): [number, number, number, number, number, number] => {
 	const h = HOUSES[i % HOUSES.length];
@@ -110,17 +126,20 @@ export const FieldPreview: React.FC<{assets: WarAssets}> = ({assets}) => {
 	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
 	const opening = frame >= 12 && frame < 18;
 	const huts = frame >= 18 && frame < 24;
-	const far = frame >= 24;
-	const dawn = (frame >= 6 && frame < 12) || frame >= 26;
-	const v = far
-		? BACKDROP[frame % 2]
-		: huts
-			? frame < 22
-				? hutView(frame - 18)
-				: frame === 22
-					? ([-30, 10, 30, -70, 4, 18] as const)
-					: ([33, 10, -6, 75, 6, 2] as const)
-			: VIEWS[opening ? 6 : frame % 6];
+	const far = frame >= 24 && frame < 28;
+	const guards = frame >= 28;
+	const dawn = (frame >= 6 && frame < 12) || (frame >= 26 && frame < 28);
+	const v = guards
+		? GUARDS_VIEW[frame % 2]
+		: far
+			? BACKDROP[frame % 2]
+			: huts
+				? frame < 22
+					? hutView(frame - 18)
+					: frame === 22
+						? ([-30, 10, 30, -70, 4, 18] as const)
+						: ([33, 10, -6, 75, 6, 2] as const)
+				: VIEWS[opening ? 6 : frame % 6];
 	const mood: Mood = {dawn: dawn ? 1 : 0, rift: opening ? OPENING[frame - 12] : dawn ? 0 : 1, snow: 0.6, aurora: 1};
 	useLayoutEffect(() => {
 		camera.position.set(v[0], v[1], v[2]);
@@ -132,6 +151,7 @@ export const FieldPreview: React.FC<{assets: WarAssets}> = ({assets}) => {
 		<>
 			<FieldLights mood={mood} />
 			<Battlefield t={frame / 30 + (opening ? 3 : 0)} assets={assets} mood={mood} cam={camera.position} />
+			{guards ? GUARDS.map((a) => <Fighter key={a.def.id} def={a.def} assets={assets} mats={matsAt(a, 0)} look={{hurt: 0, glow: 0.7, alpha: 1, time: 0}} />) : null}
 		</>
 	);
 };

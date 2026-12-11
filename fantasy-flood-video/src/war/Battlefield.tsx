@@ -6,6 +6,7 @@ import {VoxelWorld, animFrame, type Atlas, type BlockId} from './blocks';
 import {Rift, RiftLights, fissureDist, nearRift} from './Rift';
 import {nearHouse, placeHouses, planHouses} from './houses';
 import {Backdrop} from './Backdrop';
+import {ShrineTop} from './Shrine';
 
 // Поле боя у спавна HolyWorld: ровная заснеженная равнина в чаше холмов с
 // елями и валунами. На севере — ступенчатый постамент из каменных кирпичей с
@@ -13,8 +14,7 @@ import {Backdrop} from './Backdrop';
 // трещина с магмой, снег вокруг сгорел в незерак. Всё из настоящих блоков игры.
 
 export const FIELD = {x0: -38, x1: 38, z0: -30, z1: 76};
-export const SHRINE = new THREE.Vector3(0, 3, -18); // верх постамента (здесь стоит ПК)
-export const LOGO_AT = new THREE.Vector3(0, 10.2, -20.5); // центр логотипа HW
+export const SHRINE = new THREE.Vector3(0, 3, -18); // верх постамента (здесь стоит ПК, над ним логотип HW — Shrine.tsx)
 export const CAMPFIRES: THREE.Vector3[] = [
 	[-6, -24],
 	[6, -24],
@@ -239,7 +239,17 @@ const Snowfall: React.FC<{t: number; cam: THREE.Vector3; amount: number; tex: TH
 };
 
 // ------------------------------------------------------------------ сцена
-export type BattlefieldAssets = {atlas: Atlas; portalTex: THREE.Texture; fireTex: THREE.Texture; moon: THREE.Texture; sun: THREE.Texture; clouds: THREE.Texture; flake: THREE.Texture};
+export type BattlefieldAssets = {
+	atlas: Atlas;
+	portalTex: THREE.Texture;
+	fireTex: THREE.Texture;
+	moon: THREE.Texture;
+	sun: THREE.Texture;
+	clouds: THREE.Texture;
+	flake: THREE.Texture;
+	logo: THREE.Texture;
+	letters: THREE.Texture;
+};
 
 // dawn: 0 — ночь, 1 — рассвет; rift: 0 — разлома нет, 1 — раскрыт; pulse — вспышки разлома в такт; snow — снегопад
 export type Mood = {dawn: number; rift: number; pulse?: number; snow: number; aurora: number};
@@ -299,6 +309,7 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 			<Aurora t={t} curtains={CURTAINS} dim={mood.aurora} />
 			<mesh geometry={geo} material={mat} />
 			<Backdrop assets={assets} near={EXT} groundHeight={groundHeight} dawn={mood.dawn} />
+			<ShrineTop t={t} assets={assets} dim={1} />
 			<Rift t={t} open={mood.rift} pulse={mood.pulse} cam={cam} assets={assets} />
 			<RiftLights open={mood.rift} pulse={mood.pulse} />
 			{/* костры на столбах постамента */}

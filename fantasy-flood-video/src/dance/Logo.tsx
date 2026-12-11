@@ -20,23 +20,9 @@ export const SHOW_NEW_AT = BURST + FLY - 0.12;
 
 export type LogoAssets = {logo: THREE.Texture; letters: THREE.Texture};
 
-const Extruded: React.FC<{
-	map: THREE.Texture;
-	w: number;
-	h: number;
-	layers: number;
-	step: number;
-	side: string;
-	brightness: number;
-}> = ({map, w, h, layers, step, side, brightness}) => {
-	const sideMat = useMemo(
-		() => new THREE.MeshBasicMaterial({map, color: side, alphaTest: 0.5, side: THREE.DoubleSide, fog: false}),
-		[map, side],
-	);
-	const faceMat = useMemo(
-		() => new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false, toneMapped: false, fog: false}),
-		[map],
-	);
+export const Extruded: React.FC<{map: THREE.Texture; w: number; h: number; layers: number; step: number; side: string; brightness: number}> = ({map, w, h, layers, step, side, brightness}) => {
+	const sideMat = useMemo(() => new THREE.MeshBasicMaterial({map, color: side, alphaTest: 0.5, side: THREE.DoubleSide, fog: false}), [map, side]);
+	const faceMat = useMemo(() => new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false, toneMapped: false, fog: false}), [map]);
 	faceMat.color.setScalar(brightness);
 	sideMat.color.set(side).multiplyScalar(brightness);
 	return (
@@ -79,14 +65,7 @@ export const HwLogo: React.FC<{t: number; assets: LogoAssets; dim: number}> = ({
 		>
 			<mesh position={[0, 0, -1.2]}>
 				<planeGeometry args={[LOGO_W * 2.1, h * 2.1]} />
-				<meshBasicMaterial
-					map={glow}
-					transparent
-					opacity={(0.55 + k * 0.35 + st.charge) * dim}
-					blending={THREE.AdditiveBlending}
-					depthWrite={false}
-					fog={false}
-				/>
+				<meshBasicMaterial map={glow} transparent opacity={(0.55 + k * 0.35 + st.charge) * dim} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
 			</mesh>
 			<Extruded map={assets.logo} w={LOGO_W} h={h} layers={16} step={0.035} side="#7a2c0c" brightness={dim * (1 + st.charge * 0.6)} />
 			<group position={[0, 0, 0.42]}>
@@ -122,14 +101,7 @@ const voxelizeLogo = (assets: LogoAssets, grid: number) => {
 			const isL = lett[i + 3] > 128;
 			const src = isL ? lett : base;
 			const col = new THREE.Color(`rgb(${src[i]},${src[i + 1]},${src[i + 2]})`);
-			out.push({
-				p: new THREE.Vector3(
-					LOGO_POS.x + (x + 0.5 - gx / 2) * cell,
-					LOGO_POS.y + (gy / 2 - y - 0.5) * cell,
-					LOGO_POS.z + (isL ? 0.42 : 0),
-				),
-				c: col,
-			});
+			out.push({p: new THREE.Vector3(LOGO_POS.x + (x + 0.5 - gx / 2) * cell, LOGO_POS.y + (gy / 2 - y - 0.5) * cell, LOGO_POS.z + (isL ? 0.42 : 0)), c: col});
 		}
 	}
 	return {list: out, cell};
@@ -184,21 +156,20 @@ export const CubeMorph: React.FC<{t: number; assets: LogoAssets}> = ({t, assets}
 		const pts = pcPoints(list.length, rnd);
 		const center = LOGO_POS.clone().lerp(PC_POS.clone().add(new THREE.Vector3(0, PC_SIZE[1] / 2, 0)), 0.5);
 		const vox: Voxel[] = list.map((v, i) => {
-			const dir = v.p.clone().sub(LOGO_POS).add(new THREE.Vector3((rnd() - 0.5) * 2, (rnd() - 0.5) * 2, 1.5 + rnd() * 2.5));
+			const dir = v.p
+				.clone()
+				.sub(LOGO_POS)
+				.add(new THREE.Vector3((rnd() - 0.5) * 2, (rnd() - 0.5) * 2, 1.5 + rnd() * 2.5));
 			dir.normalize().multiplyScalar(2.5 + rnd() * 4.5);
 			const e = v.p.clone().add(dir);
-			const dir2 = pts[i].clone().sub(center).normalize().multiplyScalar(3 + rnd() * 4);
+			const dir2 = pts[i]
+				.clone()
+				.sub(center)
+				.normalize()
+				.multiplyScalar(3 + rnd() * 4);
 			dir2.z += 1.5 + rnd() * 2;
 			const e2 = pts[i].clone().add(dir2);
-			return {
-				a: v.p,
-				b: pts[i],
-				e,
-				e2,
-				ca: v.c,
-				cb: new THREE.Color(PC_COLORS[Math.floor(rnd() * PC_COLORS.length)]),
-				spin: (rnd() - 0.5) * 10,
-			};
+			return {a: v.p, b: pts[i], e, e2, ca: v.c, cb: new THREE.Color(PC_COLORS[Math.floor(rnd() * PC_COLORS.length)]), spin: (rnd() - 0.5) * 10};
 		});
 		return {vox, cell};
 	}, [assets]);
