@@ -7,7 +7,7 @@ import type {WindAssets} from './Wind';
 import {ANIM_TEX, BLOCK_TEX, buildAtlas} from './blocks';
 import type {BattlefieldAssets} from './Battlefield';
 import {MC_GRIP, artFromImage, blockItem, buildItem, shieldModel, spriteItem, tridentModel, type ItemModel} from './items';
-import {ALL_FIGHTERS, WEAPONS, type WeaponId} from './roster';
+import {ALL_FIGHTERS, WEAPONS, type FighterDef, type WeaponId} from './roster';
 import {DAGGER_ART, DAGGER_GRIP, MUG_ART, MUG_DEPTH, MUG_GRIP, MUG_SCALE, PHONE_ART, PHONE_GRIP} from './intro/art';
 
 export type WarAssets = FighterAssets &
@@ -89,13 +89,15 @@ const GUST = Array.from({length: 12}, (_, i) => `gust_${i}`);
 const SMALL_GUST = Array.from({length: 7}, (_, i) => `small_gust_${i}`);
 const SPRITE_SCALE = 1.1;
 
-export const useWarAssets = () => {
+// extra — бойцы сверх общего состава (армии 3 части), их скины грузятся только там
+const NO_EXTRA: FighterDef[] = [];
+export const useWarAssets = (extra: FighterDef[] = NO_EXTRA) => {
 	const [assets, setAssets] = useState<WarAssets | null>(null);
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 	const [handle] = useState(() => delayRender('Загрузка скинов и оружия'));
 
 	useEffect(() => {
-		const skinFiles = [...new Set(ALL_FIGHTERS.map((f) => f.skin))];
+		const skinFiles = [...new Set([...ALL_FIGHTERS, ...extra].map((f) => f.skin))];
 		const imageWeapons = (Object.keys(WEAPONS) as WeaponId[]).filter((w) => WEAPONS[w].image);
 		Promise.all([
 			Promise.all(skinFiles.map((f) => loadImage(staticFile(f)))),
@@ -164,7 +166,7 @@ export const useWarAssets = () => {
 				});
 			})
 			.catch((err) => cancelRender(err));
-	}, [cancelRender]);
+	}, [cancelRender, extra]);
 
 	useEffect(() => {
 		if (assets) continueRender(handle);

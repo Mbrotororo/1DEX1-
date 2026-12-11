@@ -8,6 +8,7 @@ import {TEST_DUR} from './war/TestScene';
 import {WAR_FPS, WAR_H, WAR_W, WarDrop, WarField, WarLineup, WarTest} from './war/WarFilm';
 import {MOVIE_FRAMES, WarMovie} from './war/film/Movie';
 import {P2_FRAMES, Part2Movie} from './war/part2/Part2Movie';
+import {ARMY_PREVIEW_FRAMES, WarArmy3} from './war/part3/ArmyPreview';
 import {INTRO_FRAMES, IntroMovie} from './war/intro/IntroMovie';
 import {DURATION_S, FPS, HEIGHT, WIDTH} from './lib/timeline';
 
@@ -22,6 +23,7 @@ export const RemotionRoot: React.FC = () => {
 			<Composition id="WarIntro" component={IntroMovie} durationInFrames={INTRO_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarPart2" component={Part2Movie} durationInFrames={P2_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarField" component={WarField} durationInFrames={30} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
+			<Composition id="WarArmy3" component={WarArmy3} durationInFrames={ARMY_PREVIEW_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarLineup" component={WarLineup} durationInFrames={20} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 		</>
 	);

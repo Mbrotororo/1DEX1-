@@ -1,11 +1,12 @@
-// Скины игроков для армии FunTime в фильме «Война серверов».
+// Скины игроков для армий в фильме «Война серверов» (FunTime первой части и
+// обе армии третьей части — ники из src/war/part3/army.json).
 // Это скины реальных игроков Minecraft: скачиваются по никам через официальный
 // API Mojang в public/war/players/ и в репозиторий не кладутся.
 // Сюда же — эмблема FunTime для парашютов: аватар их Telegram-канала
 // (t.me/funtime) кладётся в public/war/players/funtime-logo.jpg.
 //
 // Запуск: npm run war:skins
-import {mkdir, writeFile, access} from 'node:fs/promises';
+import {mkdir, writeFile, access, readFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -34,6 +35,11 @@ export const PLAYER_NICKS = [
 	'Wolf',
 ];
 
+// армии третьей части: 42 HolyWorld и 89 FunTime (ещё 7 скинов HolyWorld прислал
+// 1DEX1, они лежат в public/war/players/sent и отсюда не качаются)
+const army = JSON.parse(await readFile(join(ROOT, 'src', 'war', 'part3', 'army.json'), 'utf8'));
+const ALL_NICKS = [...PLAYER_NICKS, ...[...army.hw, ...army.ft].map(([nick]) => nick)];
+
 const exists = (p) =>
 	access(p).then(
 		() => true,
@@ -57,11 +63,12 @@ const skinUrl = async (nick) => {
 
 await mkdir(OUT, {recursive: true});
 let failed = 0;
-for (const nick of PLAYER_NICKS) {
+for (const nick of ALL_NICKS) {
 	const file = join(OUT, `${nick}.png`);
 	if (await exists(file)) continue;
 	try {
 		const res = await fetch(await skinUrl(nick));
+		await new Promise((r) => setTimeout(r, 300)); // не упираться в лимит API Mojang
 		if (!res.ok) throw new Error(`${res.status}`);
 		await writeFile(file, Buffer.from(await res.arrayBuffer()));
 		console.log(`  ${nick}`);
@@ -90,4 +97,4 @@ if (failed) {
 	console.error(`Не скачалось: ${failed}`);
 	process.exit(1);
 }
-console.log(`Скины игроков на месте (${PLAYER_NICKS.length} шт.)`);
+console.log(`Скины игроков на месте (${ALL_NICKS.length} шт.)`);

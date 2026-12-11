@@ -106,6 +106,8 @@ const A = (kind: ArmorSet['kind'], parts: string, team: Team, enchanted = false)
 	trim: team === 'hw' ? HW : FT,
 });
 
+export const armorFor = A;
+
 export const HOLYWORLD: FighterDef[] = [
 	{id: 'me', team: 'hw', skin: 'skin.png', slim: true, right: 'goated', armor: A('netherite', 'clb', 'hw', true)},
 	{id: 'nefor', team: 'hw', skin: 'dance/friends/nefor.png', slim: false, right: 'ice_scythe', armor: A('diamond', 'clb', 'hw', true)},
