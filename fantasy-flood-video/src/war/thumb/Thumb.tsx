@@ -17,7 +17,7 @@ import {FUNTIME, HOLYWORLD, PLAYERS, type FighterDef} from '../roster';
 import {leftAt, matsAt, rightAt} from '../stage';
 
 // Превью фильма (обложка 1920×1080), постер «команда в кадре»: 1DEX1 в центре
-// без оружия, слева Нефор, справа Пионер — все без брони и смотрят в камеру.
+// слева Нефор, справа Пионер — все без брони и оружия, смотрят в камеру.
 // Спавн HolyWorld и схватки за спинами — в размытии (глубина резкости), герои
 // резкие, с тёплым ключевым и цветным контровым светом. Своего текста нет.
 
@@ -29,19 +29,16 @@ const CAM = {pos: v3(0, 1.85, 2.45), look: v3(0, 1.8, -1.5), fov: 52};
 
 const melee = (d: FighterDef): FighterDef => (d.left === 'bow' ? {...d, right: 'netherite_sword', left: undefined} : d);
 
-// 1DEX1: без оружия, стоит уверенно, руки чуть в стороны
+// все трое без брони и без оружия, стоят уверенно, руки чуть в стороны
 const ME: FPose = P({lRf: 0.12, kR: 0.12, lRo: 0.16, lLf: -0.08, kL: 0.1, lLo: 0.16, lean: 0.05, twist: -0.08, aRf: 0.12, aRo: 0.22, eR: 0.4, aLf: 0.12, aLo: 0.22, eL: 0.4});
-// Нефор и Пионер: оружие опущено вниз и в сторону — лица открыты
-const SIDE: FPose = P({lRf: 0.15, kR: 0.2, lRo: 0.12, lLf: -0.12, kL: 0.15, lLo: 0.12, lean: 0.05, aRf: 0.25, aRo: 0.5, eR: 0.45, wpR: 3.0, wrR: -0.5, aLf: 0.15, aLo: 0.22, eL: 0.45, wpL: 1.0});
-// справа от 1DEX1 бойцы держат оружие в левой (внешней) руке
-const lefty = (d: FighterDef): FighterDef => ({...d, left: d.right, right: d.left === 'shield' ? undefined : d.left});
+const SIDE: FPose = P({lRf: 0.15, kR: 0.2, lRo: 0.12, lLf: -0.12, kL: 0.15, lLo: 0.12, lean: 0.05, aRf: 0.15, aRo: 0.25, eR: 0.45, aLf: 0.15, aLo: 0.22, eL: 0.45});
 
 type Hero = {def: FighterDef; at: THREE.Vector3; pose: FPose; turn: number};
-const bare = (d: FighterDef): FighterDef => ({...d, armor: {kind: 'iron'}});
+const bare = (d: FighterDef): FighterDef => ({...d, armor: {kind: 'iron'}, right: undefined, left: undefined});
 const LINEUP: Hero[] = [
-	{def: {...bare(who('me')), right: undefined, left: undefined}, at: v3(0, 0, 0), pose: ME, turn: 0},
+	{def: bare(who('me')), at: v3(0, 0, 0), pose: ME, turn: 0},
 	{def: bare(who('nefor')), at: v3(-1.5, 0, -0.7), pose: SIDE, turn: 0.3},
-	{def: bare(lefty(who('pioner'))), at: v3(1.5, 0, -0.7), pose: {...mirrorP(SIDE), wrL: -mirrorP(SIDE).wrL}, turn: -0.3},
+	{def: bare(who('pioner')), at: v3(1.5, 0, -0.7), pose: mirrorP(SIDE), turn: -0.3},
 ];
 const HERO_IDS = new Set(LINEUP.map((h) => h.def.id));
 
