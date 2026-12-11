@@ -9,6 +9,7 @@ import {FreeItem} from '../../Fighter';
 import type {Mk} from '../../film/common';
 import type {FxProps, OverlayProps, SceneDef} from '../../film/scene';
 import type {WeaponId} from '../../roster';
+import {matsAt, type Actor} from '../../stage';
 import {Anchor3, mcBox} from '../extras3';
 import {p3tex, type P3TexName} from '../p3tex';
 
@@ -292,4 +293,55 @@ export const FloatItem: React.FC<{id: WeaponId; at: THREE.Vector3; t: number; sc
 	q.multiply(tilt);
 	m.compose(at.clone().add(new THREE.Vector3(0, 0.25 + 0.08 * Math.sin(t * 2.2 + phase), 0)), q, new THREE.Vector3(scale * k, scale * k, scale * k));
 	return <FreeItem m={m} id={id} assets={assets} />;
+};
+
+// ---------------------------------------------------------------- ТНТ
+// Блок ТНТ (низ — в at). С lit подожжён: подпрыгивает, мигает белым, перед
+// взрывом чуть раздувается; в boom исчезает.
+export const Tnt: React.FC<{at: THREE.Vector3; t: number; lit: number; boom: number}> = ({at, t, lit, boom}) => {
+	const tx = p3tex();
+	const mats = useMemo(() => {
+		const m = (n: P3TexName) => new THREE.MeshLambertMaterial(tx ? {map: tx[n]} : {color: '#c83a2a'});
+		const side = m('block/tnt_side');
+		return [side, side, m('block/tnt_top'), m('block/tnt_bottom'), side, side];
+	}, [tx]);
+	if (t >= boom) return null;
+	const dt = t - lit;
+	const on = dt >= 0;
+	const hop = on ? Math.max(0, 2.2 * dt - 5.5 * dt * dt) : 0;
+	const flash = on && Math.floor(dt * 5) % 2 === 0 ? 0.6 : 0;
+	const s = on ? 1 + 0.15 * Math.max(0, 1 - (boom - t) / 0.3) : 1;
+	return (
+		<group position={[at.x, at.y + 0.5 + hop, at.z]} scale={s}>
+			<mesh material={mats}>
+				<boxGeometry args={[1, 1, 1]} />
+			</mesh>
+			{flash > 0 ? (
+				<mesh>
+					<boxGeometry args={[1.02, 1.02, 1.02]} />
+					<meshBasicMaterial color="#ffffff" transparent opacity={flash} depthWrite={false} />
+				</mesh>
+			) : null}
+		</group>
+	);
+};
+
+// ---------------------------------------------------------------- фиолетовые глаза
+// Кислота встаёт без заряда: глаза светятся фиолетовым (k — яркость 0…1, мерцает)
+export const PurpleEyes: React.FC<{a: Actor; t: number; k: number}> = ({a, t, k}) => {
+	const tex = useMemo(() => radialTexture('rgba(255,255,255,1)', 'rgba(190,90,255,0)', 32, 0.2), []);
+	if (k <= 0.01) return null;
+	const head = matsAt(a, t).head;
+	const f = k * (0.8 + 0.2 * Math.sin(t * 23) * Math.sin(t * 7.7));
+	const eyes = [-2, 2].map((x) => new THREE.Vector3(x, 3.8, 4.3).applyMatrix4(head));
+	return (
+		<group>
+			{eyes.map((p, i) => (
+				<sprite key={i} position={p} scale={0.16 + 0.05 * f}>
+					<spriteMaterial map={tex} color="#d27bff" transparent opacity={f} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+				</sprite>
+			))}
+			<pointLight position={eyes[0].clone().lerp(eyes[1], 0.5)} color="#b04cff" intensity={1.6 * f} distance={2.2} decay={1.6} />
+		</group>
+	);
 };

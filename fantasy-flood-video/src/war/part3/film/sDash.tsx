@@ -11,6 +11,8 @@ import {chestAt, headAt} from '../../stage';
 import {calmActor, calmPair, smooth} from '../calm';
 import {LiveStage} from '../live';
 import {ANCHOR_AT, HILL_TOP, SLOPE_DIR, slopeAt} from '../world3';
+import {MEMORY, excerpt} from './p3kit';
+import {TAKE, sAnchor} from './sAnchor';
 import {BL3, CALM3, FTS, Glowstone, HWS, KIS3, ME3, follow3, handAt, inWin, onGround, pov, povFilterIn, povOverlay, run3, type PovWin} from './common3';
 
 // 12. Рывок (7:30–8:15). У ПК кольцо из пятнадцати защитников, вокруг — FunTime.
@@ -26,7 +28,7 @@ const LEN = 25.5;
 const T0 = 9.4; // старт рывка
 const PC = v3(0, 0, 0);
 const ME0 = v3(2.0, 0, -2.2);
-const BL0 = v3(-2.3, 0, 1.6);
+const BL0 = v3(3.6, 0, 1.4); // где Bloodu остался в конце «Последнего заряда»
 const FOOT = slopeAt(0);
 const HEAD = faceTo(ME0, FOOT); // куда бежит (на северо-восток)
 const dirOf = (a: number) => v3(Math.sin(a), 0, Math.cos(a));
@@ -68,7 +70,7 @@ const POV_WINS: PovWin[] = [
 ];
 const HITS = [13.0, 14.8, 20.6];
 
-export const sDash = (() => {
+const sDashFull = (() => {
 	const st = new LiveStage();
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
@@ -394,3 +396,9 @@ export const sDash = (() => {
 		headless: (a, t) => (a === me.a && inWin(POV_WINS, t) ? 'arm' : false),
 	});
 })();
+
+// разжимает кулак — вспышка: как он забирал светокамень из сундука (сцена 2)
+const OPEN = 5.4;
+export const sDash = excerpt(sDashFull, 'p3-dash', 0, OPEN, {flash: 0});
+export const sFlashStone = excerpt(sAnchor, 'p3-flash-stone', TAKE - 1.0, TAKE + 1.0, {filter: MEMORY, gain: 0.8, flash: 0.25});
+export const sDash2 = excerpt(sDashFull, 'p3-dash-2', OPEN, LEN, {flash: 0});

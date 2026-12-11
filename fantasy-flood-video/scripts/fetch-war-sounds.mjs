@@ -82,6 +82,10 @@ export const WAR_SOUNDS = [
 	'fire/ignite',
 	'fire/fire',
 	...range('random/glass', 3),
+	'random/splash',
+	'liquid/splash',
+	'liquid/splash2',
+	'random/fuse',
 	'random/levelup',
 	'random/orb',
 	// начало фильма: звонок, двери, ужин, бар, кони

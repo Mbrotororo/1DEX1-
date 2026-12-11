@@ -52,7 +52,7 @@ const LEN = 32;
 const DOWN = 10.6; // уходят под пол — дальше подвал
 const HATCH = {x: 3, z: -16}; // люк за стойкой (блок x 3…4, z −16…−15)
 const TAP = [15.6, 16.0];
-const TAKE = 22.7; // 1DEX1 берёт светокамень
+export const TAKE = 22.7; // 1DEX1 берёт светокамень
 
 // люк в полу бара: крышка откидывается, под ней — темнота
 const Hatch: React.FC<{open: number}> = ({open}) => {
