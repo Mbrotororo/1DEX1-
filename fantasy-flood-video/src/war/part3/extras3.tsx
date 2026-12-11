@@ -1,0 +1,330 @@
+import React, {useLayoutEffect, useMemo} from 'react';
+import * as THREE from 'three';
+import {mulberry32} from '../../lib/rng';
+import {PcBody} from '../../dance/Pc';
+import {radialTexture} from '../../dance/textures';
+import type {WarAssets} from '../assets';
+import {Snowfall} from '../Battlefield';
+import {animFrame} from '../blocks';
+import {RIFT, RIFT_ROWS, Rift, RiftLights} from '../Rift';
+import {makeCrownScreen} from '../film/fx';
+import {p3tex} from './p3tex';
+import {ANCHOR_AT, BELL, BLAST, PC3, PC3_K, POND} from './world3';
+
+// Третья часть: что меняется на спавне по ходу фильма (время сцены t).
+export type Spawn3State = {
+	pc?: number; // ПК на площади: 0 — нет, 0…1 — вырастает из предмета, 1 — стоит
+	crown?: number; // на экране ПК лицо 1DEX1 в короне (0…1)
+	bell?: number[]; // удары колокола (время сцены)
+	anchor?: number; // якорь на холме: сколько делений светится (дробное — гаснет, мерцая); нет — якоря нет
+	anchorAt?: THREE.Vector3; // якорь не на вершине (несут охранники): центр блока
+	crack?: number; // трещины на льду пруда 0…1
+	holes?: [number, number, number, number][]; // проломы во льду: x, z, когда, радиус
+	rift?: number; // разлом на площади: 0 — нет, 1 — раскрыт (схлопывание — назад к 0)
+	riftSpin?: number; // разлом закручивается и втягивается в точку (0…1)
+	dark?: number; // спавн темнеет (под разломом)
+	red?: number; // красный отсвет разлома
+	dawn?: number; // рассвет
+	snow?: number; // снегопад
+	ash?: number; // пепел
+	fog?: number; // во сколько раз гуще дымка
+	blast?: number; // секунды после взрыва ТНТ у ворот (<0 или нет — целы)
+	boom?: number; // секунды после взрыва якоря (<0 или нет — холм цел)
+};
+
+// ---------------------------------------------------------------- разлом на площади
+// Тот же разлом, что в первой части, только меньше: стоит на северной половине
+// площади (между ПК и воротами), смотрит на юг — искры летят к ПК.
+export const RIFT3 = {x: 0, z: -17, s: 0.4};
+const RIFT3_P = new THREE.Vector3(RIFT3.x, 0, RIFT3.z + RIFT.z * RIFT3.s);
+// точка в разломе в мире: y — высота в мире, dx — сдвиг поперёк (мир, по x)
+export const rift3Exit = (y: number, dx = 0) => {
+	const ly = y / RIFT3.s;
+	const r = RIFT_ROWS[Math.max(0, Math.min(RIFT_ROWS.length - 1, Math.round((ly - RIFT.y0) / RIFT.step)))];
+	return new THREE.Vector3(RIFT3.x - (r.cx - RIFT.x) * RIFT3.s + dx, y, RIFT3.z + 0.3);
+};
+const PlazaRift: React.FC<{t: number; open: number; spin: number; assets: WarAssets; cam: THREE.Vector3}> = ({t, open, spin, assets, cam}) => {
+	animFrame(assets.portalTex, 32, t);
+	const s = RIFT3.s * (1 - spin * spin);
+	if (open <= 0.001 || s <= 0.002) return null;
+	// камера в осях разлома (повёрнут на 180°, уменьшен)
+	const P = RIFT3_P.clone().setZ(RIFT3.z + RIFT.z * s);
+	const lc = cam.clone().sub(P).divideScalar(s);
+	lc.set(-lc.x, lc.y, -lc.z);
+	// схлопывание: крутится вокруг своей оси и сжимается к точке у земли посередине высоты
+	const lift = spin * 18;
+	return (
+		<group position={[P.x, P.y + lift * (1 - s / RIFT3.s), P.z]} rotation={[0, Math.PI, spin * spin * 9]} scale={s}>
+			<Rift t={t} open={open} pulse={0.5 + 0.5 * Math.sin(t * 2.4)} front={1000} cam={lc} assets={assets} />
+			<RiftLights open={open} pulse={0.5 + 0.5 * Math.sin(t * 2.4)} />
+		</group>
+	);
+};
+
+// ---------------------------------------------------------------- ПК и колокол
+const Pc3: React.FC<{t: number; k: number; crown: number; assets: WarAssets}> = ({t, k, crown, assets}) => {
+	const meSkin = assets.skins['skin.png'];
+	const cr = useMemo(() => (meSkin ? makeCrownScreen(assets.logo.image as HTMLImageElement, meSkin.image as CanvasImageSource) : null), [assets.logo, meSkin]);
+	if (cr && crown > 0.001) cr.draw(crown, t);
+	if (k <= 0.001) return null;
+	const grow = k < 1 ? 0.12 + 0.88 * (1 - Math.pow(1 - k, 3)) : 1;
+	return (
+		<group>
+			<group position={PC3} scale={PC3_K * grow}>
+				<PcBody t={t} screen={cr && crown > 0.001 ? cr.tex : assets.logo} appear={1} pulse={0.25 + 0.15 * Math.sin(t * 2.2)} flash={k < 1 ? 1 - k : 0} standH={0} />
+			</group>
+			<pointLight position={[PC3.x, PC3.y + 1.8, PC3.z + 2.4]} color="#43e4ff" intensity={14 * k} distance={12} decay={1.5} />
+		</group>
+	);
+};
+
+const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+const Bell3: React.FC<{t: number; rings: number[]}> = ({t, rings}) => {
+	const tx = p3tex();
+	const mats = useMemo(() => {
+		const m = (k: 'block/spruce_log' | 'block/stone_bricks', c: string) => (tx ? new THREE.MeshLambertMaterial({map: tx[k]}) : new THREE.MeshLambertMaterial({color: c}));
+		return {
+			log: m('block/spruce_log', '#4a3322'),
+			stone: m('block/stone_bricks', '#8a8b8f'),
+			bell: new THREE.MeshLambertMaterial({color: '#e8b830', emissive: '#4a3000'}),
+			lip: new THREE.MeshLambertMaterial({color: '#c99420', emissive: '#3a2400'}),
+		};
+	}, [tx]);
+	// качается после удара, затухая
+	let sw = 0;
+	for (const r of rings) if (t >= r) sw += 0.5 * Math.exp(-(t - r) * 1.6) * Math.sin((t - r) * 9);
+	const {x, z} = BELL;
+	return (
+		<group position={[x, 0, z]}>
+			{[-1.5, 1.5].map((dx) => (
+				<group key={dx}>
+					<mesh material={mats.stone} geometry={box(1, 1, 1)} position={[dx, 0.5, 0]} />
+					<mesh material={mats.log} geometry={box(0.5, 2.6, 0.5)} position={[dx, 2.3, 0]} />
+				</group>
+			))}
+			<mesh material={mats.log} geometry={box(3.6, 0.4, 0.4)} position={[0, 3.55, 0]} />
+			<group position={[0, 3.35, 0]} rotation={[sw, 0, 0]}>
+				<mesh material={mats.bell} geometry={box(0.75, 0.9, 0.75)} position={[0, -0.55, 0]} />
+				<mesh material={mats.lip} geometry={box(1.0, 0.25, 1.0)} position={[0, -1.1, 0]} />
+			</group>
+			<pointLight position={[0, 2.4, 1.2]} color="#ffd88a" intensity={1.5} distance={4} decay={1.5} />
+		</group>
+	);
+};
+
+// ---------------------------------------------------------------- якорь возрождения
+const Anchor3: React.FC<{t: number; charges: number; at: THREE.Vector3}> = ({t, charges, at}) => {
+	const tx = p3tex();
+	// гаснет, мерцая: дробная часть — последнее деление ещё вспыхивает
+	const whole = Math.floor(charges + 1e-6);
+	const frac = charges - whole;
+	const flick = frac > 0.001 ? (Math.sin(t * 37) * Math.sin(t * 23) > 0.1 - frac ? 1 : 0) : 0;
+	const lvl = Math.max(0, Math.min(4, whole + flick));
+	const mats = useMemo(() => {
+		if (!tx) return null;
+		const top = tx['block/respawn_anchor_top'].clone();
+		top.wrapT = THREE.RepeatWrapping;
+		top.needsUpdate = true;
+		const side = [0, 1, 2, 3, 4].map(
+			(i) =>
+				new THREE.MeshLambertMaterial({
+					map: tx[`block/respawn_anchor_side${i}` as 'block/respawn_anchor_side0'],
+					emissive: '#ffffff',
+					emissiveMap: tx[`block/respawn_anchor_side${i}` as 'block/respawn_anchor_side0'],
+					emissiveIntensity: 0.25,
+				}),
+		);
+		return {
+			side,
+			top: new THREE.MeshBasicMaterial({map: top}),
+			off: new THREE.MeshLambertMaterial({map: tx['block/respawn_anchor_top_off']}),
+			bottom: new THREE.MeshLambertMaterial({map: tx['block/respawn_anchor_bottom']}),
+			topTex: top,
+		};
+	}, [tx]);
+	const glow = useMemo(() => radialTexture('rgba(190,90,255,1)', 'rgba(120,40,255,0)', 64, 0.2), []);
+	if (mats) animFrame(mats.topTex, 32, t);
+	const geo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+	const s = mats ? mats.side[lvl] : null;
+	const faces = mats && s ? [s, s, lvl > 0 ? mats.top : mats.off, mats.bottom, s, s] : new THREE.MeshLambertMaterial({color: '#2a1d3f'});
+	const k = lvl / 4;
+	return (
+		<group position={at}>
+			<mesh geometry={geo} material={faces} />
+			{lvl > 0 ? (
+				<>
+					<pointLight position={[0, 1.2, 0]} color="#b04cff" intensity={6 + 14 * k} distance={10} decay={1.4} />
+					<sprite position={[0, 0.7, 0]} scale={1.6 + 1.2 * k}>
+						<spriteMaterial map={glow} transparent opacity={0.35 + 0.3 * k} blending={THREE.AdditiveBlending} depthWrite={false} />
+					</sprite>
+				</>
+			) : null}
+		</group>
+	);
+};
+
+// ---------------------------------------------------------------- лёд пруда
+const crackTexture = () => {
+	const c = document.createElement('canvas');
+	c.width = 512;
+	c.height = 384;
+	const g = c.getContext('2d')!;
+	const rnd = mulberry32(77);
+	// трещины только на льду: эллипс пруда во весь холст
+	g.beginPath();
+	g.ellipse(256, 192, 250, 186, 0, 0, Math.PI * 2);
+	g.clip();
+	g.strokeStyle = 'rgba(40,70,100,0.9)';
+	g.lineCap = 'round';
+	// несколько центров, от каждого — ломаные лучи с ветками
+	const ray = (x: number, y: number, a: number, len: number, w: number, depth: number) => {
+		g.lineWidth = w;
+		g.beginPath();
+		g.moveTo(x, y);
+		let px = x;
+		let py = y;
+		const n = 6 + Math.floor(rnd() * 5);
+		for (let i = 0; i < n; i++) {
+			a += (rnd() - 0.5) * 0.9;
+			px += (Math.cos(a) * len) / n;
+			py += (Math.sin(a) * len) / n;
+			g.lineTo(px, py);
+			if (depth < 2 && rnd() < 0.25) {
+				g.stroke();
+				ray(px, py, a + (rnd() < 0.5 ? 1 : -1) * (0.6 + rnd() * 0.6), len * 0.45, w * 0.6, depth + 1);
+				g.lineWidth = w;
+				g.beginPath();
+				g.moveTo(px, py);
+			}
+		}
+		g.stroke();
+	};
+	for (const [x, y] of [
+		[180, 170],
+		[330, 210],
+		[260, 120],
+	]) {
+		const m = 7 + Math.floor(rnd() * 4);
+		for (let i = 0; i < m; i++) ray(x, y, (i / m) * Math.PI * 2 + rnd() * 0.4, 120 + rnd() * 120, 2.4, 0);
+	}
+	const tex = new THREE.CanvasTexture(c);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	return tex;
+};
+const Ice3: React.FC<{t: number; crack: number; holes: [number, number, number, number][]}> = ({t, crack, holes}) => {
+	const tex = useMemo(crackTexture, []);
+	const water = useMemo(() => new THREE.MeshBasicMaterial({color: '#0f2a3e'}), []);
+	const disc = useMemo(() => new THREE.CircleGeometry(1, 20), []);
+	return (
+		<group>
+			{crack > 0.001 ? (
+				<mesh position={[POND.x, 0.012, POND.z]} rotation={[-Math.PI / 2, 0, 0]}>
+					<planeGeometry args={[POND.rx * 2, POND.rz * 2]} />
+					<meshBasicMaterial map={tex} transparent opacity={Math.min(1, crack)} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
+				</mesh>
+			) : null}
+			{holes.map(([x, z, t0, r], i) => {
+				const k = t < t0 ? 0 : Math.min(1, (t - t0) / 0.18);
+				if (k <= 0) return null;
+				return <mesh key={i} geometry={disc} material={water} position={[x, 0.016, z]} rotation={[-Math.PI / 2, 0, i * 0.7]} scale={[r * k, r * k * 0.8, 1]} />;
+			})}
+		</group>
+	);
+};
+
+// ---------------------------------------------------------------- обломки от ТНТ
+const DEBRIS = 140;
+const BlastDebris: React.FC<{dt: number}> = ({dt}) => {
+	const parts = useMemo(() => {
+		const rnd = mulberry32(919);
+		const cols = ['#5d7a3a', '#688642', '#f1efe8', '#2f4a63', '#36546e', '#8a8b8f', '#7c7d81', '#4a3322', '#b8322e', '#e9e9e9'];
+		return Array.from({length: DEBRIS}, () => {
+			const a = rnd() * Math.PI * 2;
+			const up = 4 + rnd() * 12;
+			const sp = 3 + rnd() * 9;
+			return {
+				v: new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp),
+				p: new THREE.Vector3((rnd() - 0.5) * 3, rnd() * 3, (rnd() - 0.5) * 3),
+				spin: new THREE.Vector3(rnd() * 8, rnd() * 8, rnd() * 8),
+				size: 0.35 + rnd() * 0.6,
+				col: cols[Math.floor(rnd() * cols.length)],
+			};
+		});
+	}, []);
+	const mesh = useMemo(() => {
+		const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), DEBRIS);
+		parts.forEach((p, i) => m.setColorAt(i, new THREE.Color(p.col)));
+		m.frustumCulled = false;
+		return m;
+	}, [parts]);
+	useLayoutEffect(() => {
+		const M = new THREE.Matrix4();
+		const q = new THREE.Quaternion();
+		const e = new THREE.Euler();
+		const pos = new THREE.Vector3();
+		const sc = new THREE.Vector3();
+		parts.forEach((p, i) => {
+			// летит по параболе, падает и лежит
+			const g = 22;
+			const tl = (p.v.y + Math.sqrt(p.v.y * p.v.y + 2 * g * (BLAST.y + p.p.y))) / g;
+			const s = Math.min(dt, tl);
+			pos.copy(BLAST).add(p.p).addScaledVector(p.v, s);
+			pos.y = Math.max(p.size / 2, BLAST.y + p.p.y + p.v.y * s - 0.5 * g * s * s);
+			e.set(p.spin.x * s, p.spin.y * s, p.spin.z * s);
+			q.setFromEuler(e);
+			sc.setScalar(p.size);
+			M.compose(pos, q, sc);
+			mesh.setMatrixAt(i, M);
+		});
+		mesh.instanceMatrix.needsUpdate = true;
+	});
+	return <primitive object={mesh} />;
+};
+
+// ---------------------------------------------------------------- небо и погода
+const ashTexture = () => {
+	const c = document.createElement('canvas');
+	c.width = 16;
+	c.height = 16;
+	const g = c.getContext('2d')!;
+	g.fillStyle = 'rgba(70,66,64,1)';
+	g.fillRect(5, 5, 6, 6);
+	g.fillStyle = 'rgba(110,104,100,1)';
+	g.fillRect(6, 6, 3, 3);
+	const tex = new THREE.CanvasTexture(c);
+	tex.magFilter = THREE.NearestFilter;
+	return tex;
+};
+
+export const P3Extras: React.FC<{t: number; state: Spawn3State; assets: WarAssets; cam: THREE.Vector3}> = ({t, state, assets, cam}) => {
+	const ash = useMemo(ashTexture, []);
+	const tint = useMemo(() => new THREE.MeshBasicMaterial({side: THREE.BackSide, transparent: true, depthWrite: false, fog: false}), []);
+	const dark = state.dark ?? 0;
+	const red = state.red ?? 0;
+	const dawn = state.dawn ?? 0;
+	tint.color.setRGB(0.05 + 0.5 * red + 1.0 * dawn, 0.03 + 0.05 * red + 0.55 * dawn, 0.08 + 0.1 * red + 0.25 * dawn);
+	tint.opacity = Math.min(0.85, dark * 0.7 + red * 0.3 + dawn * 0.25);
+	const boomed = (state.boom ?? -1) >= 0.35;
+	return (
+		<group>
+			{tint.opacity > 0.005 ? (
+				<mesh material={tint} renderOrder={-9}>
+					<sphereGeometry args={[470, 24, 12]} />
+				</mesh>
+			) : null}
+			<Pc3 t={t} k={state.pc ?? 0} crown={state.crown ?? 0} assets={assets} />
+			<Bell3 t={t} rings={state.bell ?? []} />
+			{state.anchor !== undefined && !boomed ? <Anchor3 t={t} charges={state.anchor} at={state.anchorAt ?? ANCHOR_AT} /> : null}
+			<Ice3 t={t} crack={state.crack ?? 0} holes={state.holes ?? []} />
+			{(state.blast ?? -1) >= 0 ? <BlastDebris dt={state.blast!} /> : null}
+			<PlazaRift t={t} open={state.rift ?? 0} spin={state.riftSpin ?? 0} assets={assets} cam={cam} />
+			{(state.snow ?? 0) > 0 ? <Snowfall t={t} cam={cam} amount={state.snow!} tex={assets.flake} /> : null}
+			{(state.ash ?? 0) > 0 ? <Snowfall t={t * 0.7 + 13} cam={cam} amount={state.ash!} tex={ash} /> : null}
+			{dawn > 0.01 ? (
+				<sprite position={[200, -20 + 120 * dawn, 260]} scale={80}>
+					<spriteMaterial map={assets.sun} fog={false} depthWrite={false} blending={THREE.AdditiveBlending} transparent opacity={dawn} />
+				</sprite>
+			) : null}
+		</group>
+	);
+};

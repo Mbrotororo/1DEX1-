@@ -52,7 +52,7 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 			) : def.world === 'spawn' ? (
 				<SpawnField t={t} logo={assets.logo} />
 			) : def.world === 'spawn3' ? (
-				<Spawn3Field t={t} atlas={assets.atlas} />
+				<Spawn3Field t={t} atlas={assets.atlas} state={def.spawn3?.(t, ft)} assets={assets} cam={c.pos} />
 			) : (
 				<>
 					<FieldLights mood={mood} />

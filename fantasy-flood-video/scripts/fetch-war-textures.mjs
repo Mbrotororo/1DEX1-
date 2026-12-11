@@ -111,6 +111,14 @@ export const MC_TEXTURES = {
 	'assets/minecraft/textures/environment/celestial/moon/full_moon.png': 'env/moon.png',
 	'assets/minecraft/textures/environment/celestial/sun.png': 'env/sun.png',
 	'assets/minecraft/textures/environment/clouds.png': 'env/clouds.png',
+	// третья часть: якорь возрождения (5 ступеней заряда), ТНТ и колокол
+	...Object.fromEntries(
+		['respawn_anchor_top', 'respawn_anchor_top_off', 'respawn_anchor_bottom', ...[0, 1, 2, 3, 4].map((i) => `respawn_anchor_side${i}`), 'tnt_side', 'tnt_top', 'tnt_bottom'].map((b) => [
+			`assets/minecraft/textures/block/${b}.png`,
+			`block/${b}.png`,
+		]),
+	),
+	'assets/minecraft/textures/entity/bell/bell_body.png': 'entity/bell_body.png',
 };
 
 const exists = (p) =>

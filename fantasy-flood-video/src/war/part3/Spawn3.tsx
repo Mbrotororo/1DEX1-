@@ -7,6 +7,9 @@ import {radialTexture} from '../../dance/textures';
 import {Voxels} from '../../dance/voxels';
 import type {Atlas, TexName} from '../blocks';
 import {TexVoxels, buildDetail, type Detail} from './texvox';
+import {BLAST, CRATER, GATE, HILL, RING, WALLS, columnTop, hillH, inPond} from './world3';
+import {P3Extras, type Spawn3State} from './extras3';
+import type {WarAssets} from '../assets';
 
 // Спавн HolyWorld для третьей части. Тот же спавн, что в ролике с танцем
 // (лиса на постаменте, ели, фонари, вечернее небо с сиянием), но:
@@ -31,9 +34,10 @@ const inPlaza = (x: number, z: number, grow = 0) => {
 	return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) <= PLAZA.r;
 };
 
-export type Ground = 'snow' | 'packed' | 'brick' | 'dark' | 'plank' | 'gold';
+export type Ground = 'snow' | 'packed' | 'brick' | 'dark' | 'plank' | 'gold' | 'ice';
 
 export const groundAt = (x: number, z: number): Ground => {
+	if (inPond(x + 0.5, z + 0.5)) return 'ice';
 	const r = Math.hypot(x + 0.5, z + 0.5);
 	// круг в центре: золотое кольцо, тёмный камень, светлый центр
 	if (r < 2.2) return 'gold';
@@ -73,6 +77,7 @@ const groundTexture = (atlas: Atlas) => {
 			else if (type === 'dark') name = 'deepslate_bricks';
 			else if (type === 'plank') name = 'spruce_planks';
 			else if (type === 'packed') name = 'powder_snow';
+			else if (type === 'ice') name = 'packed_ice';
 			else name = 'snow';
 			const [sx, sy] = atlas.tile[name];
 			// снег без швов: клетки повёрнуты случайно
@@ -232,7 +237,7 @@ const mirrorZ = (v: Voxels, oz: number): Voxels => {
 const buildWorld = (detail: Detail) => {
 	const v = new TexVoxels();
 	paintWorld(v);
-	for (const h of HOUSES) xmasHouse(v, h);
+	for (const h of HOUSES) if (h !== BLAST_HOUSE) xmasHouse(v, h);
 	// постамент и лиса — на юге площади, между домами, смотрит на площадь;
 	// север свободен — там над горами видна надпись HOLY WORLD
 	v.with('bricks', () => v.box(-7, 0, 35, 6, 2, 46, (x, y, z) => pick(STONE, hash3(x, y, z, 8))));
@@ -265,7 +270,7 @@ const buildWorld = (detail: Detail) => {
 		[10, -62, 14],
 		[40, -58, 16],
 	];
-	for (const [x, z, h] of spr) spruce(v, x, z, h, x * 7 + z);
+	for (const [x, z, h] of spr) if (Math.hypot(x - HILL.x, z - HILL.z) > HILL.r + 2) spruce(v, x, z, h, x * 7 + z);
 	// сугробы по углам площади
 	const piles: [number, number, number, number, number][] = [
 		[-29, -25, 3, 2, 2.4],
@@ -437,10 +442,65 @@ const snowRingGeometry = () => {
 	return new THREE.ShapeGeometry(outer);
 };
 
+// ---------------------------------------------------------------- третья часть
+// северо-восточный домик и ворота со стенами — отдельно: их разносит ТНТ
+const BLAST_HOUSE = HOUSES[9];
+const buildBlast = (detail: Detail, ruined: boolean) => {
+	const v = new TexVoxels();
+	paintWorld(v);
+	xmasHouse(v, BLAST_HOUSE);
+	// арка над тропой: столбы из каменного кирпича, балка из ели, наверху зубцы
+	v.with('bricks', () => {
+		for (const x of [GATE.x0, GATE.x0 + 1, GATE.x1 - 1, GATE.x1]) for (let y = 0; y < GATE.h; y++) for (const z of [GATE.z, GATE.z + 1]) v.set(x, y, z, pick(STONE, hash3(x, y, z, 61)));
+		for (let x = GATE.x0 - 1; x <= GATE.x1 + 1; x += 2) for (const z of [GATE.z, GATE.z + 1]) v.set(x, GATE.h + 1, z, pick(STONE, hash3(x, 9, z, 62)));
+	});
+	v.with('log', () => {
+		for (let x = GATE.x0; x <= GATE.x1; x++) for (const z of [GATE.z, GATE.z + 1]) v.set(x, GATE.h, z, '#4a3322');
+	});
+	// стены из булыжника до северных домов, по краю — фонари
+	v.with('cobble', () => {
+		for (const [a, b] of WALLS) for (let x = a; x <= b; x++) for (let y = 0; y < 3; y++) v.set(x, y, GATE.z, pick(STONE, hash3(x, y, 5, 63)));
+	});
+	if (ruined) {
+		// воронка от ТНТ: блоки ближе неровного радиуса пропадают, дальше — висят, как в игре
+		for (const [x, y, z] of [...v.coords()]) {
+			const d = Math.hypot(x + 0.5 - BLAST.x, (y + 0.5 - BLAST.y) * 1.2, z + 0.5 - BLAST.z);
+			if (d < 6.5 + 2.2 * hash3(x, y, z, 64)) v.delete(x, y, z);
+		}
+	}
+	v.snowCap(0.88, 4);
+	return v.buildTex(detail, 1, {noise: 0.04, seed: 5});
+};
+
+// холм: земля и камень, сверху слой снега; на вершине кольцо обсидиана
+const buildHill = (detail: Detail, crater: boolean) => {
+	const v = new TexVoxels();
+	v.paint(['#6b4a2f', '#74512f', '#5f4128'], 'dirt');
+	v.paint(['#7c7d81', '#8a8b8f'], 'stone');
+	v.paint(['#2a1d3f', '#24183a'], 'obsidian');
+	for (let x = HILL.x - HILL.r; x <= HILL.x + HILL.r; x++)
+		for (let z = HILL.z - HILL.r; z <= HILL.z + HILL.r; z++) {
+			const h = hillH(x + 0.5, z + 0.5, crater);
+			if (h < 0.06) continue;
+			const f = Math.floor(h);
+			const d = Math.hypot(x + 0.5 - HILL.x, z + 0.5 - HILL.z);
+			const burnt = crater && d < CRATER.r + 1;
+			for (let y = 0; y < f; y++) v.set(x, y, z, y >= f - 2 ? pick(['#6b4a2f', '#74512f', '#5f4128'], hash3(x, y, z, 71)) : pick(['#7c7d81', '#8a8b8f'], hash3(x, y, z, 72)));
+			const top = columnTop(x, z, crater);
+			if (!burnt || hash3(x, 1, z, 73) < 0.35) v.set(x, f, z, '#f4f8fb', 'thin', top - f);
+			if (!crater && d >= RING.r0 && d <= RING.r1) v.with('obsidian', () => v.set(x, f, z, pick(['#2a1d3f', '#24183a'], hash3(x, f, z, 74))));
+		}
+	return v.buildTex(detail, 1, {noise: 0.05, seed: 7});
+};
+
 // ---------------------------------------------------------------- компонент
-export const Spawn3World: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => {
+export const Spawn3World: React.FC<{t: number; atlas: Atlas; state?: Spawn3State}> = ({t, atlas, state}) => {
 	const detail = useMemo(() => buildDetail(atlas), [atlas]);
 	const world = useMemo(() => buildWorld(detail), [detail]);
+	const ruined = (state?.blast ?? -1) >= 0;
+	const crater = (state?.boom ?? -1) >= 0.35;
+	const blast = useMemo(() => buildBlast(detail, ruined), [detail, ruined]);
+	const hill = useMemo(() => buildHill(detail, crater), [detail, crater]);
 	const mountains = useMemo(() => buildMountains(detail), [detail]);
 	const sign = useMemo(() => {
 		const g = buildSign(detail);
@@ -452,6 +512,10 @@ export const Spawn3World: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => 
 	const halo = useMemo(() => radialTexture('rgba(255,200,110,1)', 'rgba(255,170,60,0)', 64, 0.25), []);
 	const mist = useMemo(() => radialTexture('rgba(236,241,247,1)', 'rgba(236,241,247,0)', 128, 0.1), []);
 	const mats = useMemo(() => [new THREE.MeshBasicMaterial({vertexColors: true, map: detail.tex}), new THREE.MeshBasicMaterial({vertexColors: true, map: detail.tex, fog: false})], [detail]);
+	// третья часть: мир темнеет под разломом, краснеет, светлеет к рассвету
+	const lit = state ? 1 - 0.55 * (state.dark ?? 0) + 0.12 * (state.dawn ?? 0) : 1;
+	const red = state?.red ?? 0;
+	mats[0].color.setRGB(lit * (1 + 0.25 * red), lit * (1 - 0.2 * red), lit * (1 - 0.15 * red));
 	// горы и надпись — без тумана сцены (дымка уже в цвете), иначе их не видно совсем
 	const farMats = useMemo(
 		() => [new THREE.MeshBasicMaterial({vertexColors: true, map: detail.tex, fog: false}), new THREE.MeshBasicMaterial({vertexColors: true, map: detail.tex, fog: false})],
@@ -489,6 +553,8 @@ export const Spawn3World: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => 
 				</sprite>
 			))}
 			<mesh geometry={world} material={mats} />
+			<mesh geometry={blast} material={mats} />
+			<mesh geometry={hill} material={mats} />
 			{LAMPS.map(([x, z, d], i) => (
 				<sprite key={i} position={[x + d + 0.5, 3.5, z + 0.5]} scale={[2.2 + Math.sin(t * 3 + i) * 0.15, 2.2 + Math.sin(t * 3 + i) * 0.15, 1]}>
 					<spriteMaterial map={halo} transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} />
@@ -498,11 +564,20 @@ export const Spawn3World: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => 
 	);
 };
 
-export const Spawn3Field: React.FC<{t: number; atlas: Atlas}> = ({t, atlas}) => (
-	<>
-		<hemisphereLight args={['#ffffff', '#b9c6d3', 1.05 * Math.PI]} />
-		<directionalLight position={[-4, 9, 7]} color="#ffffff" intensity={1.25 * Math.PI} />
-		<fogExp2 attach="fog" args={[SPAWN3_FOG, 0.0095]} />
-		<Spawn3World t={t} atlas={atlas} />
-	</>
-);
+// state — третья часть: ПК, якорь, лёд, разлом, взрывы, погода (без него — спавн как в пробных роликах)
+export const Spawn3Field: React.FC<{t: number; atlas: Atlas; state?: Spawn3State; assets?: WarAssets; cam?: THREE.Vector3}> = ({t, atlas, state, assets, cam}) => {
+	const lit = state ? 1 - 0.55 * (state.dark ?? 0) + 0.12 * (state.dawn ?? 0) : 1;
+	const fog = useMemo(() => new THREE.FogExp2(SPAWN3_FOG, 0.0095), []);
+	fog.density = 0.0095 * (state?.fog ?? 1);
+	fog.color.set(SPAWN3_FOG).multiplyScalar(lit);
+	if (state?.red) fog.color.lerp(new THREE.Color('#7a3040'), 0.5 * state.red);
+	return (
+		<>
+			<hemisphereLight args={['#ffffff', '#b9c6d3', 1.05 * Math.PI * lit]} />
+			<directionalLight position={[-4, 9, 7]} color="#ffffff" intensity={1.25 * Math.PI * lit} />
+			<primitive object={fog} attach="fog" />
+			<Spawn3World t={t} atlas={atlas} state={state} />
+			{state && assets && cam ? <P3Extras t={t} state={state} assets={assets} cam={cam} /> : null}
+		</>
+	);
+};

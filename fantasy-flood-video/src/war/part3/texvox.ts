@@ -10,7 +10,26 @@ import type {Atlas, TexName} from '../blocks';
 // красный дом остаётся красным, но у стены видны доски и щели между ними.
 // Плюс мягкие тени в углах — как «плавное освещение» в игре.
 
-export type Mat = 'stone' | 'cobble' | 'bricks' | 'redbricks' | 'planks' | 'log' | 'leaves' | 'snow' | 'ice' | 'wool' | 'roof' | 'door' | 'window' | 'glow' | 'gold' | 'dirt' | 'rockfar' | 'snowfar';
+export type Mat =
+	| 'stone'
+	| 'cobble'
+	| 'bricks'
+	| 'redbricks'
+	| 'planks'
+	| 'log'
+	| 'leaves'
+	| 'snow'
+	| 'ice'
+	| 'wool'
+	| 'roof'
+	| 'door'
+	| 'window'
+	| 'glow'
+	| 'gold'
+	| 'dirt'
+	| 'rockfar'
+	| 'snowfar'
+	| 'obsidian';
 
 // источник рисунка: бок, верх (если другой), сила рисунка, яркость дыр (листва)
 type Src = {side: TexName; top?: TexName; k: number; hole?: number};
@@ -33,6 +52,7 @@ const SRC: Record<Mat, Src> = {
 	dirt: {side: 'dirt', k: 1},
 	rockfar: {side: 'stone', k: 0.45},
 	snowfar: {side: 'snow', k: 0.25},
+	obsidian: {side: 'obsidian', k: 1},
 };
 const MATS = Object.keys(SRC) as Mat[];
 // насыщенность цвета построек (снег и лёд не трогаем)

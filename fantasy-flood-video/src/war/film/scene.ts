@@ -12,6 +12,7 @@ import type {Stage} from './kit';
 import type {Bolt, Flight} from './fx';
 import type {Mount} from '../intro/horse';
 import type {TownState} from '../intro/TownView';
+import type {Spawn3State} from '../part3/extras3';
 
 // Сцена фильма: длина во времени фильма, часы со слоу-мо, актёры, искры,
 // звуки (уже во времени фильма от начала сцены), планы камеры и настроение.
@@ -42,6 +43,7 @@ export type SceneDef = {
 	// начало фильма: мир (поле или городок), состояние городка, кони, экран на части
 	world?: 'field' | 'town' | 'spawn' | 'spawn3'; // spawn — спавн HolyWorld из ролика с танцем; spawn3 — он же для третьей части (большая площадь, новогодние домики, надпись над горами)
 	town?: (t: number, ft: number) => TownState;
+	spawn3?: (t: number, ft: number) => Spawn3State; // третья часть: ПК, якорь, лёд, разлом на площади, взрывы, погода
 	mounts?: Mount[];
 	split?: {rect: [number, number, number, number]; shots: Shot[]}[]; // доли кадра: x, y (сверху), ширина, высота
 	frozenT?: number; // время фильма для экрана ПК и логотипа (в начале фильма — как в начале середины)
@@ -68,6 +70,7 @@ export const scene = (
 		audio?: SceneDef['audio'];
 		world?: SceneDef['world'];
 		town?: SceneDef['town'];
+		spawn3?: SceneDef['spawn3'];
 		mounts?: SceneDef['mounts'];
 		split?: SceneDef['split'];
 		frozenT?: number;
@@ -94,6 +97,7 @@ export const scene = (
 	audio: o.audio,
 	world: o.world,
 	town: o.town,
+	spawn3: o.spawn3,
 	mounts: o.mounts,
 	split: o.split,
 	frozenT: o.frozenT,
