@@ -6,21 +6,56 @@ import type {WarAssets} from './assets';
 import {Fighter, FreeItem} from './Fighter';
 import {FlashLights, Sparks} from './Sparks';
 import {droppedAt, droppedId, hurtAt, matsAt} from './stage';
-import {ACTORS, BURSTS, CHARGES, GUSTS} from './testDuel';
+import {ACTORS, AKVYCH, BAIN, BURSTS, CHARGES, DUR, GUSTS, ME, RAIDER, SFX, T_CLASH, T_CUT, T_KILL, T_SLAM} from './testDuel';
+import {cameraAt, type Shake, type Shot} from './camera';
+import {makeClock, type Slow} from './clock';
+import type {SfxEvent} from './Sfx';
 import {Wind} from './Wind';
 import {Battlefield, FieldLights, HUTS, groundHeight, type Mood} from './Battlefield';
 
 const MOOD: Mood = {dawn: 0, rift: 1, snow: 0.6, aurora: 1};
 
+// Слоу-мо на каждом важном ударе: звон клинков, удар булавой, убийство, ответный удар.
+// Окна ставятся по очереди: каждое следующее считается с учётом предыдущих.
+const SLOW_AT: [number, number, number][] = [
+	[T_CLASH - 0.1, 0.7, 0.2],
+	[T_SLAM - 0.3, 1.1, 0.18],
+	[T_KILL - 0.1, 0.6, 0.22],
+	[T_CUT - 0.12, 0.8, 0.2],
+];
+const slows: Slow[] = [];
+for (const [st, len, speed] of SLOW_AT) slows.push({at: makeClock(slows, 30).F(st), len, speed, ramp: 0.12});
+export const TEST_CLOCK = makeClock(slows, 30);
+const F = TEST_CLOCK.F;
+export const TEST_DUR = Math.ceil(F(DUR) * 30);
+export const TEST_SFX: SfxEvent[] = SFX.map((e) => ({...e, t: F(e.t)}));
+
+// Планы: почти всё — дуэли крупно, камера обходит пару
+const SHOTS: Shot[] = [
+	{kind: 'duel', t0: 0, t1: F(T_CLASH + 0.4), a: ME, b: AKVYCH, angle: [-0.7, 0.1], dist: [4.8, 3.4], h: [0.25, 0.05]},
+	{kind: 'duel', t0: F(T_CLASH + 0.4), t1: F(1.75), a: BAIN, b: RAIDER, angle: [0.55, 0.25], dist: [4.0, 3.6], h: [0.1, 0.2]},
+	{kind: 'duel', t0: F(1.75), t1: F(T_SLAM + 0.35), a: ME, b: AKVYCH, angle: [0.35, 0.6], dist: [6.6, 5.0], h: [-0.9, -0.7], fov: 46},
+	{kind: 'duel', t0: F(T_SLAM + 0.35), t1: F(T_KILL + 0.45), a: BAIN, b: RAIDER, angle: [-0.25, -0.55], dist: [3.6, 3.2], h: [0.0, 0.3]},
+	{kind: 'duel', t0: F(T_KILL + 0.45), t1: 99, a: ME, b: AKVYCH, angle: [0.9, 1.45], dist: [3.8, 4.6], h: [0.05, 0.6]},
+];
+const SHAKES: Shake[] = [
+	{t: F(T_CLASH), power: 0.7},
+	{t: F(T_SLAM), power: 1.4, len: 0.6},
+	{t: F(T_KILL), power: 0.6},
+	{t: F(T_CUT), power: 0.8},
+];
+
 // Проверочная сцена: два поединка на снегу (см. testDuel.ts)
 export const TestScene: React.FC<{assets: WarAssets}> = ({assets}) => {
 	const frame = useCurrentFrame();
-	const t = frame / 30;
+	const ft = frame / 30;
+	const t = TEST_CLOCK.S(ft);
 	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
 	useLayoutEffect(() => {
-		camera.position.set(0.4 + Math.sin(t * 0.25) * 0.5, 2.6, 10.2);
-		camera.lookAt(0.4, 1.4, -0.8);
-		camera.fov = 40;
+		const c = cameraAt(SHOTS, SHAKES, ft, t);
+		camera.position.copy(c.pos);
+		camera.lookAt(c.look);
+		camera.fov = c.fov;
 		camera.updateProjectionMatrix();
 	});
 	return (

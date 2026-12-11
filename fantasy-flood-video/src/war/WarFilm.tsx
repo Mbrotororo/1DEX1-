@@ -5,8 +5,7 @@ import {useWarAssets} from './assets';
 import {LineupScene} from './LineupScene';
 import {Sfx} from './Sfx';
 import {DROP_SFX, DropScene} from './DropScene';
-import {FieldPreview, TestScene} from './TestScene';
-import {SFX} from './testDuel';
+import {FieldPreview, TEST_SFX, TestScene} from './TestScene';
 
 export const WAR_FPS = 30;
 export const WAR_W = 1920;
@@ -21,7 +20,7 @@ export const WarTest: React.FC = () => {
 					<TestScene assets={assets} />
 				</ThreeCanvas>
 			) : null}
-			<Sfx events={SFX} fps={WAR_FPS} />
+			<Sfx events={TEST_SFX} fps={WAR_FPS} />
 		</AbsoluteFill>
 	);
 };
