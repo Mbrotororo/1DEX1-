@@ -3,7 +3,7 @@ import {Stage, faceTo, v3} from '../film/kit';
 import {actor, cam, cuts, fixed, fn} from '../film/common';
 import {scene} from '../film/scene';
 import type {FPose} from '../rig';
-import {CALM, NIGHT2, calm, hideSet, memorial, turn, walkPath} from './common';
+import {CALM, NIGHT2, hideSet, memorial, turn, walkPath} from './common';
 import {SIT_AT, SIT_TIRED} from './sNight';
 
 // 7. Ложь (4:15–4:45): та же ночь. Из темноты поля к постаменту возвращается
@@ -26,20 +26,19 @@ export const sLie = (() => {
 	const LEN = 30;
 	const mem = memorial(st);
 
-	const bl = st.add('bloodu', BL_AT.clone(), SOUTH);
+	const bl = st.add('bloodu', BL_AT.clone(), SOUTH, LOW);
 	const dead = st.add('deadlonely', SIT_AT.clone(), SOUTH, SIT_TIRED);
 	dead.a.blood = [{t: 0, level: 0.75}];
 	const ME0 = v3(-3.0, 0, 0.4);
 	const me = st.add('me', ME0, faceTo(ME0, ME_STOP), LOW);
-	calm(bl);
 
 	// ---- 1DEX1 выходит из темноты, меч опущен
 	walkPath(me, 0.3, [[5.2, ME_STOP]], {face: NORTH, arms: LOW});
 	for (let t = 0.5, i = 0; t < 5.2; t += 0.32, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.3 + 0.25 * Math.min(1, t / 4));
 	// Bloodu поднимает голову навстречу
-	bl.key(1.0, {...CALM, hp: 0.06}, 'io')
-		.key(2.9, {...CALM, hp: -0.06}, 'io')
-		.key(4.4, CALM, 'io');
+	bl.key(1.0, {...LOW, hp: 0.06}, 'io')
+		.key(2.9, {...LOW, hp: -0.06}, 'io')
+		.key(4.4, LOW, 'io');
 	// ---- «SMYRF… FunTime достали.» (6.0)
 	me.key(5.8, {...LOW, hp: 0.3, lean: 0.08}, 'io')
 		.key(7.2, {...LOW, hp: 0.38, lean: 0.1}, 'io')
@@ -54,9 +53,9 @@ export const sLie = (() => {
 	for (let t = 11.0; t < LEN; t += 1.9) dead.key(t, {...SIT_TIRED, hp: 0.66, lean: 0.36}, 'io').key(t + 0.95, {...SIT_TIRED, hp: 0.6, lean: 0.33}, 'io');
 	// ---- Bloodu молчит: смотрит в лицо, потом на меч, потом снова в лицо
 	bl.hold(13.4)
-		.key(14.0, {...CALM, hp: 0.24}, 'io')
+		.key(14.0, {...LOW, hp: 0.24}, 'io')
 		.hold(15.4)
-		.key(16.0, CALM, 'io');
+		.key(16.0, LOW, 'io');
 	const tip = (t: number) => weaponSeg(me.a, t)[1];
 	st.burst(() => [{t: 14.9, pos: tip(14.9), dir: v3(0, -1, 0), kind: 'magic' as const, power: 0.22, seed: 7101}]);
 	// ---- 1DEX1 проходит мимо него к ПК
@@ -78,8 +77,8 @@ export const sLie = (() => {
 	me.key(24.4, {...LOW, hp: 0.08}, 'io');
 	// ---- Bloodu не оборачивается ему вслед: смотрит туда, откуда тот пришёл
 	turn(bl, 23.8, 24.6, faceTo(BL_AT, FOREST));
-	bl.key(24.8, CALM, 'io');
-	walkPath(bl, 25.4, [[30.0, v3(-5.9, 0, -4.6)]], {arms: CALM});
+	bl.key(24.8, LOW, 'io');
+	walkPath(bl, 25.4, [[30.0, v3(-5.9, 0, -4.6)]], {arms: LOW});
 	for (let t = 25.6, i = 0; t < LEN; t += 0.32, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.3);
 
 	st.sound(0.1, 'ambient/nether/soulsand_valley/wind3', 0.35);
@@ -95,7 +94,7 @@ export const sLie = (() => {
 		// Bloodu видит, кто идёт
 		[2.6, fn((s) => cam(v3(0.7, 2.0, -7.6), hd(bl.a, s), 34))],
 		// из-за плеча Bloodu: «SMYRF… FunTime достали.»
-		[4.6, fn((s) => cam(v3(0.1, 1.8, -10.1), hd(me.a, s), 30))],
+		[4.6, fn((s) => cam(v3(0.75, 1.9, -10.5), hd(me.a, s), 30))],
 		// Дедлонели роняет голову
 		[9.2, actor(dead.a, [2.2, 0.4, 0.05], [2.0, 0.35, 0.0], 34, 'head')],
 		// из-за плеча 1DEX1: Bloodu молчит
@@ -116,7 +115,7 @@ export const sLie = (() => {
 		// Bloodu смотрит в темноту, к лесу, и уходит
 		[23.4, fixed(v3(0.2, 2.9, -11.8), v3(0.1, 2.85, -11.6), v3(-8, 1.2, 0), v3(-9, 1.0, 1), 40)],
 		// сбоку от ПК: лицо 1DEX1 в свете экрана, внизу Bloodu уходит в ночь
-		[26.6, fixed(v3(1.6, 5.4, -17.0), v3(1.7, 5.45, -16.9), v3(-5.2, 2.7, -10.2), v3(-5.6, 2.6, -9.6), 44)],
+		[26.6, fixed(v3(-1.5, 5.7, -16.3), v3(-1.45, 5.75, -16.2), v3(-5.3, 2.6, -9.9), v3(-5.7, 2.5, -9.3), 44)],
 	]);
 	return scene('p2-lie', LEN, b, {shots, mood: () => NIGHT2({snow: 0.45, aurora: 0.35}), hide: hideSet(mem)});
 })();
