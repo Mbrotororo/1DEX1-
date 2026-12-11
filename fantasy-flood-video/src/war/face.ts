@@ -82,8 +82,11 @@ export const eyesCanvas = (src: CanvasImageSource, eyes: Eye[], level: number): 
 
 // Насколько закрыты глаза в момент t: 0 — открыты, 1 — прикрыты, 2 — закрыты.
 // Моргает раз в 2…5 с (иногда дважды подряд); погибший — с закрытыми глазами.
-export const eyesAt = (id: string, t: number, deadAt?: number): number => {
-	if (deadAt !== undefined && t >= deadAt + 0.25) return 2;
+export const eyesAt = (id: string, t: number, deadAt?: number, wakeAt?: number): number => {
+	if (wakeAt !== undefined && t >= wakeAt) {
+		// ожил: глаза открываются медленно (прикрыты 0.35 с)
+		if (t < wakeAt + 0.35) return 1;
+	} else if (deadAt !== undefined && t >= deadAt + 0.25) return 2;
 	const h = idHash(id);
 	const r = (i: number) => (idHash(`${h}:${i}`) % 1000) / 1000;
 	let bt = -2 + r(0) * 3;

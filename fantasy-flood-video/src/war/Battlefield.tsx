@@ -320,6 +320,7 @@ export type Mood = {
 	logoFix?: number;
 	pcCrown?: number;
 	fog?: number; // метель: во сколько раз гуще туман (1 — обычный)
+	pcGone?: number; // 1 — ПК с постамента забрали (финал второй части)
 };
 
 export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: Mood; cam: THREE.Vector3}> = ({t, assets, mood, cam}) => {
@@ -419,7 +420,7 @@ export const Battlefield: React.FC<{t: number; assets: BattlefieldAssets; mood: 
 			<mesh geometry={geo} material={mat} />
 			{lidGeo && front > -40 ? <mesh geometry={lidGeo} material={lidMat} /> : null}
 			<Backdrop assets={assets} near={EXT} groundHeight={groundHeight} dawn={mood.dawn} red={mood.red ?? 0} />
-			<ShrineTop t={t} assets={assets} dim={1} screen={crownOn?.tex ?? onScreen?.tex} logo={logoWhole} />
+			<ShrineTop t={t} assets={assets} dim={1} screen={crownOn?.tex ?? onScreen?.tex} logo={logoWhole} pc={(mood.pcGone ?? 0) < 1} />
 			{logoWhole ? null : <LogoPieces logo={assets.logo} letters={assets.letters} at={HW_LOGO_AT} width={HW_LOGO_W} hit={LOGO_HIT} brk={mood.logoBrk ?? 0} fix={mood.logoFix ?? 0} />}
 			<Rift t={t} open={mood.rift} pulse={mood.pulse} front={front > 900 ? 1000 : front} cam={cam} assets={assets} />
 			<RiftLights open={mood.rift} pulse={mood.pulse} />

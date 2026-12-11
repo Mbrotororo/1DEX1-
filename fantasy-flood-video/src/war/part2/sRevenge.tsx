@@ -118,7 +118,7 @@ export const sRevenge = (() => {
 		.key(32.6, {...PANT, hp: 0.45, lean: 0.3}, 'io')
 		.hold(34.0);
 	// Дедлонели лежит навзничь у постамента — подходит и встаёт рядом на колено
-	const DK = v3(2.7, 0, -6.8);
+	const DK = v3(3.5, 0, -6.8);
 	walkPath(bl, 34.4, [[37.0, DK]], {arms: PANT, face: NORTH});
 	for (let t = 34.6, i = 0; t < 37.0; t += 0.32, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.35);
 	bl.a.swaps!.push({t: 37.2, right: null});

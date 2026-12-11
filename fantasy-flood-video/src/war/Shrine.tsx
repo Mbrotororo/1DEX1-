@@ -18,18 +18,20 @@ export const LOGO_HIT = new THREE.Vector3(-0.4, 7.3, -18.7);
 export type ShrineAssets = {logo: THREE.Texture; letters: THREE.Texture};
 
 // screen — что на экране ПК (по умолчанию логотип HW); logo: false — логотип разбит (кубики рисует fx.LogoPieces)
-export const ShrineTop: React.FC<{t: number; assets: ShrineAssets; dim: number; screen?: THREE.Texture; logo?: boolean}> = ({t, assets, dim, screen, logo = true}) => {
+export const ShrineTop: React.FC<{t: number; assets: ShrineAssets; dim: number; screen?: THREE.Texture; logo?: boolean; pc?: boolean}> = ({t, assets, dim, screen, logo = true, pc = true}) => {
 	const img = assets.logo.image as {width: number; height: number};
 	const h = (HW_LOGO_W * img.height) / img.width;
 	const glow = useMemo(() => radialTexture('rgba(255,150,60,1)', 'rgba(255,90,20,0)', 128, 0.3), []);
 	const bob = Math.sin(t * 1.1) * 0.08;
 	return (
 		<group>
-			<group position={PC_AT} scale={PC_K}>
-				<PcBody t={t} screen={screen ?? assets.logo} appear={1} pulse={0.25 + 0.15 * Math.sin(t * 2.2)} flash={0} standH={0} />
-			</group>
-			{/* голубая подсветка ПК на ступенях и спинах наших */}
-			<pointLight position={[PC_AT.x, PC_AT.y + 1.6, PC_AT.z + 2.2]} color="#43e4ff" intensity={10 * dim} distance={9} decay={1.6} />
+			{pc ? (
+				<group position={PC_AT} scale={PC_K}>
+					<PcBody t={t} screen={screen ?? assets.logo} appear={1} pulse={0.25 + 0.15 * Math.sin(t * 2.2)} flash={0} standH={0} />
+				</group>
+			) : null}
+			{/* голубая подсветка ПК на ступенях и спинах наших (ПК унесли — гаснет) */}
+			<pointLight position={[PC_AT.x, PC_AT.y + 1.6, PC_AT.z + 2.2]} color="#43e4ff" intensity={pc ? 10 * dim : 0} distance={9} decay={1.6} />
 			{logo ? (
 				<group position={[HW_LOGO_AT.x, HW_LOGO_AT.y + bob, HW_LOGO_AT.z]} rotation={[0, Math.sin(t * 0.5) * 0.12, 0]}>
 					<mesh position={[0, 0, -0.8]}>

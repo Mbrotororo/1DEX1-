@@ -10,7 +10,7 @@ import {sBow} from './sBow';
 import {sStorm} from './sStorm';
 import {sBetray} from './sBetray';
 import {sRevenge} from './sRevenge';
-import {stub} from './stub';
+import {sEnd} from './sEnd';
 
 // Порядок сцен второй части (8:00)
 export const P2_SCENES: SceneDef[] = [
@@ -25,7 +25,7 @@ export const P2_SCENES: SceneDef[] = [
 	sStorm, // 5:10–6:20 штурм в метели
 	sBetray, // 6:20–6:50 предательство
 	sRevenge, // 6:50–7:35 месть Bloodu
-	stub('p2-end', 25), // 7:35–8:00 финал: Кислота опять встаёт
+	sEnd, // 7:35–8:00 финал: Bloodu уносит ПК, Кислота опять встаёт
 ];
 
 // во второй части все герои «живые»: позы перетекают одна в другую, дышат, моргают

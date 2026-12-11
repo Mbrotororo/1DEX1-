@@ -14,8 +14,13 @@ const ph = (h: number, k: number) => (((h >>> (k * 3)) & 1023) / 1023) * Math.PI
 // плавный шум: две синусоиды с несоизмеримыми частотами
 const wob = (t: number, f: number, p: number) => 0.62 * Math.sin(Math.PI * 2 * f * t + p) + 0.38 * Math.sin(Math.PI * 2 * f * 1.73 * t + p * 2.1);
 
-export const life = (p: FPose, id: string, t: number, deadAt?: number): FPose => {
-	const w = deadAt === undefined ? 1 : Math.max(0, Math.min(1, 1 - (t - deadAt) / 0.3));
+export const life = (p: FPose, id: string, t: number, deadAt?: number, wakeAt?: number): FPose => {
+	const w =
+		wakeAt !== undefined && t >= wakeAt
+			? Math.min(1, (t - wakeAt) / 0.8) // ожил: дыхание возвращается за 0.8 с
+			: deadAt === undefined
+				? 1
+				: Math.max(0, Math.min(1, 1 - (t - deadAt) / 0.3));
 	if (w <= 0) return p;
 	const h = idHash(id);
 	const period = 3.1 + ((h >>> 5) % 100) / 100; // вдох-выдох 3.1…4.1 с

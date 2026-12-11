@@ -28,9 +28,10 @@ export type Actor = {
 	blood?: {t: number; level: number}[]; // кровь на скине: с момента t уровень level (0..1)
 	alive?: boolean; // «живой» герой: плавные переходы поз, дыхание, моргание (вторая часть)
 	deadAt?: number; // когда погиб (дыхание замирает, глаза закрыты)
+	wakeAt?: number; // когда ожил снова (Кислота возрождается): дыхание возвращается, глаза открываются
 };
 
-export const poseAt = (a: Actor, t: number): FPose => (a.alive ? life(sampleSmooth(a.keys, t), a.def.id, t, a.deadAt) : sample(a.keys, t));
+export const poseAt = (a: Actor, t: number): FPose => (a.alive ? life(sampleSmooth(a.keys, t), a.def.id, t, a.deadAt, a.wakeAt) : sample(a.keys, t));
 
 const wrapA = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 
