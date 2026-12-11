@@ -11,10 +11,10 @@ import {Voxels} from './voxels';
 // замёрзший пруд с бирюзовыми берегами, фонари и пиксель-арт логотип HW.
 // Танцоры стоят в центре площади (0, 0, 0), камера смотрит в сторону -z.
 
-const pick = (arr: string[], h: number) => arr[Math.min(arr.length - 1, Math.floor(h * arr.length))];
+export const pick = (arr: string[], h: number) => arr[Math.min(arr.length - 1, Math.floor(h * arr.length))];
 
 // гладкий шум на сетке (для пятен снега на тропе)
-const vnoise = (x: number, z: number, cell: number, seed: number) => {
+export const vnoise = (x: number, z: number, cell: number, seed: number) => {
 	const gx = Math.floor(x / cell);
 	const gz = Math.floor(z / cell);
 	const fx = x / cell - gx;
@@ -33,10 +33,10 @@ const vnoise = (x: number, z: number, cell: number, seed: number) => {
 const GROUND = {x0: -48, z0: -72, w: 96, d: 104};
 const PX = 8; // пикселей текстуры на блок
 
-const SNOW = ['#e6edf4', '#eef3f8', '#f3f7fa', '#f3f7fa', '#f8fafc'];
-const DIRT = ['#4c3526', '#5e4230', '#6f4f37', '#7d5a3e'];
-const PACKED = ['#c9d8e4', '#d3e0ea', '#dce7ef'];
-const PLANK = ['#5f4029', '#6e4b2f', '#7a5535'];
+export const SNOW = ['#e6edf4', '#eef3f8', '#f3f7fa', '#f3f7fa', '#f8fafc'];
+export const DIRT = ['#4c3526', '#5e4230', '#6f4f37', '#7d5a3e'];
+export const PACKED = ['#c9d8e4', '#d3e0ea', '#dce7ef'];
+export const PLANK = ['#5f4029', '#6e4b2f', '#7a5535'];
 
 type Ground = 'snow' | 'dirt' | 'plank' | 'packed';
 
@@ -102,12 +102,12 @@ const groundTexture = () => {
 };
 
 // ---------------------------------------------------------------- постройки
-type House = {x: number; z: number; sx: number; sz: number; h: number; ridge: 'x' | 'z'; wall: string[]; trim: string; roof: string[]; door: 'nx' | 'px' | 'nz' | 'pz'; seed: number};
+export type House = {x: number; z: number; sx: number; sz: number; h: number; ridge: 'x' | 'z'; wall: string[]; trim: string; roof: string[]; door: 'nx' | 'px' | 'nz' | 'pz'; seed: number};
 
-const STONE = ['#7c7d81', '#8a8b8f', '#96979b'];
+export const STONE = ['#7c7d81', '#8a8b8f', '#96979b'];
 const GLASS = '#26313d';
 
-const house = (v: Voxels, o: House) => {
+export const house = (v: Voxels, o: House) => {
 	// локальные оси: a — поперёк конька (скат), b — вдоль конька
 	const W = o.ridge === 'z' ? o.sx : o.sz;
 	const D = o.ridge === 'z' ? o.sz : o.sx;
@@ -180,7 +180,7 @@ const HOUSES: House[] = [
 	{x: 25, z: -26, sx: 8, sz: 10, h: 6, ridge: 'z', wall: ['#5a3d26', '#664530', '#4e3520'], trim: '#e2b93a', roof: ['#1f6f6a', '#257a74', '#1a625e'], door: 'nx', seed: 6},
 ];
 
-const spruce = (v: Voxels, x: number, z: number, height: number, seed: number, leaves = ['#1d3a28', '#244731', '#2b5539']) => {
+export const spruce = (v: Voxels, x: number, z: number, height: number, seed: number, leaves = ['#1d3a28', '#244731', '#2b5539']) => {
 	for (let y = 0; y < height - 1; y++) v.set(x, y, z, '#4a3322');
 	const maxR = height * 0.3;
 	for (let y = 2; y <= height; y++) {
@@ -199,7 +199,7 @@ const spruce = (v: Voxels, x: number, z: number, height: number, seed: number, l
 };
 
 // наряженная ёлка: бирюзовая, с шарами и звездой
-const bigTree = (v: Voxels, x: number, z: number, height: number) => {
+export const bigTree = (v: Voxels, x: number, z: number, height: number) => {
 	const leaves = ['#25705f', '#2a7a68', '#2f8a76', '#34947f'];
 	for (let y = 0; y < 3; y++) v.set(x, y, z, '#4a3322');
 	const maxR = height * 0.32;
@@ -248,7 +248,7 @@ const bigTree = (v: Voxels, x: number, z: number, height: number) => {
 };
 
 // лиса из эллипсоидов: сидит, смотрит на площадь (+z)
-const fox = (v: Voxels, ox: number, oy: number, oz: number, s: number) => {
+export const fox = (v: Voxels, ox: number, oy: number, oz: number, s: number) => {
 	const ORANGE = ['#cc6a28', '#d8742c', '#e0823a'];
 	const WHITE = ['#ece8e0', '#f3f0ea', '#faf8f4'];
 	const DARK = '#2d211b';
@@ -316,13 +316,13 @@ const fox = (v: Voxels, ox: number, oy: number, oz: number, s: number) => {
 	}
 };
 
-const lamp = (v: Voxels, x: number, z: number, dir: 1 | -1) => {
+export const lamp = (v: Voxels, x: number, z: number, dir: 1 | -1) => {
 	for (let y = 0; y < 5; y++) v.set(x, y, z, '#5a3d26');
 	v.set(x + dir, 4, z, '#5a3d26');
 	v.set(x + dir, 3, z, '#ffbe5c', 'glow');
 };
 
-const pile = (v: Voxels, cx: number, cz: number, rx: number, h: number, rz: number, seed: number) => {
+export const pile = (v: Voxels, cx: number, cz: number, rx: number, h: number, rz: number, seed: number) => {
 	for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++)
 		for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++)
 			for (let y = 0; y < h; y++) {
@@ -414,7 +414,7 @@ const buildWorld = () => {
 };
 
 // ---------------------------------------------------------------- HOLY WORLD
-const FONT: Record<string, string[]> = {
+export const FONT: Record<string, string[]> = {
 	H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
 	O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
 	L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
@@ -458,7 +458,7 @@ const buildLetters = () => {
 };
 
 // ---------------------------------------------------------------- снежинка
-const buildFlake = () => {
+export const buildFlake = () => {
 	const v = new Voxels();
 	const put = (x: number, y: number, c: string) => v.set(Math.round(x), Math.round(y), 0, c);
 	for (let a = 0; a < 6; a++) {
@@ -477,7 +477,7 @@ const buildFlake = () => {
 	return g;
 };
 
-const FLAKES: {p: [number, number, number]; s: number; ph: number}[] = [
+export const FLAKES: {p: [number, number, number]; s: number; ph: number}[] = [
 	{p: [-40, 26, -60], s: 1.2, ph: 0},
 	{p: [41, 30, -60], s: 1.3, ph: 1.7},
 	{p: [-31, 46, -66], s: 1, ph: 3.1},
@@ -489,7 +489,7 @@ const FLAKES: {p: [number, number, number]; s: number; ph: number}[] = [
 ];
 
 // ---------------------------------------------------------------- пиксель-арт HW
-const buildLogoArt = (image: CanvasImageSource & {width: number; height: number}) => {
+export const buildLogoArt = (image: CanvasImageSource & {width: number; height: number}) => {
 	const W = 44;
 	const H = Math.round((image.height / image.width) * W);
 	const c = document.createElement('canvas');
@@ -531,8 +531,8 @@ const waterTexture = () => {
 	return tex;
 };
 
-const skyVertex = `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
-const skyFragment = `varying vec3 vDir;
+export const skyVertex = `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+export const skyFragment = `varying vec3 vDir;
 void main(){
 	float h = clamp(vDir.y, -0.1, 1.0);
 	// вечернее небо: тёмно-синее вверху, светлое у горизонта — на нём видно сияние

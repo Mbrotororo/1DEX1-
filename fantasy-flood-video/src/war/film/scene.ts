@@ -40,7 +40,7 @@ export type SceneDef = {
 	audio?: (ft: number) => {muffle: number; gain: number}; // глухой звук (0…1) и общая громкость музыки
 	bolts: Bolt[]; // молнии (время сцены)
 	// начало фильма: мир (поле или городок), состояние городка, кони, экран на части
-	world?: 'field' | 'town';
+	world?: 'field' | 'town' | 'spawn' | 'spawn3'; // spawn — спавн HolyWorld из ролика с танцем; spawn3 — он же для третьей части (большая площадь, новогодние домики, надпись над горами)
 	town?: (t: number, ft: number) => TownState;
 	mounts?: Mount[];
 	split?: {rect: [number, number, number, number]; shots: Shot[]}[]; // доли кадра: x, y (сверху), ширина, высота

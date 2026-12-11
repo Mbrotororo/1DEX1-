@@ -5,6 +5,8 @@ import {rigMatrices, rootMatrix, type FPose, type RigMats} from './rig';
 import {WEAPONS, spinFor, type FighterDef, type WeaponId} from './roster';
 import type {Burst, BurstKind} from './Sparks';
 import type {Chute} from './moves';
+import type {Sever} from './sever';
+import {aliveK, gaze, jolt, type Jolt, type LookKey} from './vivid';
 
 // Актёр сцены: кто, где стоит, куда смотрит и его ключевые позы.
 // По этим данным в любой момент можно получить матрицы всех частей тела и
@@ -29,9 +31,22 @@ export type Actor = {
 	alive?: boolean; // «живой» герой: плавные переходы поз, дыхание, моргание (вторая часть)
 	deadAt?: number; // когда погиб (дыхание замирает, глаза закрыты)
 	wakeAt?: number; // когда ожил снова (Кислота возрождается): дыхание возвращается, глаза открываются
+	// третья часть: куда смотрит (голова следит за целью), толчки от ударов, отрубленные части
+	look?: LookKey[];
+	jolts?: Jolt[];
+	sever?: Sever[];
 };
 
-export const poseAt = (a: Actor, t: number): FPose => (a.alive ? life(sampleSmooth(a.keys, t), a.def.id, t, a.deadAt, a.wakeAt) : sample(a.keys, t));
+export const poseAt = (a: Actor, t: number): FPose => {
+	if (!a.alive) return sample(a.keys, t);
+	let p = sampleSmooth(a.keys, t);
+	if (a.look || a.jolts) {
+		const pl = placeAt(a, t);
+		if (a.look) p = gaze(p, a.look, t, pl, aliveK(t, a.deadAt, a.wakeAt));
+		if (a.jolts) p = jolt(p, a.jolts, t, pl.facing);
+	}
+	return life(p, a.def.id, t, a.deadAt, a.wakeAt);
+};
 
 const wrapA = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 

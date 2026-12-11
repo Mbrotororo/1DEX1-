@@ -10,7 +10,10 @@ import {mulberry32} from '../lib/rng';
 //  shield — удар в щит: искры + щепки
 //  magic  — зачарованное оружие: голубые «магические криты»
 //  smash  — удар булавой с высоты: снег кольцом во все стороны
-export type BurstKind = 'clash' | 'armor' | 'shield' | 'magic' | 'smash' | 'portal' | 'totem' | 'shieldbreak' | 'fire' | 'bolt' | 'crumbs';
+//  blood  — брызги крови (пиксельные капли, падают и остаются на снегу)
+//  gush   — струя из раны: узкий пучок капель
+//  pool   — лужа крови на снегу: растёт и лежит до конца сцены
+export type BurstKind = 'clash' | 'armor' | 'shield' | 'magic' | 'smash' | 'portal' | 'totem' | 'shieldbreak' | 'fire' | 'bolt' | 'crumbs' | 'blood' | 'gush' | 'pool';
 export type Burst = {t: number; pos: THREE.Vector3; dir: THREE.Vector3; kind: BurstKind; power?: number; seed: number};
 
 const G = 15; // гравитация искр, блоков/с²
@@ -19,7 +22,7 @@ const LIFE = 1.0; // сколько живёт вспышка целиком
 type Particle = {
 	v: THREE.Vector3; // начальная скорость
 	life: number;
-	type: 'streak' | 'crit' | 'chip' | 'magic' | 'snow' | 'portal' | 'totem' | 'ember' | 'plank';
+	type: 'streak' | 'crit' | 'chip' | 'magic' | 'snow' | 'portal' | 'totem' | 'ember' | 'plank' | 'drop' | 'pool';
 	hue?: number;
 	size: number;
 	drag: number;
@@ -37,6 +40,8 @@ type Recipe = {
 	ember?: number;
 	plank?: number;
 	crumb?: number;
+	drop?: number;
+	pool?: number;
 	life?: number;
 	cone: number;
 	speed: [number, number];
@@ -60,6 +65,10 @@ const recipe: Record<BurstKind, Recipe> = {
 	bolt: {streak: 90, crit: 20, chip: 0, magic: 0, ember: 70, snow: 80, life: 1.6, cone: 1.2, speed: [3, 11], flash: 3.0},
 	// еда: крошки изо рта, как частицы предмета в Minecraft
 	crumbs: {streak: 0, crit: 0, chip: 0, magic: 0, crumb: 7, life: 1.0, cone: 0.7, speed: [0.5, 1.4], flash: 0},
+	// кровь: капли летят веером, падают и лежат на снегу ещё пару секунд
+	blood: {streak: 0, crit: 0, chip: 0, magic: 0, drop: 46, life: 4.5, cone: 0.95, speed: [1.5, 5.5], flash: 0},
+	gush: {streak: 0, crit: 0, chip: 0, magic: 0, drop: 16, life: 3.5, cone: 0.28, speed: [2.2, 4.2], flash: 0},
+	pool: {streak: 0, crit: 0, chip: 0, magic: 0, pool: 7, life: 60, cone: 0, speed: [0, 0], flash: 0},
 };
 
 // случайное направление в конусе вокруг dir
@@ -127,6 +136,25 @@ const build = (b: Burst): Particle[] => {
 	for (let i = 0; i < (r.plank ?? 0); i++) {
 		inCone(dir, r.cone, rnd, d);
 		list.push({v: d.clone().multiplyScalar(r.speed[0] + (r.speed[1] - r.speed[0]) * rnd()), life: 0.9 + 0.7 * rnd(), type: 'plank', size: 0.07 + 0.12 * rnd(), drag: 0.8, grav: G * 0.9, hue: rnd()});
+	}
+	for (let i = 0; i < Math.round((r.drop ?? 0) * pw); i++) {
+		inCone(dir, r.cone, rnd, d);
+		const sp = r.speed[0] + (r.speed[1] - r.speed[0]) * rnd();
+		list.push({v: d.clone().multiplyScalar(sp), life: (r.life ?? LIFE) * (0.55 + 0.45 * rnd()), type: 'drop', size: 0.035 + 0.045 * Math.pow(rnd(), 1.5), drag: 0.5, grav: G, hue: rnd()});
+	}
+	// лужа: несколько плоских квадратов вокруг точки (v — сдвиг от центра)
+	for (let i = 0; i < Math.round((r.pool ?? 0) * Math.max(0.4, pw)); i++) {
+		const a = rnd() * Math.PI * 2;
+		const rr = i === 0 ? 0 : (0.08 + 0.22 * rnd()) * pw;
+		list.push({
+			v: new THREE.Vector3(Math.cos(a) * rr, 0.012 + 0.001 * i, Math.sin(a) * rr),
+			life: r.life ?? LIFE,
+			type: 'pool',
+			size: (i === 0 ? 0.32 : 0.12 + 0.16 * rnd()) * pw,
+			drag: 0,
+			grav: 0,
+			hue: rnd(),
+		});
 	}
 	// снег из-под булавы: кольцом в стороны и вверх, крупные и мелкие комья
 	for (let i = 0; i < Math.round((r.snow ?? 0) * pw); i++) {
@@ -254,7 +282,51 @@ export const Sparks: React.FC<{bursts: Burst[]; t: number; snowTex?: THREE.Textu
 			for (const pt of ps) {
 				if (a > pt.life) continue;
 				const k = a / pt.life;
+				if (pt.type === 'pool') {
+					// лужа растекается за 2 с
+					if (nb >= MAX) continue;
+					const g = 1 - Math.pow(1 - Math.min(1, a / 2), 2);
+					dummy.position.set(b.pos.x + pt.v.x * g, pt.v.y, b.pos.z + pt.v.z * g);
+					dummy.rotation.set(0, (pt.hue ?? 0) * 1.5, 0);
+					dummy.scale.set(pt.size * g + 0.001, 0.004, pt.size * g + 0.001);
+					dummy.updateMatrix();
+					bm.setMatrixAt(nb, dummy.matrix);
+					bm.setColorAt(nb, c.setRGB(0.36 + 0.08 * (pt.hue ?? 0), 0.015, 0.02));
+					nb++;
+					continue;
+				}
 				travel(pt, a, p).add(b.pos);
+				if (pt.type === 'drop') {
+					// капля: летит, падает на снег и лежит плоской точкой, потом тает
+					if (nb >= MAX) continue;
+					const lie = p.y <= 0.012;
+					if (lie) {
+						// где упала: момент касания снега (делением пополам)
+						let lo = 0;
+						let hi = a;
+						for (let it = 0; it < 18; it++) {
+							const mid = (lo + hi) / 2;
+							if (travel(pt, mid, v).y + b.pos.y > 0.012) lo = mid;
+							else hi = mid;
+						}
+						travel(pt, hi, p).add(b.pos);
+					}
+					dummy.position.copy(p);
+					if (lie) dummy.position.y = 0.012;
+					const s = pt.size * (k > 0.8 ? (1 - k) / 0.2 : 1);
+					if (lie) {
+						dummy.rotation.set(0, (pt.hue ?? 0) * 3, 0);
+						dummy.scale.set(s * 1.6, 0.004, s * 1.6);
+					} else {
+						dummy.rotation.set(a * 9 + pt.size * 50, a * 7, 0);
+						dummy.scale.setScalar(Math.max(0.001, s));
+					}
+					dummy.updateMatrix();
+					bm.setMatrixAt(nb, dummy.matrix);
+					bm.setColorAt(nb, c.setRGB(lie ? 0.42 : 0.62 + 0.18 * (pt.hue ?? 0), 0.02, 0.025));
+					nb++;
+					continue;
+				}
 				if (pt.type === 'streak') {
 					if (ns >= MAX) continue;
 					speedAt(pt, a, v);

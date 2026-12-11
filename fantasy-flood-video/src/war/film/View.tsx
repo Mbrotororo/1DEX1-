@@ -13,6 +13,10 @@ import {droppedAt, droppedId, hurtAt, leftAt, matsAt, placeAt, poseAt, rightAt} 
 import {Wind} from '../Wind';
 import {bloodLevel} from '../blood';
 import {eyesAt} from '../face';
+import {Gore, withoutSevered} from '../Gore';
+import {SpawnField} from '../part3/SpawnField';
+import {Spawn3Field} from '../part3/Spawn3';
+import {isOff} from '../sever';
 import {Flyers, LOGO_TL, Lightning, pcAt} from './fx';
 import type {SceneDef} from './scene';
 
@@ -44,6 +48,10 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 		<>
 			{def.world === 'town' ? (
 				<Town t={t} assets={assets} state={def.town?.(t, ft) ?? {}} cam={c.pos} />
+			) : def.world === 'spawn' ? (
+				<SpawnField t={t} logo={assets.logo} />
+			) : def.world === 'spawn3' ? (
+				<Spawn3Field t={t} atlas={assets.atlas} />
 			) : (
 				<>
 					<FieldLights mood={mood} />
@@ -58,11 +66,15 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 			{split ? <SplitRender views={split} /> : null}
 			{def.actors.map((a, i) => {
 				const hidden = def.hide?.(a.def.id, t, a);
-				const m0 = matsAt(a, t);
+				const m0 = a.sever ? withoutSevered(a, t, matsAt(a, t)) : matsAt(a, t);
 				const eyes = def.headless?.(a, t);
 				const mats = eyes === 'arm' ? {...m0, head: NO_HEAD, body: NO_HEAD, legR: NO_HEAD, legL: NO_HEAD, armL: NO_HEAD} : eyes ? {...m0, head: NO_HEAD} : m0;
 				const drop = droppedAt(a, t);
 				const dropId = droppedId(a);
+				const look = {hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t, blood: bloodLevel(a.blood, t), eyes: a.alive ? eyesAt(a.def.id, t, a.deadAt, a.wakeAt) : 0};
+				// отрубленная рука уносит с собой то, что держала
+				const right = a.sever && isOff(a, t, 'armR') ? null : (rightAt(a, t) ?? null);
+				const left = a.sever && isOff(a, t, 'armL') ? null : (leftAt(a, t) ?? null);
 				return (
 					<React.Fragment key={`${a.def.id}-${i}`}>
 						{hidden ? null : (
@@ -70,12 +82,13 @@ export const SceneView: React.FC<{def: SceneDef; ft: number; T: number; assets: 
 								def={a.def}
 								assets={assets}
 								mats={mats}
-								look={{hurt: hurtAt(a, t), glow: 0.7, alpha: 1, time: t, blood: bloodLevel(a.blood, t), eyes: a.alive ? eyesAt(a.def.id, t, a.deadAt, a.wakeAt) : 0}}
+								look={look}
 								dropped={Boolean(drop) || (a.drop !== undefined && t >= a.drop.t && (a.drop.until === undefined || t < a.drop.until))}
-								right={rightAt(a, t) ?? null}
-								left={leftAt(a, t) ?? null}
+								right={right}
+								left={left}
 							/>
 						)}
+						{!hidden && a.sever ? <Gore a={a} t={t} assets={assets} look={look} /> : null}
 						{drop && dropId ? <FreeItem m={drop} id={dropId} assets={assets} /> : null}
 						{!hidden && a.chute && t >= a.chute.t0 - 0.05 && t < a.chute.t1 + 2 ? (
 							<Chute span={a.chute} t={t} mats={mats} facing={placeAt(a, t).facing + poseAt(a, t).yaw} logo={assets.ftLogo} />
