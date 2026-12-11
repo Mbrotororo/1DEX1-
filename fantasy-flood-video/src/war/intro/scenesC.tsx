@@ -269,12 +269,12 @@ const sRide = (() => {
 	const [off, end] = WIN.ride;
 	const b = windowOf(C.b, off, end - off);
 	const camLow = v3(-9.5, G(-9.5, -68) + 2.4, -68);
-	const camGap = v3(-13, G(-13, -47.5) + 3.0, -47.5);
+	const camGap = v3(-7.5, G(-7.5, -29.5) + 2.6, -29.5);
 	const shots = cuts(b, end - off, [
 		// низко у начала спуска: колонна проносится мимо и уходит вниз
 		[20, fn((s) => cam(camLow, atHorse('me', s), 44))],
 		// в узком месте между елями: колонна выходит из просвета и проносится мимо
-		[23.2, fn((s) => cam(camGap, atHorse('me', s).lerp(atHorse('deadlonely', s), 0.5), 46))],
+		[23.2, fn((s) => cam(camGap, atHorse('me', s).lerp(atHorse('deadlonely', s), 0.5), 40))],
 		// у края поля: всадники вылетают из леса и расходятся
 		[28.6, fixed(v3(0.6, 1.4, -25.4), v3(0.5, 1.45, -25.6), v3(-5.5, 2.6, -34), v3(-4.5, 2.0, -32), 46)],
 		// с запада: кони встают, все спешиваются
