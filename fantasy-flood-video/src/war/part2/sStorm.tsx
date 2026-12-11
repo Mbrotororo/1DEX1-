@@ -19,21 +19,38 @@ const NORTH = Math.PI;
 const EAST = Math.PI / 2;
 const WEST = -Math.PI / 2;
 
-const LOW: FPose = {...CALM, wpR: 2.95};
+export const LOW: FPose = {...CALM, wpR: 2.95};
 // тяжело дышит после боя, меч опущен
-const PANT: FPose = P({lRo: 0.08, lLo: 0.08, lean: 0.28, hp: 0.18, aRf: 0.1, aRo: 0.16, eR: 0.3, wpR: 2.6, aLf: 0.2, aLo: 0.14, eL: 0.5, wpL: 1.2});
+export const PANT: FPose = P({lRo: 0.08, lLo: 0.08, lean: 0.28, hp: 0.18, aRf: 0.1, aRo: 0.16, eR: 0.3, wpR: 2.6, aLf: 0.2, aLo: 0.14, eL: 0.5, wpL: 1.2});
 // Дедлонели сзади: обхватил Кислоту, серп у горла
-const HOLD: FPose = P({lRo: 0.1, lLo: 0.1, lRf: 0.25, kR: 0.3, lLf: -0.15, kL: 0.2, lean: 0.14, hp: 0.22, aRf: 1.35, aRo: -0.5, eR: 0.95, wpR: 1.5, aLf: 1.15, aLo: -0.2, eL: 1.05, wpL: 1.3});
+export const HOLD: FPose = P({lRo: 0.1, lLo: 0.1, lRf: 0.25, kR: 0.3, lLf: -0.15, kL: 0.2, lean: 0.14, hp: 0.22, aRf: 1.35, aRo: -0.5, eR: 0.95, wpR: 1.5, aLf: 1.15, aLo: -0.2, eL: 1.05, wpL: 1.3});
 // Кислота: руки заломлены назад
-const PINNED: FPose = P({lRo: 0.14, lLo: 0.14, lRf: 0.2, kR: 0.25, lLf: -0.1, kL: 0.2, lean: -0.06, hp: -0.12, aRf: -0.55, aRo: 0.22, eR: 0.45, wpR: 1.0, aLf: -0.5, aLo: 0.22, eL: 0.45, wpL: 1.0});
+export const PINNED: FPose = P({
+	lRo: 0.14,
+	lLo: 0.14,
+	lRf: 0.2,
+	kR: 0.25,
+	lLf: -0.1,
+	kL: 0.2,
+	lean: -0.06,
+	hp: -0.12,
+	aRf: -0.55,
+	aRo: 0.22,
+	eR: 0.45,
+	wpR: 1.0,
+	aLf: -0.5,
+	aLo: 0.22,
+	eL: 0.45,
+	wpL: 1.0,
+});
 
 const ME0 = v3(-1.2, 0, -8.8);
 const BL0 = v3(-3.6, 0, -6.6);
 const ME_WATCH = v3(-3.6, 0, -7.2); // отошёл в сторону и смотрит
-const K_PIN = v3(1.4, 0, -7.8); // где Дедлонели держит Кислоту (лицом на запад, к 1DEX1)
-const D_PIN = v3(1.95, 0, -7.8);
-const ME_END = v3(0.0, 0, -7.75); // подошёл на удар
-const BL_END = v3(-0.6, 0, -3.0);
+export const K_PIN = v3(1.4, 0, -7.8); // где Дедлонели держит Кислоту (лицом на запад, к 1DEX1)
+export const D_PIN = v3(1.95, 0, -7.8);
+export const ME_END = v3(0.0, 0, -7.75); // подошёл на удар
+export const BL_END = v3(-0.6, 0, -3.0);
 
 export const sStorm = (() => {
 	const st = new Stage();

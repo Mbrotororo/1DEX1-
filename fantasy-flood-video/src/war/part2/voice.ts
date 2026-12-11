@@ -8,6 +8,6 @@ export const P2_VOICE: VoiceLine[] = [
 	{who: 'SMYRF', scene: 'p2-smyrf', t: 22.8, len: 1.8, text: '1DEX1! Помоги!'},
 	{who: '1DEX1', scene: 'p2-lie', t: 6.0, len: 2.6, text: 'SMYRF… FunTime достали.'},
 	{who: 'Дедлонели', scene: 'p2-storm', t: 64.4, len: 1.8, text: '1DEX1, бей его!'},
-	{who: 'Кислота', scene: 'p2-betray', t: 14.0, len: 2.2, text: 'Мы же договорились…'},
+	{who: 'Кислота', scene: 'p2-betray', t: 13.8, len: 2.2, text: 'Мы же договорились…'},
 	{who: 'Bloodu', scene: 'p2-revenge', t: 6.0, len: 1.6, text: 'За Дедлонели.'},
 ];
