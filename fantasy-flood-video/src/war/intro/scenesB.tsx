@@ -271,7 +271,7 @@ const sBarA = (() => {
 	zako.key(8.6, {...SIT_TABLE, hy: -0.5});
 	me.key(6.2, {...SIT_TABLE, hy: -0.6, hp: 0.05}, 'io');
 	dead.key(6.3, {...SIT_TABLE, hy: 0.1});
-	st.sound(0.1, 'block/fire/fire', 0.25);
+	st.sound(0.1, 'fire/fire', 0.25);
 	const b = st.build(LEN);
 	const shots = cuts(b, LEN, [
 		[0, fixed(v3(6.0, 3.3, -5.3), v3(5.5, 3.1, -5.7), v3(0.5, 1.3, -10.5), v3(0.5, 1.35, -10.6), 48)],
