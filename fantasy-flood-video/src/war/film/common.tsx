@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {RUN_A, RUN_B} from '../anim';
 import type {Mood} from '../Battlefield';
 import type {CamState, Shot} from '../camera';
-import type {FPose} from '../rig';
+import {rigMatrices, rootMatrix, type FPose} from '../rig';
 import type {FighterDef} from '../roster';
 import {chestAt, headAt, type Actor} from '../stage';
 import {Stage, v3, type Puppet} from './kit';
@@ -108,6 +108,76 @@ export const advance = (p: Puppet, t0: number, t1: number, speed: number, period
 		p.step(speed * Math.min(period, t1 - t));
 		const leg = legs[i % 2];
 		p.key(t + period, arms ? {...leg, aRf: arms.aRf, aRo: arms.aRo, eR: arms.eR, wpR: arms.wpR, aLf: arms.aLf, aLo: arms.aLo, eL: arms.eL, wpL: arms.wpL} : leg, 'lin');
+	}
+};
+
+// Ход без проскальзывания: dist(t) — сколько пройдено к моменту t (метры).
+// Частота шагов берётся из скорости, а размах ног подбирается по скелету так, чтобы
+// опорная стопа за шаг уходила назад ровно на пройденное — стопа стоит на снегу,
+// а не едет. Шагом при малой скорости, бегом при большой.
+// Возвращает моменты постановки стоп (для звуков шагов).
+// длиннее 1.25 м шаг не бывает (предел размаха ног) — на скорости чаще перебирает ногами
+export const gaitPeriod = (v: number) => Math.min(v < 1.6 ? 0.58 - 0.1 * Math.min(1, Math.max(0, (v - 0.7) / 0.9)) : 0.38 - 0.13 * Math.min(1, (v - 1.6) / 3.6), 1.15 / Math.max(v, 0.1));
+export const gaitSteps = (t0: number, t1: number, dist: (t: number) => number) => {
+	const out: number[] = [];
+	for (let t = t0; t < t1 - 1e-6; ) {
+		const v = (dist(Math.min(t + 0.05, t1)) - dist(t)) / Math.max(1e-3, Math.min(0.05, t1 - t));
+		const T = Math.min(gaitPeriod(v), t1 - t);
+		t += T < 0.1 ? t1 - t : T;
+		out.push(t);
+	}
+	return out;
+};
+const gaitLeg = (i: number, k: number, v: number): FPose => {
+	const run = v >= 1.6;
+	const kk = run ? Math.max(k, 0.6) : k;
+	const base = i % 2 ? RUN_B : RUN_A;
+	const lean = run ? 0.22 + 0.24 * Math.min(1, (v - 1.6) / 3.6) : 0.1;
+	return {...base, lRf: base.lRf * k, lLf: base.lLf * k, kR: base.kR * kk, kL: base.kL * kk, lean, hp: run ? base.hp : -0.05};
+};
+// стопы в системе бойца (вперёд = +z), в блоках
+const feetZ = (p: FPose, scale: number) => {
+	const m = rigMatrices(rootMatrix(new THREE.Vector3(), 0, p, scale), p, 4);
+	return [m.footR.z, m.footL.z];
+};
+export const gait = (p: Puppet, t0: number, t1: number, dist: (t: number) => number, arms?: FPose) => {
+	const steps = gaitSteps(t0, t1, dist);
+	const scale = p.a.def.scale ?? 1;
+	let prev = t0;
+	steps.forEach((t, i) => {
+		const s = dist(t) - dist(prev);
+		const v = s / (t - prev);
+		prev = t;
+		// опорная нога за шаг уходит назад на s (между позами A и B одного размаха); k — бисекцией
+		const back = (k: number) => {
+			const a = feetZ(gaitLeg(i + 1, k, v), scale);
+			const b = feetZ(gaitLeg(i, k, v), scale);
+			return Math.max(a[0] - b[0], a[1] - b[1]);
+		};
+		let lo = 0.02;
+		let hi = 1.15;
+		for (let n = 0; n < 30; n++) {
+			const mid = (lo + hi) / 2;
+			if (back(mid) < s) lo = mid;
+			else hi = mid;
+		}
+		const leg = gaitLeg(i, lo, v);
+		p.step(s);
+		p.key(t, arms ? {...leg, aRf: arms.aRf, aRo: arms.aRo, eR: arms.eR, wpR: arms.wpR, aLf: arms.aLf, aLo: arms.aLo, eL: arms.eL, wpL: arms.wpL} : leg, 'lin');
+	});
+	return steps;
+};
+
+// Марш на месте под бит: колени по очереди вверх, стопа опускается на долю
+export const marchInPlace = (p: Puppet, t0: number, t1: number, period: number, arms?: FPose) => {
+	const withArms = (l: FPose): FPose => (arms ? {...l, aRf: arms.aRf, aRo: arms.aRo, eR: arms.eR, wpR: arms.wpR, aLf: arms.aLf, aLo: arms.aLo, eL: arms.eL, wpL: arms.wpL} : l);
+	const down: FPose = {...RUN_A, lRf: 0, lLf: 0, kR: 0.05, kL: 0.05, lean: 0.06, hp: -0.04};
+	p.key(t0, withArms(down), 'io');
+	let i = 0;
+	for (let t = t0; t + period <= t1 + 1e-6; t += period, i++) {
+		const up: FPose = i % 2 ? {...down, lLf: 0.62, kL: 1.15} : {...down, lRf: 0.62, kR: 1.15};
+		p.key(t + period * 0.45, withArms(up), 'out');
+		p.key(t + period, withArms(down), 'in');
 	}
 };
 

@@ -76,7 +76,8 @@ export const BLOCK_TEX = [
 	'spruce_trapdoor',
 ] as const;
 // клетки, которые рисуются из других текстур: окно с тёплым светом изнутри
-export const SYNTH_TEX = ['window_lit'] as const;
+// и стороны настоящего фонаря (в файле фонаря кадры сложены, тут — вырезка бока и крышки)
+export const SYNTH_TEX = ['window_lit', 'lantern_side', 'lantern_top'] as const;
 export type TexName = (typeof BLOCK_TEX)[number] | (typeof SYNTH_TEX)[number];
 type FileTex = (typeof BLOCK_TEX)[number];
 
@@ -210,6 +211,13 @@ export const buildAtlas = (imgs: Record<FileTex, HTMLImageElement>): Atlas => {
 		const i = BLOCK_TEX.length + k;
 		const x = (i % COLS) * 16;
 		const y = Math.floor(i / COLS) * 16;
+		if (name !== 'window_lit') {
+			g.imageSmoothingEnabled = false;
+			if (name === 'lantern_side') g.drawImage(imgs.lantern, 0, 2, 6, 7, x, y, 16, 16);
+			else g.drawImage(imgs.lantern, 0, 9, 6, 6, x, y, 16, 16);
+			tile[name] = [x, y];
+			return;
+		}
 		const grad = g.createLinearGradient(0, y, 0, y + 16);
 		grad.addColorStop(0, '#ffd27a');
 		grad.addColorStop(1, '#ff8f2e');

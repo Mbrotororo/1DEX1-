@@ -92,7 +92,8 @@ export const MUG_ART = fromRows(
 	],
 	false,
 );
-export const MUG_GRIP: [number, number] = [13, 9]; // хват — за ручку
+// хват — за ручку: кулак (4 px) прячет ручку, корпус кружки снаружи кулака
+export const MUG_GRIP: [number, number] = [17, 9];
 export const MUG_SCALE = 0.42;
 // кружка объёмная: корпус квадратный в сечении, ручка тонкая
 export const MUG_DEPTH = (x: number): [number, number] => (x >= 12 ? [-1, 0] : [-4, 4]);

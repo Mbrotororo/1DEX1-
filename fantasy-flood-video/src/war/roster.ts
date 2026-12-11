@@ -31,7 +31,9 @@ export type WeaponId =
 	| 'dagger'
 	| 'mug'
 	| 'phone'
-	| 'chicken';
+	| 'chicken'
+	// тотем бессмертия в руке (Аквыч)
+	| 'totem';
 
 export type WeaponDef = {length: number; grip: number; reach?: number; aura?: string; image?: boolean; thick?: number; kind: 'blade' | 'heavy' | 'pole' | 'bow' | 'shield'};
 
@@ -68,6 +70,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 	mug: {length: 8, grip: 0.5, reach: 5, kind: 'shield'},
 	phone: {length: 8, grip: 0.3, reach: 6, kind: 'shield'},
 	chicken: {length: 10, grip: 0.3, reach: 7, kind: 'blade'},
+	totem: {length: 10, grip: 0.1, reach: 8, kind: 'shield'},
 };
 
 // Как предмет лежит в кулаке. Рукоять всегда проходит сквозь кулак, а плоскость

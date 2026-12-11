@@ -8,7 +8,7 @@ import {CURTAINS, Snowfall, skyFragment, skyVertex} from '../Battlefield';
 import {animFrame, type Atlas, type Faces, type TexName} from '../blocks';
 import {K} from '../rig';
 import {MUG_BASE} from './art';
-import {DOORS, LIGHTS, SPOTS, TOWN_EXT, buildProps, buildTown, townGround, type PropBox} from './town';
+import {DOORS, LIGHTS, SPOTS, STREET_LAMPS, TOWN_EXT, buildProps, buildTown, lampLantern, townGround, type PropBox} from './town';
 
 // Городок ночью: мир из блоков, мебель, двери, лампы, камин в баре, монитор
 // Зако с роликом и телефоны героев (экран загорается, телефон вибрирует).
@@ -328,6 +328,48 @@ const Phone: React.FC<{at: {p: THREE.Vector3; rot: number}; ring: number; t: num
 	);
 };
 
+// мягкое пятно света: ореол у фонаря и тёплый круг на снегу под ним (без лишних источников света)
+const glowTexture = () => {
+	const c = document.createElement('canvas');
+	c.width = c.height = 64;
+	const g = c.getContext('2d')!;
+	const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+	r.addColorStop(0, 'rgba(255,255,255,1)');
+	r.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+	r.addColorStop(0.6, 'rgba(255,255,255,0.15)');
+	r.addColorStop(1, 'rgba(255,255,255,0)');
+	g.fillStyle = r;
+	g.fillRect(0, 0, 64, 64);
+	const t = new THREE.CanvasTexture(c);
+	t.colorSpace = THREE.SRGBColorSpace;
+	return t;
+};
+
+const StreetGlow: React.FC<{t: number}> = ({t}) => {
+	const tex = useMemo(glowTexture, []);
+	const halo = useMemo(() => new THREE.SpriteMaterial({map: tex, color: '#ffb35c', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}), [tex]);
+	const pool = useMemo(
+		() => new THREE.MeshBasicMaterial({map: tex, color: '#ff9a48', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -4}),
+		[tex],
+	);
+	halo.opacity = 0.75 + 0.08 * Math.sin(t * 9.1) * Math.sin(t * 5.3);
+	return (
+		<group>
+			{STREET_LAMPS.map((l, i) => {
+				const c = lampLantern(l);
+				return (
+					<group key={i}>
+						<sprite material={halo} position={c} scale={2.3} />
+						<mesh material={pool} position={[c.x, townGround(c.x, c.z) + 0.04, c.z]} rotation={[-Math.PI / 2, 0, 0]}>
+							<planeGeometry args={[5.5, 5.5]} />
+						</mesh>
+					</group>
+				);
+			})}
+		</group>
+	);
+};
+
 // ------------------------------------------------------------------ сцена
 export const Town: React.FC<{t: number; assets: WarAssets; state: TownState; cam: THREE.Vector3}> = ({t, assets, state, cam}) => {
 	const geo = useMemo(() => buildTown().build(assets.atlas), [assets.atlas]);
@@ -348,7 +390,7 @@ export const Town: React.FC<{t: number; assets: WarAssets; state: TownState; cam
 		() =>
 			propGeometry(
 				[
-					{a: [-0.19, -0.22, -0.19], b: [0.19, 0.2, 0.19], tex: 'lantern', glow: true},
+					{a: [-0.19, -0.22, -0.19], b: [0.19, 0.2, 0.19], tex: {top: 'lantern_top', side: 'lantern_side', bottom: 'lantern_top'}, glow: true},
 					{a: [-0.03, 0.2, -0.03], b: [0.03, 1.8, 0.03], tex: 'blackstone'},
 				],
 				assets.atlas,
@@ -408,6 +450,7 @@ export const Town: React.FC<{t: number; assets: WarAssets; state: TownState; cam
 			{LIGHTS.map((l, i) => (
 				<pointLight key={l.id} position={l.p} color={l.color} intensity={on(l.id) ? l.i * (l.id.startsWith('bar') || l.id === 'street' ? flick(i) : 1) : 0} distance={l.d} decay={1.5} />
 			))}
+			<StreetGlow t={t} />
 			{/* камин */}
 			<group position={SPOTS.fire}>
 				{[0, Math.PI / 2].map((r) => (
@@ -447,12 +490,13 @@ export const Town: React.FC<{t: number; assets: WarAssets; state: TownState; cam
 				<mesh geometry={plateGeo} material={mat} />
 				{(
 					[
-						['bread', -0.18, -0.05, 0.4],
-						['apple', 0.2, 0.08, -0.3],
-						['baked_potato', 0.05, -0.15, 1.2],
+						// не внахлёст и на разной высоте: плоские спрайты не мерцают друг в друге
+						['bread', -0.2, -0.02, 0.4, 0.07],
+						['apple', 0.24, 0.13, -0.3, 0.095],
+						['baked_potato', 0.17, -0.17, 1.2, 0.12],
 					] as const
-				).map(([f, x, z, r]) => (
-					<mesh key={f} geometry={assets.food[f].geo} material={itemMat} position={[x, 0.07, z]} rotation={[-Math.PI / 2, 0, r]} scale={K * 0.9} />
+				).map(([f, x, z, r, y]) => (
+					<mesh key={f} geometry={assets.food[f].geo} material={itemMat} position={[x, y, z]} rotation={[-Math.PI / 2, 0, r]} scale={K * 0.62} />
 				))}
 			</group>
 			{/* кружки на столе героев */}

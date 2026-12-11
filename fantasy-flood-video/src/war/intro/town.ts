@@ -92,9 +92,37 @@ const house = (w: VoxelWorld, o: HouseOpt) => {
 	}
 };
 
-const lampPost = (w: VoxelWorld, x: number, z: number) => {
-	for (let y = 0; y < 3; y++) w.set(x, y, z, 'darklog');
-	w.set(x, 3, z, 'lantern');
+// Уличные фонари: тонкий чёрный столб на каменном основании, кронштейн к середине
+// улицы и фонарь на цепи (центр столба x, z; d — куда смотрит кронштейн по z)
+export type StreetLamp = {x: number; z: number; d: 1 | -1};
+export const STREET_LAMPS: StreetLamp[] = [
+	...[-34, -20, 15, 30].flatMap((x): StreetLamp[] => [
+		{x: x + 0.5, z: -2.5, d: 1},
+		{x: x + 4.5, z: 3.5, d: -1},
+	]),
+	{x: 4.5, z: -2.5, d: 1},
+];
+const LAMP_ARM = 0.7;
+// середина фонаря (для света и ореола)
+export const lampLantern = (l: StreetLamp) => new THREE.Vector3(l.x, 3.35, l.z + l.d * LAMP_ARM);
+const lampBoxes = (l: StreetLamp): PropBox[] => {
+	const {x, z, d} = l;
+	const c = lampLantern(l);
+	const sq = (r: number, y0: number, y1: number, tex: TexName, cx = x, cz = z, glow = false) => box([cx - r, y0, cz - r], [cx + r, y1, cz + r], tex, glow);
+	const [za, zb] = d > 0 ? [z, z + LAMP_ARM + 0.06] : [z - LAMP_ARM - 0.06, z];
+	return [
+		sq(0.3, 0, 0.5, 'stone_bricks'),
+		sq(0.22, 0.5, 0.62, 'polished_blackstone_bricks'),
+		sq(0.09, 0.62, 4.25, 'blackstone'),
+		sq(0.14, 4.25, 4.38, 'blackstone'),
+		// кронштейн и подкос
+		box([x - 0.05, 4.0, za], [x + 0.05, 4.1, zb], 'blackstone'),
+		box([x - 0.04, 3.72, d > 0 ? z : z - 0.3], [x + 0.04, 3.78, d > 0 ? z + 0.3 : z], 'blackstone'),
+		// цепь, крышка, сам фонарь (светится)
+		sq(0.03, 3.62, 4.0, 'blackstone', c.x, c.z),
+		sq(0.13, 3.56, 3.62, 'blackstone', c.x, c.z),
+		box([c.x - 0.19, 3.14, c.z - 0.19], [c.x + 0.19, 3.56, c.z + 0.19], {top: 'lantern_top', side: 'lantern_side', bottom: 'lantern_top'}, true),
+	];
 };
 
 export const buildTown = () => {
@@ -278,13 +306,6 @@ export const buildTown = () => {
 		for (let y = 0; y < 3; y++) w.set(mid, y, front, y === 0 ? 'doorbot' : 'doortop');
 	});
 
-	// фонари вдоль улицы
-	for (const x of [-34, -20, 15, 30]) {
-		lampPost(w, x, -3);
-		lampPost(w, x + 4, 3);
-	}
-	lampPost(w, 4, -3);
-
 	// ели на холмах и по краям
 	const CELL = 6;
 	for (let cx = Math.floor(E.x0 / CELL); cx < E.x1 / CELL; cx++)
@@ -406,6 +427,8 @@ export const buildProps = (): PropBox[] => {
 	out.push(box([-6.3, 1.0, -14.25], [7.3, 1.14, -12.7], 'dark_oak_planks'));
 	// ковёр у входа
 	out.push(box([-2.5, 0, -6.6], [2.5, 0.06, -4.05], F('red_wool')));
+	// фонари вдоль улицы
+	for (const l of STREET_LAMPS) out.push(...lampBoxes(l));
 	return out;
 };
 
@@ -428,5 +451,6 @@ export const LIGHTS: Glow[] = [
 	{id: 'me_moon', p: new THREE.Vector3(-27.6, 2.7, 11.4), color: '#9db8ff', i: 5, d: 8},
 	{id: 'zako_lamp', p: new THREE.Vector3(21.5, 3.2, 8.0), color: '#ffcf8a', i: 2.5, d: 8},
 	{id: 'dead_lamp', p: new THREE.Vector3(-28.5, 2.4, -9.9), color: '#ffb35a', i: 6, d: 8},
-	{id: 'street', p: SPOTS.neforCall.clone().add(new THREE.Vector3(0.5, 3.4, -2.5)), color: '#ffb46a', i: 8, d: 12},
+	// фонарь у бара, под которым звонит Нефор
+	{id: 'street', p: lampLantern(STREET_LAMPS[STREET_LAMPS.length - 1]).add(new THREE.Vector3(0, -0.15, 0)), color: '#ffb46a', i: 8, d: 12},
 ];

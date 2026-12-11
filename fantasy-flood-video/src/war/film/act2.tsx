@@ -1,4 +1,4 @@
-import {BOW_AIM, BOW_DOWN, CHOP, CROUCH, DODGE, GUARD_HEAVY, HURT, LAND, LAUNCH, MACE_SLAM, MACE_UP, RECOIL, SPEAR_THROW, SPEAR_WIND, THROW_DOWN, THROW_UP, TUCK, WIND_O} from '../anim';
+import {BOW_AIM, BOW_DOWN, RUN_A, CHOP, CROUCH, DODGE, GUARD_HEAVY, HURT, LAND, LAUNCH, MACE_SLAM, MACE_UP, RECOIL, SPEAR_THROW, SPEAR_WIND, THROW_DOWN, THROW_UP, TUCK, WIND_O} from '../anim';
 import {MUSIC} from '../clock';
 import {maceJump} from '../moves';
 import {mixP, type FPose} from '../rig';
@@ -7,7 +7,7 @@ import {FUNTIME, PLAYERS} from '../roster';
 import {chestAt, shieldFace} from '../stage';
 import {LOGO_HIT} from '../Shrine';
 import {CLASH_F, Stage, faceTo, v3, type Puppet} from './kit';
-import {HW_ORDER, NORTH, SOUTH, WALK_A, WALK_B, WAR, actor, advance, background, cam, chase, cuts, fixed, fn, guardArms, pair, skirmish, whiteFlash} from './common';
+import {HW_ORDER, NORTH, SOUTH, WAR, actor, background, cam, chase, cuts, fixed, fn, gait, gaitSteps, guardArms, marchInPlace, pair, skirmish, whiteFlash} from './common';
 import type {Bolt, Flight} from './fx';
 import {scene, type SceneDef} from './scene';
 
@@ -43,19 +43,25 @@ const sCharge = (() => {
 	// тайминг бега: марш на месте под бит, трусцой, спринт, прыжок
 	const M0 = 0.2423 + BEAT * 2;
 	const M1 = 13.0;
-	const J1 = 20.0;
 	const S1 = 26.6;
 	const TJ = 26.75;
 	const TH = DROP + 0.32; // сшибка в воздухе — в слоу-мо сразу после дропа
 	const ADV = 0.6;
-	const march = 0.12 * (M1 - M0);
-	const jog = 1.0 * (J1 - M1);
-	const vS = ((FT_Z - HW_Z - 2.5) / 2 - march - jog - ADV) / (S1 - J1);
+	// разгон без проскальзывания: шагом, потом бегом, в конце — спринт; скорость растёт
+	// плавно (v0 → v1), путь до прыжка ровно такой, чтобы сшибка была на прежнем месте
+	const D = (FT_Z - HW_Z - 2.5) / 2 - ADV;
+	const V0 = 0.75;
+	const V1 = 5.2;
+	const PW = (V1 - V0) / (D / (S1 - M1) - V0) - 1;
+	const dist = (t: number) => {
+		const u = Math.min(1, Math.max(0, (t - M1) / (S1 - M1)));
+		return (S1 - M1) * (V0 * u + ((V1 - V0) * Math.pow(u, PW + 1)) / (PW + 1));
+	};
+	const steps = gaitSteps(M1, S1, dist);
 	const run = (p: Puppet) => {
 		const g = p.guard;
-		advance(p, M0, M1, 0.12, BEAT, g, [WALK_A, WALK_B]);
-		advance(p, M1, J1, 1.0, BEAT / 2, g);
-		advance(p, J1, S1, vS, 0.19, g);
+		marchInPlace(p, M0, M1, BEAT, g);
+		gait(p, M1, S1, dist, g);
 	};
 	const leap = (p: Puppet) => {
 		const g = p.guard;
@@ -85,7 +91,9 @@ const sCharge = (() => {
 		const x = -13 + i * 2.0;
 		ft[id] = st.add(id, v3(x, 0, FT_Z + 2.6), NORTH);
 		run(ft[id]);
-		ft[id].key(S1 + 0.5, ft[id].guard);
+		// задний ряд тормозит за два шага
+		ft[id].step(0.55).key(S1 + 0.2, {...RUN_A, lRf: 0.45, lLf: -0.35, kR: 0.3, kL: 0.7, lean: 0.05}, 'out');
+		ft[id].step(0.2).key(S1 + 0.55, ft[id].guard, 'io');
 	});
 	// SMYRF остаётся у постамента и стреляет поверх своих
 	const sm_ = hw.smyrf;
@@ -111,8 +119,12 @@ const sCharge = (() => {
 		st.sound(t, `step/snow${(i % 4) + 1}`, 0.55);
 		if (i % 2 === 0) st.sound(t + 0.02, `item/armor/equip_netherite${(i % 4) + 1}`, 0.22);
 	}
-	for (let t = M1, i = 0; t < J1; t += BEAT / 2, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.45);
-	for (let t = J1, i = 0; t < S1; t += 0.19 / 2, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.4);
+	// шаги армии: на каждую постановку стопы, чуть вразнобой — топот строя
+	steps.forEach((t, i) => {
+		st.sound(t, `step/snow${(i % 4) + 1}`, 0.5);
+		st.sound(t + 0.045, `step/snow${((i + 2) % 4) + 1}`, 0.3, 0.9);
+		if (i % 3 === 0) st.sound(t + 0.02, `item/armor/equip_netherite${(i % 4) + 1}`, 0.14);
+	});
 	st.sound(16.2, 'item/goat_horn/call5', 0.6);
 	st.sound(17.6, 'random/bow', 0.8);
 	st.sound(TJ, 'entity/player/attack/sweep1', 0.7);
@@ -297,7 +309,8 @@ const sDrev = (() => {
 	const plAt = chestAt(pl.a, TB);
 	const shots = cuts(b, LEN, [
 		[0, pair(dr.a, pl.a, {from: [-0.3, -3.7, 0.2], to: [0.4, -3.3, 0.25], fov: 42})],
-		[1.75, actor(dr.a, [1.6, -1.2, -0.05], [1.45, -1.1, 0], 40, 'chest')],
+		// сбоку и поодаль: камера не упирается в Плэйда, трезубцы целиком в кадре
+		[1.75, actor(dr.a, [1.0, -2.6, 0.15], [0.85, -2.35, 0.1], 42, 'chest')],
 		[TT, fixed(plAt.clone().add(v3(3.2, 0.2, -2.8)), plAt.clone().add(v3(3.0, 0.25, -2.6)), plAt.clone().add(v3(0, -0.2, -1.6)), plAt.clone().add(v3(0, 0, -0.4)), 48)],
 		[3.12, fixed(plAt.clone().add(v3(7.5, 1.4, -7)), plAt.clone().add(v3(7.8, 1.6, -7.6)), plAt.clone().add(v3(0, 3.5, 0)), plAt.clone().add(v3(0, 2.2, 0)), 52)],
 		[4.2, pair(dr.a, pl.a, {from: [-3.5, -1.9, 0.6], to: [-3.3, -1.7, 0.55], lookK: 0.45, fov: 44})],

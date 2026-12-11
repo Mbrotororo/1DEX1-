@@ -11,9 +11,10 @@ import {SPOTS} from './town';
 
 const N = Math.PI; // лицом на север (-z)
 
-// мелодия звонка нотным блоком: три ноты вверх, пауза
-export const ringtone = (st: Stage, t0: number, t1: number, v = 0.7) => {
-	for (let t = t0; t < t1; t += 1.35) [1.0, 1.26, 1.5, 1.26].forEach((p, i) => t + i * 0.17 < t1 && st.sound(t + i * 0.17, 'note/pling', v, p));
+// звонок мобильного: настоящая запись (Freesound «Cellphone ringing», jourblue, CC0),
+// одна трель 1.86 с, пауза; на ответе трель обрывается вместе со сценой
+export const ringtone = (st: Stage, t0: number, t1: number, v = 0.55) => {
+	for (let t = t0; t < t1 - 0.4; t += 3.0) st.sound(t, 'phone/ring', v);
 };
 const eat = (st: Stage, t: number, i: number) => st.sound(t, `random/eat${(i % 3) + 1}`, 0.75);
 

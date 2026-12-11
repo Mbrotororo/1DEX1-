@@ -290,6 +290,12 @@ const sTotem = (() => {
 	// тотем бессмертия: вспышка, золото-зелёный вихрь, встаёт и берёт булаву
 	const TT = 6.3;
 	ak.a.drop = {t: 4.9, until: 7.7};
+	// тотем в левой руке: лёжа сжимает его, на вспышке он рассыпается прямо в кулаке
+	ak.a.swaps = [
+		{t: 4.85, left: 'totem'},
+		{t: TT + 0.06, left: null},
+	];
+	const handL = (t: number) => v3(0, 0, 0).applyMatrix4(matsAt(ak.a, t).handL);
 	ak.hold(TT)
 		.key(TT + 0.3, TOTEM_RISE, 'out')
 		.key(7.1, KNEEL, 'io')
@@ -299,21 +305,23 @@ const sTotem = (() => {
 		.key(6.6, {...me.guard, lean: me.guard.lean - 0.1});
 	st.slow(TT - 0.1, 0.7, 0.2);
 	st.burst(() => [
-		{t: TT, pos: chestAt(ak.a, TT), dir: v3(0, 1, 0), kind: 'totem', power: 2.0, seed: 1401},
+		{t: TT, pos: handL(TT), dir: v3(0, 1, 0), kind: 'totem', power: 2.0, seed: 1401},
 		{t: TT + 0.25, pos: chestAt(ak.a, TT + 0.25), dir: v3(0, 1, 0), kind: 'totem', power: 1.4, seed: 1402},
 	]);
 	st.sound(TT, 'item/totem/use_totem', 1);
 	st.sound(TT + 0.05, 'random/levelup', 0.35, 0.8);
 	st.sound(7.7, 'item/armor/equip_netherite3', 0.6);
 	const b = st.build(LEN);
-	const c0 = chestAt(ak.a, TT);
-	const totem: Flight = {kind: 'totem', t0: TT, t1: TT + 0.75, from: c0.clone().add(v3(0, 0.3, 0)), to: c0.clone().add(v3(0, 2.2, 0)), stay: 0.35};
+	const h0 = handL(TT);
+	const h1 = handL(TT + 0.3);
+	const totem: Flight = {kind: 'totem', t0: TT, t1: TT + 0.6, from: h0.clone().add(v3(0, 0.12, 0)), to: h1.clone().add(v3(0, 0.8, 0)), stay: 0.25};
 	const shots = cuts(b, LEN, [
 		[0, pair(me.a, ak.a, {from: [-0.3, -3.4, -0.3], to: [0.3, -3.1, -0.25], fov: 42})],
 		[1.9, pair(me.a, ak.a, {from: [3.3, 1.6, 0.6], to: [3.1, 1.7, 0.55], lookK: 0.25, fov: 36})],
 		[3.6, pair(me.a, ak.a, {from: [-0.8, 2.5, -0.8], to: [0.6, 2.4, -0.8], fov: 44})],
 		[4.6, pair(me.a, ak.a, {from: [0.4, -2.8, -0.6], to: [0.7, -3.2, -0.4], fov: 42})],
-		[TT - 0.2, fixed(c0.clone().add(v3(2.4, 0.9, 1.6)), c0.clone().add(v3(2.1, 1.0, 1.3)), c0.clone().add(v3(0, 1.2, 0)), c0.clone().add(v3(0, 1.4, 0)), 44)],
+		// спереди-слева: видно кулак с тотемом и как Аквыч поднимается
+		[TT - 0.2, fixed(v3(-2.3, 0.95, -6.7), v3(-2.15, 1.05, -6.5), h0.clone().add(v3(0.2, 0.3, -0.1)), h1.clone().add(v3(0.3, 0.1, 0)), 46)],
 		[8.2, actor(ak.a, [1.7, -1.6, -0.9], [1.5, -1.5, -0.8], 40)],
 	]);
 	return scene('totem', LEN, b, {shots, mood: (t) => WAR(t), flights: [totem]});
@@ -322,7 +330,8 @@ const sTotem = (() => {
 // ------------------------------------------------------------------ 4. Булава сверху: 1DEX1 сбит, меч в снегу (3:45–3:55)
 const sSlam = (() => {
 	const st = new Stage();
-	const LEN = 10;
+	// последний план (1DEX1 лежит) — короткий: 3.6 с отданы падению Нефора в следующей сцене
+	const LEN = 6.4;
 	const me = st.add('me', ME_AT, SOUTH);
 	const ak = st.add('akvych', AK_AT, NORTH, GUARD_HEAVY);
 	breathe(me, 0, 1.2, 2);
@@ -417,7 +426,7 @@ const POV_PLAN: PovPlan = {
 };
 const sPov = (() => {
 	const st = new Stage();
-	const LEN = 13;
+	const LEN = 16.6;
 	const me = st.add('me', LIE_AT, SOUTH, LIE);
 	me.a.swaps = [{t: -10, right: null}];
 	// меч лежит в снегу справа: не дотянуться (держатель невидим)
@@ -461,10 +470,18 @@ const sPov = (() => {
 		nef.key(t, i % 2 ? {...nef.guard, lRf: -0.7, kR: 1.2, lLf: 0.9, kL: 0.3, lean: 0.35} : {...nef.guard, lRf: 0.9, kR: 0.3, lLf: -0.7, kL: 1.2, lean: 0.35}, 'lin');
 	nef.key(4.35, nef.guard).key(4.55, {...WIND_O, hp: -0.3}, 'out');
 	nef.hit(4.72);
-	nef.key(4.85, HURT, 'out').key(5.45, KNEEL, 'io').hold(5.9).key(6.6, FALL_SIDE, 'in');
+	// падает долго, в глубоком слоу-мо: на колено, оборачивается к 1DEX1, тянет к нему руку,
+	// слабеет, клонится — и валится набок в снег
+	nef.key(4.85, HURT, 'out').key(5.45, KNEEL, 'io').hold(5.7);
+	nef
+		.key(6.2, {...KNEEL, lean: 0.05, hp: 0.05, aRf: 0.75, aRo: 0.22, eR: 0.15}, 'io')
+		.key(6.5, {...KNEEL, lean: 0.38, hp: 0.45, hr: 0.12, aRf: 0.3, aRo: 0.45, eR: 0.3}, 'io')
+		.key(6.95, FALL_SIDE, 'in');
 	nef.a.drop = {t: 4.8};
 	st.slow(4.62, 0.35, 0.22);
-	st.slow(5.3, 1.0, 0.5);
+	st.slow(5.2, 5.85, 0.3);
+	st.shake(6.95, 0.45, 0.5);
+	st.burst(() => [{t: 6.95, pos: chestAt(nef.a, 6.95).setY(0.08), dir: v3(0, 1, 0), kind: 'smash', power: 0.7, seed: 1602}]);
 	st.shake(4.72, 1.0, 0.5);
 	st.burst(() => [{t: 4.72, pos: chestAt(nef.a, 4.72), dir: v3(0, 0.4, -1), kind: 'armor', power: 1.2, seed: 1601}]);
 	// звук глухой: сердце громко, остальное тихо и ниже
@@ -474,7 +491,8 @@ const sPov = (() => {
 	for (let t = 3.5, i = 0; t < 4.25; t += 0.17, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.25, 0.75);
 	st.sound(4.72, 'item/mace/smash_ground_heavy', 0.45, 0.7);
 	st.sound(4.73, 'entity/player/attack/crit1', 0.3, 0.7);
-	st.sound(6.6, 'damage/fallsmall', 0.3, 0.7);
+	st.sound(6.95, 'damage/fallbig', 0.55, 0.6);
+	st.sound(6.97, 'item/armor/equip_netherite1', 0.3, 0.7);
 	st.sound(9.85, 'ambient/nether/soulsand_valley/wind3', 0.5);
 	const b = st.build(LEN);
 	const F = b.clock.F;
