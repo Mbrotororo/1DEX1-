@@ -72,6 +72,17 @@ export const TREES: [number, number, number][] = [];
 		}
 }
 
+// валуны: x, z, номер (нужны и в начале фильма — объехать)
+export const BOULDERS: [number, number, number][] = [];
+for (let i = 0; i < 70; i++) {
+	const x = Math.floor(EXT.x0 + 10 + hash3(i, 51, 1, 1) * (EXT.x1 - EXT.x0 - 20));
+	const z = Math.floor(EXT.z0 + 10 + hash3(i, 52, 1, 1) * (EXT.z1 - EXT.z0 - 20));
+	const d = fieldDist(x, z);
+	const edge = d === 0 && (x < FIELD.x0 + 6 || x > FIELD.x1 - 6 || z > FIELD.z1 - 6);
+	if (!(d > 0 || edge) || nearRift(x, z) < 12 || nearHouse(HOUSES, x, z) < 3) continue;
+	BOULDERS.push([x, z, i]);
+}
+
 // клетки, которые разлом выжигает (незерак, трещина): до прихода трещины их
 // закрывает «крышка» из снега (Battlefield, mood.scar), x/z/высота верха
 const LID: [number, number, number][] = [];
@@ -114,14 +125,7 @@ const buildWorld = () => {
 	for (const [x, z, r] of TREES) spruce(w, x, groundHeight(x + 0.5, z + 0.5), z, r);
 
 	// валуны по краям поля и на холмах
-	for (let i = 0; i < 70; i++) {
-		const x = Math.floor(EXT.x0 + 10 + hash3(i, 51, 1, 1) * (EXT.x1 - EXT.x0 - 20));
-		const z = Math.floor(EXT.z0 + 10 + hash3(i, 52, 1, 1) * (EXT.z1 - EXT.z0 - 20));
-		const d = fieldDist(x, z);
-		const edge = d === 0 && (x < FIELD.x0 + 6 || x > FIELD.x1 - 6 || z > FIELD.z1 - 6);
-		if (!(d > 0 || edge) || nearRift(x, z) < 12 || nearHouse(HOUSES, x, z) < 3) continue;
-		boulder(w, x, groundHeight(x + 0.5, z + 0.5), z, i);
-	}
+	for (const [x, z, i] of BOULDERS) boulder(w, x, groundHeight(x + 0.5, z + 0.5), z, i);
 
 	shrine(w);
 	placeHouses(w, HOUSES, groundHeight);

@@ -31,9 +31,9 @@ const WAITING: [string, number, number][] = [
 	['vasabi', 7.6, -74.8],
 	['new2', 5.4, -76.0],
 	['drevchik', 4.2, -78.4],
-	['bloodu', 1.0, -65.0],
-	['new4', 3.6, -64.4],
-	['new3', 6.0, -65.2],
+	['bloodu', 3.2, -64.4],
+	['new4', 5.6, -64.8],
+	['new3', 7.4, -64.0],
 ];
 const MEET = v3(9.0, 0, -70.4);
 // приезд: [кто, где встал z, где встал x, когда выехал из-за елей]
@@ -55,6 +55,7 @@ const horseX = (id: string) => (lineX(id) < 0 ? lineX(id) - 6.95 : lineX(id) + 9
 // спуск: с плато на запад вниз, через узкое место между елями (x -6.75, z -55..-51)
 const DESCENT = [v3(-4.5, 0, -66.5), v3(-8.5, 0, -61.5), v3(-8.3, 0, -58), v3(-6.75, 0, -55), v3(-6.75, 0, -50.8), v3(-9.6, 0, -46.5), v3(-10, 0, -40.5), v3(-7, 0, -36.5), v3(-4, 0, -32)];
 const ENTRY = DESCENT[0];
+const PASS = v3(1.5, 0, -68.4); // между валуном (x -2.5..1, z -67..-64) и елями
 const FOOT = DESCENT[DESCENT.length - 1]; // низ склона: отсюда каждый к своему месту
 const STOP_Z = -24.5; // кони встают у края поля
 const TURN_Z = -10.2; // пешком: вдоль постамента до сюда, потом в строй
@@ -126,8 +127,8 @@ const build = () => {
 		} else keys.push([0, s.p.clone()]);
 		// вниз по склону: к началу спуска, по прямой между елями, внизу — к своему месту
 		const tA = T_ENTRY + GAP * k;
-		// из «кармана» на севере — сперва на юг из-под елей, потом к спуску
-		const out = s.p.z < -73 ? [v3(3.6, 0, -71.2)] : [];
+		// из «кармана» на севере — сперва на юг из-под елей; все — севернее валуна у края плато, потом к спуску
+		const out = [...(s.p.z < -73 ? [v3(3.6, 0, -71.2)] : []), PASS];
 		const toEntry = [s.p, ...out, ENTRY].reduce((d, q, i, arr) => (i ? d + arr[i - 1].distanceTo(q) : 0), 0);
 		const dep = tA - 0.45 - toEntry / GALLOP;
 		const hx = horseX(id);
@@ -135,7 +136,10 @@ const build = () => {
 		const route = side < 0 ? [v3(-6, 0, -27.8), v3(hx, 0, -26.8), v3(hx, 0, STOP_Z)] : [v3(6, 0, -28), v3(hx, 0, -26.8), v3(hx, 0, STOP_Z)];
 		const speeds = [7.5, 6.5, 3.2];
 		keys.push([dep, s.p.clone()]);
-		out.forEach((q) => keys.push([tA - q.distanceTo(ENTRY) / GALLOP, q]));
+		out.forEach((q, i) => {
+			const rest = [q, ...out.slice(i + 1), ENTRY].reduce((d, r, j, arr) => (j ? d + arr[j - 1].distanceTo(r) : 0), 0);
+			keys.push([tA - rest / GALLOP, q]);
+		});
 		keys.push([tA, ENTRY.clone()]);
 		let t = tA;
 		DESCENT.slice(1).forEach((q, i) => {
@@ -264,8 +268,8 @@ const sGather = (() => {
 const sRide = (() => {
 	const [off, end] = WIN.ride;
 	const b = windowOf(C.b, off, end - off);
-	const camLow = v3(-9.5, G(-9.5, -64.5) + 2.2, -64.5);
-	const camGap = v3(-3.0, G(-3, -47.5) + 3.2, -47.5);
+	const camLow = v3(-9.5, G(-9.5, -68) + 2.4, -68);
+	const camGap = v3(-13, G(-13, -47.5) + 3.0, -47.5);
 	const shots = cuts(b, end - off, [
 		// низко у начала спуска: колонна проносится мимо и уходит вниз
 		[20, fn((s) => cam(camLow, atHorse('me', s), 44))],
