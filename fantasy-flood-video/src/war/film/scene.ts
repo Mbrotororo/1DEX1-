@@ -11,7 +11,7 @@ import type {WarAssets} from '../assets';
 import type {Stage} from './kit';
 import type {Bolt, Flight} from './fx';
 import type {Mount} from '../intro/horse';
-import type {TownState} from '../intro/Town';
+import type {TownState} from '../intro/TownView';
 
 // Сцена фильма: длина во времени фильма, часы со слоу-мо, актёры, искры,
 // звуки (уже во времени фильма от начала сцены), планы камеры и настроение.

@@ -2,7 +2,7 @@ import {headAt} from '../stage';
 import {Stage, v3, type Puppet} from '../film/kit';
 import {NIGHT, cam, cuts, fixed, fn} from '../film/common';
 import {lerp, scene, type SceneDef} from '../film/scene';
-import type {TownState} from './Town';
+import type {TownState} from './TownView';
 import {BED_SIT, BITE, EAR, PLATE, SIT, SIT_DESK, SLEEP, atEar, talk} from './kit';
 import {SPOTS} from './town';
 
