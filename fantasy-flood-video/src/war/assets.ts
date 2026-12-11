@@ -127,7 +127,11 @@ export const useWarAssets = (extra: FighterDef[] = NO_EXTRA) => {
 				imageWeapons.forEach((w, i) => (items[w] = buildItem(artFromImage(weaponImgs[i]), WEAPONS[w].length, WEAPONS[w].grip, WEAPONS[w].thick)));
 				items.mace = sprite('mace');
 				items.netherite_sword = sprite('netherite_sword');
+				// у ванильного топора лезвие на картинке с другой стороны рукояти, чем
+				// у топоров из тир-листа: разворачиваем вокруг рукояти, чтобы лезвие
+				// смотрело вперёд, по ходу удара
 				items.netherite_axe = sprite('netherite_axe');
+				items.netherite_axe.geo.rotateY(Math.PI);
 				items.bow = sprite('bow');
 				const tridentTex = imageTexture(mc.trident, true);
 				items.trident = tridentModel(tridentTex);
