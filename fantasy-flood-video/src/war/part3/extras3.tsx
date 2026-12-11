@@ -79,35 +79,58 @@ const Pc3: React.FC<{t: number; k: number; crown: number; assets: WarAssets}> = 
 };
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+// Колокол как в игре: золотой колокол (текстура entity/bell/bell_body, развёртка
+// модели игры) под перекладиной из тёмного дуба между двумя каменными столбами.
+// Размер — вдвое больше игрового, чтобы читался рядом с бойцами.
+const BELL_PX = 0.11; // метров на пиксель модели
+// коробка с развёрткой, как у моделей сущностей Minecraft (текстура 32×32)
+const mcBox = (w: number, h: number, d: number, u0: number, v0: number, tw = 32, th = 32) => {
+	const g = new THREE.BoxGeometry(w * BELL_PX, h * BELL_PX, d * BELL_PX);
+	// порядок граней BoxGeometry: +x, −x, +y, −y, +z, −z
+	const rects: [number, number, number, number][] = [
+		[u0 + d + w, v0 + d, u0 + 2 * d + w, v0 + d + h],
+		[u0, v0 + d, u0 + d, v0 + d + h],
+		[u0 + d, v0, u0 + d + w, v0 + d],
+		[u0 + d + w, v0, u0 + d + 2 * w, v0 + d],
+		[u0 + 2 * d + w, v0 + d, u0 + 2 * d + 2 * w, v0 + d + h],
+		[u0 + d, v0 + d, u0 + d + w, v0 + d + h],
+	];
+	const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+	rects.forEach(([a, b, c, e], f) => {
+		for (let k = 0; k < 4; k++) {
+			const ix = k % 2;
+			const iy = Math.floor(k / 2);
+			uv.setXY(f * 4 + k, (ix ? c : a) / tw, 1 - (iy ? e : b) / th);
+		}
+	});
+	uv.needsUpdate = true;
+	return g;
+};
+const BELL_BODY = mcBox(6, 7, 6, 0, 0);
+const BELL_LIP = mcBox(8, 2, 8, 0, 13);
+const POST = new THREE.BoxGeometry(0.34, 0.63, 0.6);
 const Bell3: React.FC<{t: number; rings: number[]}> = ({t, rings}) => {
 	const tx = p3tex();
 	const mats = useMemo(() => {
-		const m = (k: 'block/spruce_log' | 'block/stone_bricks', c: string) => (tx ? new THREE.MeshLambertMaterial({map: tx[k]}) : new THREE.MeshLambertMaterial({color: c}));
-		return {
-			log: m('block/spruce_log', '#4a3322'),
-			stone: m('block/stone_bricks', '#8a8b8f'),
-			bell: new THREE.MeshLambertMaterial({color: '#e8b830', emissive: '#4a3000'}),
-			lip: new THREE.MeshLambertMaterial({color: '#c99420', emissive: '#3a2400'}),
-		};
+		const m = (k: 'block/stone' | 'block/dark_oak_planks', c: string) => (tx ? new THREE.MeshLambertMaterial({map: tx[k]}) : new THREE.MeshLambertMaterial({color: c}));
+		const bell = tx ? new THREE.MeshLambertMaterial({map: tx['entity/bell_body'], color: '#d8d0c0', emissive: '#140e00'}) : new THREE.MeshLambertMaterial({color: '#e8b830', emissive: '#4a3000'});
+		return {stone: m('block/stone', '#8a8b8f'), bar: m('block/dark_oak_planks', '#3d2a1a'), bell};
 	}, [tx]);
 	// качается после удара, затухая
 	let sw = 0;
-	for (const r of rings) if (t >= r) sw += 0.5 * Math.exp(-(t - r) * 1.6) * Math.sin((t - r) * 9);
+	for (const r of rings) if (t >= r) sw += 0.45 * Math.exp(-(t - r) * 1.4) * Math.sin((t - r) * 8);
 	const {x, z} = BELL;
+	const top = 3.15;
 	return (
 		<group position={[x, 0, z]}>
-			{[-1.5, 1.5].map((dx) => (
-				<group key={dx}>
-					<mesh material={mats.stone} geometry={box(1, 1, 1)} position={[dx, 0.5, 0]} />
-					<mesh material={mats.log} geometry={box(0.5, 2.6, 0.5)} position={[dx, 2.3, 0]} />
-				</group>
-			))}
-			<mesh material={mats.log} geometry={box(3.6, 0.4, 0.4)} position={[0, 3.55, 0]} />
-			<group position={[0, 3.35, 0]} rotation={[sw, 0, 0]}>
-				<mesh material={mats.bell} geometry={box(0.75, 0.9, 0.75)} position={[0, -0.55, 0]} />
-				<mesh material={mats.lip} geometry={box(1.0, 0.25, 1.0)} position={[0, -1.1, 0]} />
+			{/* столбы сложены из кусков по 0.6 м — текстура камня не растягивается */}
+			{[-1.0, 1.0].map((dx) => [0, 1, 2, 3, 4].map((i) => <mesh key={`${dx}-${i}`} material={mats.stone} geometry={POST} position={[dx, 0.315 + i * 0.63, 0]} />))}
+			<mesh material={mats.bar} geometry={box(1.66, 0.26, 0.26)} position={[0, top - 0.25, 0]} />
+			<group position={[0, top - 0.38, 0]} rotation={[sw, 0, 0]}>
+				<mesh material={mats.bell} geometry={BELL_BODY} position={[0, -3.5 * BELL_PX, 0]} />
+				<mesh material={mats.bell} geometry={BELL_LIP} position={[0, -8 * BELL_PX, 0]} />
 			</group>
-			<pointLight position={[0, 2.4, 1.2]} color="#ffd88a" intensity={1.5} distance={4} decay={1.5} />
+			<pointLight position={[0, 2.0, 1.2]} color="#ffd88a" intensity={1.2} distance={4} decay={1.5} />
 		</group>
 	);
 };

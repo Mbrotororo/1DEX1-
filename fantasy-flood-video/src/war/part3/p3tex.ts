@@ -22,6 +22,8 @@ const FILES = [
 	'block/crying_obsidian',
 	'block/spruce_log',
 	'block/stone_bricks',
+	'block/stone',
+	'block/dark_oak_planks',
 	'entity/bell_body',
 ] as const;
 export type P3TexName = (typeof FILES)[number];
