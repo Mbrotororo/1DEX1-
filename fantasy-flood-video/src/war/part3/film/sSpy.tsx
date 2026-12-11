@@ -2,13 +2,14 @@ import {BOW_AIM, BOW_DOWN} from '../../anim';
 import {cam, cuts, fixed, fn} from '../../film/common';
 import {faceTo, v3, type Puppet} from '../../film/kit';
 import {scene, sm} from '../../film/scene';
-import {DAY, walkPath} from '../../part2/common';
+import {DAY} from '../../part2/common';
 import {headAt} from '../../stage';
 import {calmActor, calmPair, smooth} from '../calm';
 import {RIFT3} from '../extras3';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {GATE, PC3} from '../world3';
-import {BL3, CALM3, HWS, ME3, NORTH, SOUTH} from './common3';
+import {BL3, CALM3, HWS, ME3, NORTH, SOUTH, walk3} from './common3';
 
 // 6. Шпион (3:20–3:50). 1DEX1 один подходит к воротам спавна — его послал
 // Кислота. Свои узнают его и опускают оружие: про предательство они не знают.
@@ -27,6 +28,7 @@ const SKY = 25.8; // Bloodu целится в небо
 
 export const sSpy = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(false);
 	const ME_STOP = v3(0.3, 0, GATE.z - 3.0);
 	const me = st.add(ME3, v3(0.5, 0, -73), 0, CALM3);
 	me.a.blood = [{t: 0, level: 0.25}];
@@ -36,7 +38,7 @@ export const sSpy = (() => {
 	bl.a.blood = [{t: 0, level: 0.45}];
 
 	// ---- 1DEX1 идёт по тропе к воротам
-	walkPath(me, 0.3, [[STOP, ME_STOP]], {arms: CALM3, face: SOUTH});
+	walk3(me, 0.3, [[STOP, ME_STOP]], {arms: CALM3, face: SOUTH});
 	for (let t = 0.6, i = 0; t < STOP; t += 0.36, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.35);
 	st.watch(me, 4.0, v3(0, 2.0, GATE.z + 2));
 	st.watch(me, 11.0, bl);
@@ -70,7 +72,7 @@ export const sSpy = (() => {
 	}
 
 	// ---- Bloodu проходит вперёд и целится в лицо
-	walkPath(bl, 8.6, [[11.6, BL_STOP]], {arms: CALM3, face: NORTH});
+	walk3(bl, 8.6, [[11.6, BL_STOP]], {arms: CALM3, face: NORTH});
 	for (let t = 8.8, i = 0; t < 11.6; t += 0.34, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.4);
 	st.face(bl, 9.0, me);
 	bl.hold(11.8)

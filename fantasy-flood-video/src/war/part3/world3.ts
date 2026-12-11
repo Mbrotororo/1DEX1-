@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {vnoise} from '../../dance/Spawn';
+import {hash3} from '../../lib/rng';
 
 // Третья часть: что добавлено к спавну HolyWorld (Spawn3) — места и рельеф.
 // Площадь вокруг (0, 0, 0), север — −z.
@@ -58,6 +59,24 @@ export const groundY3 = (x: number, z: number, crater = false) => {
 
 // вершина: кольцо обсидиана и якорь в центре
 export const RING = {r0: 3.6, r1: 4.6};
+
+// Высота, на которой стоят ноги: верх блока под точкой — ровно, без сглаживания
+// между блоками (на вершине кольцо обсидиана — целый блок над снегом).
+export const blockY3 = (x: number, z: number, crater = false) => {
+	const cx = Math.floor(x);
+	const cz = Math.floor(z);
+	const top = columnTop(cx, cz, crater);
+	if (top <= 0) return top;
+	const d = Math.hypot(cx + 0.5 - HILL.x, cz + 0.5 - HILL.z);
+	const f = Math.floor(hillH(cx + 0.5, cz + 0.5, crater));
+	if (!crater && d >= RING.r0 && d <= RING.r1) return f + 1;
+	// в воронке снег выжжен местами (как в Spawn3)
+	if (crater && d < CRATER.r + 1 && hash3(cx, 1, cz, 73) >= 0.35) return f;
+	return top;
+};
+// как хитбокс в Minecraft: стоит на самом высоком блоке под ступнями, а не под одной точкой
+export const footY3 = (x: number, z: number, crater = false, r = 0.25) =>
+	Math.max(blockY3(x, z, crater), blockY3(x - r, z - r, crater), blockY3(x + r, z - r, crater), blockY3(x - r, z + r, crater), blockY3(x + r, z + r, crater));
 export const ANCHOR_BLOCK: [number, number, number] = [HILL.x, Math.floor(hillH(HILL.x + 0.5, HILL.z + 0.5)), HILL.z];
 export const ANCHOR_AT = new THREE.Vector3(HILL.x + 0.5, ANCHOR_BLOCK[1] + 0.5, HILL.z + 0.5); // центр блока якоря
 export const HILL_TOP = new THREE.Vector3(HILL.x + 0.5, columnTop(HILL.x, HILL.z), HILL.z + 0.5);
@@ -66,7 +85,7 @@ export const SLOPE_DIR = new THREE.Vector3(HILL.x - 26, 0, HILL.z + 22).normaliz
 export const slopeAt = (k: number, side = 0) => {
 	const foot = new THREE.Vector3(HILL.x, 0, HILL.z).addScaledVector(SLOPE_DIR, -HILL.r);
 	const p = foot.addScaledVector(SLOPE_DIR, (HILL.r - HILL.flat * 0.4) * k).add(new THREE.Vector3(-SLOPE_DIR.z, 0, SLOPE_DIR.x).multiplyScalar(side));
-	p.y = groundY3(p.x, p.z);
+	p.y = footY3(p.x, p.z);
 	return p;
 };
 

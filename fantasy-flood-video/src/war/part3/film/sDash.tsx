@@ -7,8 +7,9 @@ import type {Flight} from '../../film/fx';
 import type {PovPlan} from '../../film/pov';
 import {scene, type FxProps} from '../../film/scene';
 import {DAY} from '../../part2/common';
-import {chestAt, headAt} from '../../stage';
+import {chestAt, headAt, placeAt, type Actor} from '../../stage';
 import {calmActor, calmPair, smooth} from '../calm';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {ANCHOR_AT, HILL_TOP, SLOPE_DIR, slopeAt} from '../world3';
 import {MEMORY, excerpt} from './p3kit';
@@ -42,7 +43,10 @@ const WPS: [number, THREE.Vector3][] = [
 	[T0 + 10.1, slopeAt(0.4)],
 	[T0 + 12.7, slopeAt(0.8)],
 ];
+// после run3 — настоящий путь (на крутом склоне он прыгает с блока на блок и идёт медленнее плана)
+let meReal: Actor | null = null;
 const meAt = (t: number) => {
+	if (meReal?.path) return onGround(placeAt(meReal, t).pos.clone());
 	let p = ME0.clone();
 	let tp = T0;
 	if (t <= T0) return p;
@@ -55,8 +59,8 @@ const meAt = (t: number) => {
 };
 // сбоку от пути в момент t: side > 0 — слева по ходу
 const beside = (t: number, side: number, ahead = 0) => {
-	const a = meAt(t - 0.05);
-	const b = meAt(t + 0.05);
+	const a = meAt(t - 0.3);
+	const b = meAt(t + 0.3);
 	const d = b.clone().sub(a).setY(0).normalize();
 	const n = v3(d.z, 0, -d.x).multiplyScalar(-1); // влево по ходу
 	return onGround(meAt(t).addScaledVector(n, side).addScaledVector(d, ahead));
@@ -72,6 +76,7 @@ const HITS = [13.0, 14.8, 20.6];
 
 const sDashFull = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(true);
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
 	let j = 0;
@@ -93,7 +98,10 @@ const sDashFull = (() => {
 		const d = st.duo(hw(), ft(), PC.clone().addScaledVector(dirOf(a), 5.9), a);
 		ring.push(d as unknown as [Puppet, Puppet]);
 	}
-	ring.forEach(([a, b], i) => st.brawl(a, b, 0, LEN, 300 + i * 11, i % 4 === 2 ? {loser: 'b', how: i % 2 ? 'back' : 'side'} : undefined, {quiet: i % 3 !== 0}));
+	// тут встанут двое наших, что побегут клином рядом с ним — кольцо в них не шагает
+	const ESCORT = [2.3, -2.3].map((side) => PC.clone().addScaledVector(dirOf(HEAD + side * 0.065), 4.3));
+	const KEEP = [...ESCORT, v3(0, 0, -4.6), v3(0, 0, -7.2)]; // и Кислота со своим противником на севере
+	ring.forEach(([a, b], i) => st.brawl(a, b, 0, LEN, 300 + i * 11, i % 4 === 2 ? {loser: 'b', how: i % 2 ? 'back' : 'side'} : undefined, {quiet: i % 3 !== 0, keep: KEEP}));
 	// ================= Кислота бьётся на севере кольца
 	const hk = st.add(hw(), v3(0, 0, -4.6), Math.PI);
 	const kis = st.add(KIS3, v3(0, 0, -7.2), 0);
@@ -149,6 +157,7 @@ const sDashFull = (() => {
 	st.track(me, T0, null);
 	me.hold(8.9).key(9.3, me.guard, 'io');
 	run3(me, T0, WPS, {per: 0.2});
+	meReal = me.a;
 	for (let t = T0 + 0.1, i = 0; t < WPS[WPS.length - 1][0]; t += 0.2, i++) st.sound(t, `step/snow${(i % 4) + 1}`, 0.3);
 
 	// ================= Bloodu у ПК с луком SMYRF
@@ -196,7 +205,7 @@ const sDashFull = (() => {
 	shoot(fa, 10.95, 11.35, 0.3);
 	// 2. клин: двое наших бегут рядом и встречают тех, кто бросился сбоку
 	for (const side of [2.3, -2.3]) {
-		const h = st.add(hw(), PC.clone().addScaledVector(dirOf(HEAD + side * 0.12), 4.6), HEAD);
+		const h = st.add(hw(), ESCORT[side > 0 ? 0 : 1].clone(), HEAD); // в проёме кольца, не в соседях по кругу
 		const q = beside(12.3, side);
 		run3(h, 9.9, [
 			[11.0, beside(11.0, side, -0.6)],
@@ -388,7 +397,7 @@ const sDashFull = (() => {
 		shots,
 		mood: () => DAY(),
 		world: 'spawn3',
-		spawn3: () => ({pc: 1, anchor: 0, rift: 1, dark: 0.3, red: 0.2, snow: 0.35}),
+		spawn3: () => ({pc: 1, blast: 60, anchor: 0, rift: 1, dark: 0.3, red: 0.2, snow: 0.35}),
 		flights,
 		fx: Fx,
 		overlay: povOverlay(POV_WINS, plan),

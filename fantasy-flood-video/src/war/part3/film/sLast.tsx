@@ -9,6 +9,7 @@ import {DAY} from '../../part2/common';
 import {headAt} from '../../stage';
 import {calmActor, calmPair, smooth} from '../calm';
 import {RIFT3} from '../extras3';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {ANCHOR_AT, PC3} from '../world3';
 import {BL3, CALM3, FTS, HWS, KIS3, ME3, run3} from './common3';
@@ -38,6 +39,7 @@ const dirOf = (a: number) => v3(Math.sin(a), 0, Math.cos(a));
 
 export const sLast = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(true);
 	const rnd = mulberry32(1101);
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
@@ -208,5 +210,5 @@ export const sLast = (() => {
 	]);
 	const Fx: React.FC<FxProps> = ({t}) => <PurpleEyes a={kis.a} t={t} k={t < WAKE ? 0 : Math.min(1, (t - WAKE) / 0.3)} />;
 	const anchor = (t: number) => (t < FADE0 ? 1 : t > FADE1 ? 0 : 1 - (t - FADE0) / (FADE1 - FADE0));
-	return scene('p3-last', LENF, b, {shots, mood: () => DAY(), world: 'spawn3', spawn3: (t) => ({pc: 1, rift: 1, dark: 0.5, red: 0.45, snow: 0.35, anchor: anchor(t), crack: 1}), fx: Fx});
+	return scene('p3-last', LENF, b, {shots, mood: () => DAY(), world: 'spawn3', spawn3: (t) => ({pc: 1, blast: 60, rift: 1, dark: 0.5, red: 0.45, snow: 0.35, anchor: anchor(t), crack: 1}), fx: Fx});
 })();

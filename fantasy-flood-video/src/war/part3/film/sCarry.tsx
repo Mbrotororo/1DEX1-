@@ -6,13 +6,14 @@ import {KNEEL} from '../../anim';
 import {cam, cuts, fixed, fn} from '../../film/common';
 import {v3} from '../../film/kit';
 import {scene, sm, type FxProps} from '../../film/scene';
-import {DAY, walkPath} from '../../part2/common';
+import {DAY} from '../../part2/common';
 import {PANT} from '../../part2/sStorm';
 import {headAt, placeAt, weaponSeg} from '../../stage';
 import {calmActor, smooth} from '../calm';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {BELL, PC3} from '../world3';
-import {BL3, NORTH, follow3} from './common3';
+import {BL3, NORTH, follow3, walk3} from './common3';
 
 // 3. Bloodu несёт ПК (1:20–2:00). Bloodu один идёт сквозь метель, по ельнику
 // с юга. В руке светится бирюзовый ПК, за спиной — лук SMYRF. Метель стихает,
@@ -34,17 +35,18 @@ const RING_HIT = {...PANT, lean: 0.12, hp: -0.2, aRf: 1.55, aRo: 0.02, eR: 0.15,
 
 export const sCarry = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(false, false);
 	const B0 = v3(9.5, 0, 55);
 	const bl = st.add(BL3, B0.clone(), NORTH, CARRY);
 	bl.a.swaps = [{t: -100, right: null}];
 	bl.a.blood = [{t: 0, level: 0.55}];
 	const STAND_AT = v3(0.1, 0, 1.45);
-	walkPath(
+	walk3(
 		bl,
 		0.2,
 		[
 			[9.0, v3(9.0, 0, 40)],
-			[13.0, v3(8.4, 0, 31)],
+			[13.0, v3(10.3, 0, 31)], // правее фонаря (8, 29): и он, и камера сбоку проходят мимо столба
 			[18.5, v3(3.4, 0, 14)],
 			[23.4, STAND_AT],
 		],
@@ -63,7 +65,7 @@ export const sCarry = (() => {
 	st.watch(bl, GROW + 0.2, PC3.clone().setY(1.3));
 	// к колоколу
 	const RING_AT = v3(BELL.x, 0, BELL.z + 1.05);
-	walkPath(bl, 29.4, [[31.6, RING_AT]], {arms: CARRY, face: NORTH});
+	walk3(bl, 29.4, [[31.6, RING_AT]], {arms: CARRY, face: NORTH});
 	for (let t = 29.6, i = 0; t < 31.6; t += 0.36, i++) st.sound(t, `step/stone${(i % 6) + 1}`, 0.4);
 	st.watch(bl, 29.6, BELL.clone().setY(2.4));
 	RINGS.forEach((t, i) => {
@@ -113,13 +115,13 @@ export const sCarry = (() => {
 	const hd = (t: number) => headAt(bl.a, t);
 	const shots = cuts(b, LEN, [
 		// метель: среди елей приближается одинокая фигура с бирюзовым огоньком
-		[0, fixed(v3(5.5, 1.6, 33), v3(5.8, 1.7, 34), v3(9.4, 1.4, 52), v3(9.2, 1.4, 46), 38)],
+		[0, fixed(v3(9.6, 2.0, 31.5), v3(9.6, 2.1, 32.5), v3(9.4, 1.4, 52), v3(9.2, 1.4, 46), 38)], // в проходе между домами, а не у стены
 		// лицо в свете ПК
 		[5.6, calmActor(bl.a, [2.0, 0.5, 0.15], [1.7, 0.45, 0.12], 36)],
 		// ноги в снегу, в руке — ПК
 		[9.6, follow3(bl.a, [-0.6, 1.4, -0.9], [0.4, 1.5, -0.95], 44, {lookY: -0.6})],
 		// метель стихает — впереди спавн: из-за его плеча
-		[13.2, fn((s, k) => cam(smooth(hd, s, 0.5).add(v3(-1.0 + 0.4 * k, 0.5 + 0.8 * k, 2.4 + 0.6 * k)), v3(0, 4 + 2 * k, -40), 44))],
+		[13.2, fn((s, k) => cam(smooth(hd, s, 0.5).add(v3(0.8 + 0.4 * k, 0.5 + 0.8 * k, 2.4 + 0.6 * k)), v3(0, 4 + 2 * k, -40), 44))], // справа от фонаря
 		// кран над пустой площадью: Bloodu выходит в центр
 		[18.0, fixed(v3(-18, 14, 22), v3(-14, 11, 18), v3(2, 0, 8), v3(0.5, 0.5, 2.5), 46)],
 		// ставит ПК

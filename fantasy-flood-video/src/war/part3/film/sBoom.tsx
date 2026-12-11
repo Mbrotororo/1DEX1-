@@ -9,8 +9,9 @@ import {scene, type OverlayProps} from '../../film/scene';
 import {DAY} from '../../part2/common';
 import {calmActor} from '../calm';
 import {RIFT3} from '../extras3';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
-import {ANCHOR_AT, CRATER, HILL, HILL_TOP, PC3, groundY3} from '../world3';
+import {ANCHOR_AT, CRATER, HILL, HILL_TOP, PC3, blockY3, footY3} from '../world3';
 import {BL3, CALM3, FTS, HWS, onGround} from './common3';
 import {slot} from './sBreak';
 import {BL_NEXT} from './sLast';
@@ -33,6 +34,7 @@ const dirOf = (a: number) => v3(Math.sin(a), 0, Math.cos(a));
 
 export const sBoom = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(true);
 	const rnd = mulberry32(1401);
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
@@ -56,19 +58,25 @@ export const sBoom = (() => {
 		const tb = 0.04 + (r - 9) * 0.012;
 		const rEnd = CRATER.r + 3 + rnd() * 12;
 		const end = C.clone().add(v3(Math.sin(a) * rEnd, 0, Math.cos(a) * rEnd));
-		end.y = groundY3(end.x, end.z, true);
 		const up = 5 + rnd() * 5;
 		const T = 0.75 + rnd() * 0.45;
 		const f = faceTo(at, HILL_TOP);
+		const ss: number[] = [];
+		for (let s = 0.05; s <= 1.0001; s += 0.05) ss.push(s);
+		const turn = ss.map((s) => s * (rnd() - 0.5) * 2);
+		// ляжет на спину: голова — назад от взгляда; по ступенькам склона тело не проваливается
+		const back = v3(-Math.sin(f + turn[turn.length - 1]), 0, -Math.cos(f + turn[turn.length - 1]));
+		end.y = blockY3(end.x, end.z, true);
+		for (let d = 0.2; d <= 1.8; d += 0.2) end.y = Math.max(end.y, footY3(end.x + back.x * d, end.z + back.z * d, true, 0.2));
 		const path = [
 			{t: 0, p: at.clone(), f, e: 'lin' as const},
 			{t: tb, p: at.clone(), f, e: 'lin' as const},
 		];
-		for (let s = 0.05; s <= 1.0001; s += 0.05) {
+		ss.forEach((s, k) => {
 			const q = at.clone().lerp(end, s);
 			q.y = at.y + (end.y - at.y) * s + 4 * up * s * (1 - s);
-			path.push({t: tb + T * s, p: q, f: f + s * (rnd() - 0.5) * 2, e: 'lin' as const});
-		}
+			path.push({t: tb + T * s, p: q, f: f + turn[k], e: 'lin' as const});
+		});
 		p.a.path = path;
 		p.hold(tb);
 		p.hit(tb);
@@ -85,7 +93,7 @@ export const sBoom = (() => {
 	bl.a.swaps = [{t: -100, right: null}];
 	bl.a.blood = [{t: 0, level: 0.6}];
 	st.watch(bl, 0, HILL_TOP.clone().setY(HILL_TOP.y + 3));
-	const COVER = PC3.clone().add(v3(1.15, 0, 0.9));
+	const COVER = PC3.clone().add(v3(0.6, 0, 2.2)); // вплотную, но не в корпусе: руки ложатся на стенку ПК
 	st.track(bl, 0.25, PC3);
 	st.watch(bl, 0.25, PC3.clone().setY(0.8));
 	run3cover(bl, 0.3, 0.95, COVER);
@@ -159,9 +167,9 @@ export const sBoom = (() => {
 	const riftAt = v3(RIFT3.x, 5, RIFT3.z);
 	const shots = cuts(b, LENF, [
 		// с площади: вершина вспыхивает, шар раздувается
-		[0, fixed(v3(9, 1.7, 7), v3(9.3, 1.9, 7.2), HILL_TOP.clone().add(v3(0, 4, 0)), HILL_TOP.clone().add(v3(0, 8, 0)), 40)],
+		[0, fixed(v3(6, 1.8, 6), v3(6.3, 2.0, 6.2), HILL_TOP.clone().add(v3(0, 4, 0)), HILL_TOP.clone().add(v3(0, 8, 0)), 40)],
 		// склон: холм разлетается блоками, воинов раскидывает
-		[0.3, fixed(v3(HILL.x - 44, 9, HILL.z + 30), v3(HILL.x - 43, 10, HILL.z + 29), HILL_TOP.clone().add(v3(0, 2, 0)), HILL_TOP.clone().add(v3(0, 5, 0)), 46)],
+		[0.3, fixed(v3(HILL.x - 40, 9, HILL.z + 34), v3(HILL.x - 39, 10, HILL.z + 33), HILL_TOP.clone().add(v3(0, 2, 0)), HILL_TOP.clone().add(v3(0, 5, 0)), 46)], // не в кроне большой ёлки
 		[0.75, fn((_s, kk) => cam(v3(HILL.x - 24 - 3 * kk, 5 + kk, HILL.z + 20), HILL_TOP.clone().add(v3(-6, 4, 6)), 50))],
 		// снежная волна катится вниз
 		[1.25, fixed(v3(22, 5, -12), v3(20, 5.5, -10), HILL_TOP.clone().add(v3(0, 2, 0)), v3(40, 3, -32), 50)],
@@ -170,11 +178,11 @@ export const sBoom = (() => {
 		// площадь: Bloodu над ПК, щиты, волна проходит над ними
 		[SPIN1 + 0.2, fixed(v3(-11, 1.4, 11), v3(-10.5, 1.5, 10.5), PC3.clone().setY(1.0), PC3.clone().setY(1.6), 34)],
 		// время вернулось: осыпаются блоки, дым над холмом
-		[NORMAL, fixed(v3(-6, 7, -36), v3(-5, 7.5, -36.5), HILL_TOP.clone().add(v3(0, 2, 0)), HILL_TOP.clone().add(v3(0, 1, 0)), 46)],
+		[NORMAL, fixed(v3(13.5, 9, -38.2), v3(14.2, 9.4, -38.8), HILL_TOP.clone().add(v3(0, 2, 0)), HILL_TOP.clone().add(v3(0, 1, 0)), 46)], // холм виден поверх домов
 		// Bloodu поднимает голову
 		[6.0, calmActor(bl.a, [1.6, 0.5, 0.2], [1.4, 0.45, 0.15], 38)],
 		// воронка дымится
-		[7.8, fixed(v3(10, 6, -40), v3(10.4, 6.1, -40.2), HILL_TOP.clone().add(v3(0, 1, 0)), HILL_TOP.clone().add(v3(0, 2, 0)), 22)],
+		[7.8, fixed(v3(8.9, 7, -68.4), v3(9.3, 7.1, -68.2), HILL_TOP.clone().add(v3(0, 1, 0)), HILL_TOP.clone().add(v3(0, 2, 0)), 22)], // не в стене дома
 	]);
 	const Flash: React.FC<OverlayProps> = ({ft}) => {
 		const k = ft < 0.2 ? 1 : Math.max(0, 1 - (ft - 0.2) / 1.8) ** 1.4;
@@ -187,6 +195,7 @@ export const sBoom = (() => {
 		world: 'spawn3',
 		spawn3: (t) => ({
 			pc: 1,
+			blast: 60,
 			boom: t,
 			riftSpin: clamp((t - SPIN0) / (SPIN1 - SPIN0)),
 			rift: t < SPIN1 ? 1 : 0,

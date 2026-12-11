@@ -12,7 +12,7 @@ import {headAt, type Actor} from '../../stage';
 import {calmActor, calmPair, smooth} from '../calm';
 import {LiveStage} from '../live';
 import {p3tex} from '../p3tex';
-import {CALM3, Glowstone, KIS3, ME3, handAt} from './common3';
+import {CALM3, Glowstone, KIS3, ME3, NORTH, climb3, handAt} from './common3';
 import {CELLAR, CELLAR_ANCHOR, CELLAR_CHEST, Cellar, MEMORY, SparkStream, excerpt} from './p3kit';
 
 // 2. Якорь (0:40–1:20). Сначала — воспоминание: рукопожатие из второй части,
@@ -117,36 +117,36 @@ export const sAnchor = (() => {
 		.key(9.9, CALM3, 'io');
 	st.sound(9.35, 'block/wooden_trapdoor/open2', 0.9);
 	st.watch(me, 8.8, v3(HATCH.x + 0.5, 0, HATCH.z + 0.5));
-	// вниз: сначала Кислота, за ним 1DEX1 (уходят под пол)
-	const sink = (p: typeof kis, t0: number) =>
-		walkPath(
-			p,
-			t0,
-			[
-				[t0 + 0.4, v3(HATCH.x + 0.5, 0, HATCH.z + 0.5)],
-				[t0 + 1.0, v3(HATCH.x + 0.5, -1.9, HATCH.z + 0.3)],
-			],
-			{arms},
-		);
-	sink(kis, 9.9);
-	sink(me, 10.1);
+	// вниз: сначала Кислота, за ним 1DEX1 — встают над проёмом и спрыгивают в люк
+	// (проём 1×1: падает, только когда весь над ним — не сквозь доски пола)
+	const hole = (x: number, z: number) => (Math.abs(x - HATCH.x - 0.5) < 0.2 && Math.abs(z - HATCH.z - 0.5) < 0.2 ? -1.9 : 0);
+	const sink = (p: typeof kis, t0: number, dur: number) => climb3(p, t0, [[t0 + dur, v3(HATCH.x + 0.5, 0, HATCH.z + 0.5)]], {arms, walk: true, ground: hole, end: arms});
+	sink(kis, 9.9, 0.4);
+	sink(me, 10.1, 0.8);
 
 	// ---- подвал: спускаются по ступеням (ниже пола — тот же бар, в пустоте под землёй)
 	const Y = CELLAR.y;
 	const top = (dz: number) => v3(CELLAR.x0 + 0.75, Y + 3, -10.5 + dz);
+	// ступени — целые блоки: вниз — шаг с края, вверх — прыжок на каждую; из люка — прыжок наверх
+	const stairs = (x: number, z: number) => (x > CELLAR.x0 + 1.6 ? Y : z >= -10.35 ? Y + 4.6 : z >= -11 ? Y + 3 : z >= -12 ? Y + 2 : z >= -13 ? Y + 1 : Y);
 	const down = (p: typeof kis, t0: number, end: THREE.Vector3, face: number) => {
-		walkPath(
+		// склейка: из люка бара — в проём над лестницей подвала; спрыгивает на верхнюю ступень
+		const path = p.a.path ?? [];
+		const was = path[path.length - 1];
+		path.push({t: t0, p: was.p.clone(), f: was.f, e: 'lin'}, {t: t0 + 0.02, p: top(0.3).setY(Y + 4.6), f: NORTH, e: 'lin'});
+		climb3(
 			p,
-			t0,
+			t0 + 0.04,
 			[
-				[t0 + 0.02, top(0)],
-				[t0 + 0.5, v3(CELLAR.x0 + 0.75, Y + 2, -11.5)],
-				[t0 + 1.0, v3(CELLAR.x0 + 0.75, Y + 1, -12.5)],
-				[t0 + 1.5, v3(CELLAR.x0 + 0.8, Y, -13.6)],
+				[t0 + 0.3, top(0)],
+				[t0 + 0.75, v3(CELLAR.x0 + 0.75, Y + 2, -11.5)],
+				[t0 + 1.2, v3(CELLAR.x0 + 0.75, Y + 1, -12.5)],
+				[t0 + 1.65, v3(CELLAR.x0 + 0.8, Y, -13.6)],
 				[t0 + 3.0, end],
 			],
-			{arms, face},
+			{arms, face, walk: true, ground: stairs, end: arms},
 		);
+		st.sound(t0 + 0.35, 'step/wood1', 0.6);
 		for (let t = t0 + 0.1, i = 0; t < t0 + 3; t += 0.4, i++) st.sound(t, `step/stone${(i % 6) + 1}`, 0.45);
 	};
 	const K_AT = v3(-0.4, Y, -15.6);
@@ -171,7 +171,7 @@ export const sAnchor = (() => {
 	// ухмыляется и отворачивается к лестнице
 	kis.key(19.9, {...CALM3, hp: -0.12, hy: 0.25}, 'io').key(20.6, CALM3, 'io');
 	st.watch(kis, 21.0, v3(CELLAR.x0 + 0.75, Y + 2.6, -11.5));
-	walkPath(
+	climb3(
 		kis,
 		21.2,
 		[
@@ -180,7 +180,7 @@ export const sAnchor = (() => {
 			[23.8, v3(CELLAR.x0 + 0.75, Y + 2, -11.5)],
 			[24.3, top(0)],
 		],
-		{arms, face: 0},
+		{arms, face: 0, walk: true, ground: stairs, end: arms},
 	);
 	for (let t = 21.4, i = 0; t < 24.3; t += 0.38, i++) st.sound(t, `step/stone${(i % 6) + 1}`, 0.4);
 	// наверху оборачивается — 1DEX1 уже идёт следом, кулак сжат
@@ -196,7 +196,8 @@ export const sAnchor = (() => {
 	st.sound(TAKE, 'random/pop', 0.25);
 	st.track(me, TAKE + 0.8, null);
 	st.watch(me, TAKE + 0.8, kis);
-	walkPath(
+	const FIST = {...CALM3, aLf: 0.35, eL: 0.9};
+	climb3(
 		me,
 		24.4,
 		[
@@ -204,11 +205,11 @@ export const sAnchor = (() => {
 			[26.1, v3(CELLAR.x0 + 0.75, Y + 1, -12.5)],
 			[26.6, v3(CELLAR.x0 + 0.75, Y + 2, -11.5)],
 			[27.1, top(0)],
-			[27.8, top(0).add(v3(0, 1.6, 0.3))],
+			[27.8, top(0).add(v3(0, 0, 0.3))],
 		],
-		{arms: {...CALM3, aLf: 0.35, eL: 0.9}, face: 0},
+		{arms: FIST, face: 0, walk: true, ground: stairs, end: FIST},
 	);
-	walkPath(kis, 25.8, [[26.6, top(0).add(v3(0, 1.8, 0.3))]], {arms});
+	climb3(kis, 25.8, [[26.6, top(0).add(v3(0, 0, 0.3))]], {arms, walk: true, ground: stairs, end: arms});
 	for (let t = 24.6, i = 0; t < 27.2; t += 0.38, i++) st.sound(t, `step/stone${(i % 6) + 1}`, 0.4);
 	st.sound(29.6, 'block/wooden_trapdoor/close1', 0.7);
 

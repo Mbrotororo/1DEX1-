@@ -309,21 +309,38 @@ const BlastDebris: React.FC<{dt: number}> = ({dt}) => {
 // Шар бело-фиолетового огня с вершины, холм разлетается блоками, вниз к спавну
 // катится снежная волна. b — секунды (время сцены) после клика по якорю.
 const HILL_DEBRIS = 320;
+const DEBRIS_G = 20;
+const DEBRIS_RANGE = 50; // дальше всего от якоря, м (до площади ~90)
 const HillDebris: React.FC<{b: number}> = ({b}) => {
 	const parts = useMemo(() => {
 		const rnd = mulberry32(4242);
 		const cols = ['#f4f7fb', '#e9eef5', '#7a5a3c', '#6a4c31', '#8a8b8f', '#77787c', '#1d1430', '#2a1d3f', '#f4f7fb'];
+		// когда блок падает на землю (шаг по времени до касания)
+		const landAt = (v: THREE.Vector3, p: THREE.Vector3, size: number) => {
+			for (let s = 0.4; s < 8; s += 0.03) {
+				const y = ANCHOR_AT.y + p.y + v.y * s - 0.5 * DEBRIS_G * s * s;
+				if (y < groundY3(ANCHOR_AT.x + p.x + v.x * s, ANCHOR_AT.z + p.z + v.z * s, true) + size / 2) return s;
+			}
+			return 8;
+		};
 		return Array.from({length: HILL_DEBRIS}, () => {
 			const a = rnd() * Math.PI * 2;
 			const up = 6 + rnd() * 26;
 			const sp = 4 + rnd() * 24;
-			return {
-				v: new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp),
-				p: new THREE.Vector3((rnd() - 0.5) * 10, -rnd() * 6, (rnd() - 0.5) * 10),
-				spin: new THREE.Vector3(rnd() * 6, rnd() * 6, rnd() * 6),
-				size: 0.6 + rnd() * 1.4,
-				col: cols[Math.floor(rnd() * cols.length)],
-			};
+			const v = new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp);
+			const p = new THREE.Vector3((rnd() - 0.5) * 10, -rnd() * 6, (rnd() - 0.5) * 10);
+			const spin = new THREE.Vector3(rnd() * 6, rnd() * 6, rnd() * 6);
+			const size = 0.6 + rnd() * 1.4;
+			const col = cols[Math.floor(rnd() * cols.length)];
+			// падают на холм и вокруг, но не долетают до площади с людьми
+			let land = landAt(v, p, size);
+			for (let k = 0; k < 3 && sp * land > DEBRIS_RANGE; k++) {
+				const f = DEBRIS_RANGE / (sp * land);
+				v.x *= f;
+				v.z *= f;
+				land = landAt(v, p, size);
+			}
+			return {v, p, spin, size, col, land};
 		});
 	}, []);
 	const mesh = useMemo(() => {
@@ -338,17 +355,20 @@ const HillDebris: React.FC<{b: number}> = ({b}) => {
 		const e = new THREE.Euler();
 		const pos = new THREE.Vector3();
 		const sc = new THREE.Vector3();
-		const g = 20;
 		parts.forEach((p, i) => {
 			const s = Math.max(0, b);
-			pos.copy(ANCHOR_AT).add(p.p).addScaledVector(p.v, s);
-			pos.y = ANCHOR_AT.y + p.p.y + p.v.y * s - 0.5 * g * s * s;
+			// после падения блок не едет дальше: короткий занос, потом рассыпается
+			const after = Math.max(0, s - p.land);
+			const go = Math.min(s, p.land) + (1 - Math.exp(-after * 4)) * 0.08;
+			pos.copy(ANCHOR_AT).add(p.p).addScaledVector(p.v, go);
+			pos.y = ANCHOR_AT.y + p.p.y + p.v.y * s - 0.5 * DEBRIS_G * s * s;
 			const floor = groundY3(pos.x, pos.z, true) + p.size / 2;
-			const landed = pos.y < floor && s > 0.4;
-			if (landed) pos.y = floor;
-			e.set(p.spin.x * s, p.spin.y * s, p.spin.z * s);
+			const left = Math.min(1, Math.max(0, 1 - (after - 0.6) / 1.0));
+			if (after > 0) pos.y = floor - (1 - left) * p.size * 0.5;
+			const spun = Math.min(s, p.land + 0.15);
+			e.set(p.spin.x * spun, p.spin.y * spun, p.spin.z * spun);
 			q.setFromEuler(e);
-			sc.setScalar(b < 0 ? 0 : p.size);
+			sc.setScalar(b < 0 ? 0 : p.size * left);
 			M.compose(pos, q, sc);
 			mesh.setMatrixAt(i, M);
 		});
@@ -382,25 +402,42 @@ const Fireball: React.FC<{b: number}> = ({b}) => {
 		</group>
 	);
 };
-// снежная волна: кольцо снега катится от холма во все стороны
-const SnowWave: React.FC<{b: number; tex: THREE.Texture}> = ({b, tex}) => {
-	const mat = useMemo(() => {
-		const t = tex.clone();
-		t.wrapS = THREE.RepeatWrapping;
-		t.wrapT = THREE.RepeatWrapping;
-		t.repeat.set(60, 2);
-		t.needsUpdate = true;
-		return new THREE.MeshLambertMaterial({map: t, color: '#ffffff', transparent: true, side: THREE.DoubleSide, depthWrite: false});
-	}, [tex]);
+// снежная волна: кольцо снежной пыли катится от холма во все стороны — клубы, а не стена:
+// мягкие белые облака по фронту, задние бледнее, каждый клуб перекатывается и идёт по рельефу
+const WAVE_PUFFS = 240;
+const SnowWave: React.FC<{b: number}> = ({b}) => {
+	const tex = useMemo(() => radialTexture('rgba(255,255,255,0.95)', 'rgba(240,246,255,0)', 64, 0.25), []);
+	const puffs = useMemo(() => {
+		const rnd = mulberry32(5150);
+		return Array.from({length: WAVE_PUFFS}, (_, i) => ({
+			a: (i / WAVE_PUFFS) * Math.PI * 2 + (rnd() - 0.5) * 0.04,
+			back: rnd() * 8, // насколько клуб отстаёт от фронта
+			up: rnd(),
+			s: 0.7 + rnd() * 0.6,
+			ph: rnd() * Math.PI * 2,
+			col: rnd() < 0.5 ? '#ffffff' : '#e6edf7',
+		}));
+	}, []);
 	if (b < 0.25 || b > 9) return null;
 	const R = 6 + 24 * (b - 0.25);
 	const h = Math.max(1.2, 9 - b * 0.9);
-	mat.opacity = Math.min(1, (b - 0.25) * 3) * Math.max(0, 1 - (b - 5.5) / 3.5) * 0.85;
+	const k = Math.min(1, (b - 0.25) * 3) * Math.min(1, Math.max(0, 1 - (b - 5.5) / 3.5));
 	return (
-		<mesh position={[HILL.x, h / 2 - 0.5, HILL.z]} scale={[R, h, R]}>
-			<cylinderGeometry args={[1, 1.08, 1, 96, 1, true]} />
-			<primitive object={mat} attach="material" />
-		</mesh>
+		<group>
+			{puffs.map((p, i) => {
+				const r = Math.max(2, R - p.back * Math.min(1, R / 24));
+				const x = HILL.x + Math.sin(p.a) * r;
+				const z = HILL.z + Math.cos(p.a) * r;
+				const roll = Math.sin(b * 2.2 + p.ph);
+				const size = (3 + h * 0.9) * p.s * (1 + 0.15 * roll);
+				const y = groundY3(x, z, true) + size * 0.3 + p.up * h * 0.55;
+				return (
+					<sprite key={i} position={[x, y, z]} scale={size}>
+						<spriteMaterial map={tex} color={p.col} transparent opacity={k * 0.5 * (1 - p.back / 12)} depthWrite={false} />
+					</sprite>
+				);
+			})}
+		</group>
 	);
 };
 // дым над воронкой: столб серых клубов
@@ -459,7 +496,7 @@ export const P3Extras: React.FC<{t: number; state: Spawn3State; assets: WarAsset
 				<>
 					<Fireball b={state.boom!} />
 					<HillDebris b={state.boom!} />
-					<SnowWave b={state.boom!} tex={assets.snowTex} />
+					<SnowWave b={state.boom!} />
 				</>
 			) : null}
 			{(state.smoke ?? 0) > 0 ? <Smoke t={t} k={state.smoke!} /> : null}

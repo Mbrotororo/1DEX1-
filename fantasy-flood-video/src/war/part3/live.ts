@@ -4,8 +4,10 @@ import {Puppet, Stage, faceTo, v3, type Fall, type Style} from '../film/kit';
 import {P, type FPose} from '../rig';
 import type {FighterDef} from '../roster';
 import {looseAt, stumpOnBody, stumpOnPart, type SeverPart} from '../sever';
-import {chestAt, clashBurst, droppedAt, placeAt, rootAt, type Actor} from '../stage';
+import {chestAt, clashBurst, droppedAt, placeAt, rootAt, type Actor, type PathKey} from '../stage';
 import {EYE_Y, type LookTarget} from '../vivid';
+import type {Solid3} from './solid3';
+import {footY3} from './world3';
 
 // Постановка «живого» боя третьей части. Поверх обычной сцены:
 //  • все бойцы живые — дышат, моргают, следят глазами за противником,
@@ -100,16 +102,184 @@ const placeLocal = (p: Puppet, w: THREE.Vector3) => {
 	p.z = v.z;
 };
 
+// на какой сцене стоит боец (бег по площади обходит препятствия этой сцены)
+const stageOf = new WeakMap<Puppet, LiveStage>();
+export const solidOf = (p: Puppet) => stageOf.get(p)?.solid ?? null;
+
 export class LiveStage extends Stage {
 	private k = 0;
+	// препятствия площади (дома, ёлки, фонари, ПК…): поставленные внутрь сдвигаются, бегущие обходят
+	solid: Solid3 | null = null;
+	// живой (не лежащий) боец уже стоит ближе r к точке
+	private crowded(q: THREE.Vector3, r: number) {
+		return this.puppets.some((p) => {
+			if (p.a.deadAt !== undefined) return false;
+			const o = placeAt(p.a, 0).pos;
+			return Math.hypot(o.x - q.x, o.z - q.z) < r;
+		});
+	}
+	// свободное место: не в блоках и не внутри другого бойца
+	private settle(pos: THREE.Vector3) {
+		const sol = this.solid;
+		if (!sol) return pos;
+		let q = sol.nudge(pos);
+		if (!this.crowded(q, 0.6)) return q;
+		for (let r = 0.15; r <= 6; r += 0.15)
+			for (let k = 0; k < 24; k++) {
+				q = pos.clone().add(new THREE.Vector3(Math.cos((k / 24) * Math.PI * 2) * r, 0, Math.sin((k / 24) * Math.PI * 2) * r));
+				if (sol.free(q.x, q.z) && !this.crowded(q, 0.6)) return q;
+			}
+		return sol.nudge(pos);
+	}
 	add(def: FighterDef | string, pos: THREE.Vector3, facing: number, pose?: FPose) {
-		const p = super.add(def, pos, facing, pose);
+		const p = super.add(def, this.settle(pos), facing, pose);
+		stageOf.set(p, this);
 		p.a.alive = true;
 		p.a.soft = true;
 		p.a.look = [];
 		p.a.jolts = [];
 		p.a.track = [];
 		return p;
+	}
+	// Перед сборкой: прибежавший не встаёт внутрь того, кто уже стоит на месте.
+	// Если после конца пути боец долго (больше секунды) стоит впритык к другому,
+	// точка прибытия плавно сдвигается в сторону — туда, где свободно.
+	override build(len: number) {
+		this.spread(len);
+		return super.build(len);
+	}
+	private spread(len: number) {
+		const acts = this.puppets.map((p) => p.a);
+		for (const a of acts) a.keys.sort((x, y) => x.t - y.t);
+		const DT = 0.1;
+		const n = Math.ceil(len / DT) + 1;
+		const live = (a: Actor, t: number) => !(a.deadAt !== undefined && t > a.deadAt);
+		const fill = (a: Actor, g: Float32Array, from = 0) => {
+			for (let k = from; k < n; k++) {
+				const r = rootAt(a, k * DT);
+				g[k * 3] = r.x;
+				g[k * 3 + 1] = r.y;
+				g[k * 3 + 2] = r.z;
+			}
+			return g;
+		};
+		const grid = acts.map((a) => fill(a, new Float32Array(n * 3)));
+		acts.forEach((a, i) => {
+			const ps = a.path;
+			if (!ps || ps.length < 2) return;
+			const tEnd = ps[ps.length - 1].t;
+			const k0 = Math.ceil(tEnd / DT);
+			for (let iter = 0; iter < 3 && k0 < n; iter++) {
+				const push = new THREE.Vector3();
+				let hits = 0;
+				for (let k = k0; k < n && live(a, k * DT); k++) {
+					const t = k * DT;
+					const g = grid[i];
+					acts.forEach((b, j) => {
+						if (j === i || !live(b, t)) return;
+						const h = grid[j];
+						if (Math.abs(g[k * 3 + 1] - h[k * 3 + 1]) > 1.2) return;
+						const dx = g[k * 3] - h[k * 3];
+						const dz = g[k * 3 + 2] - h[k * 3 + 2];
+						const d = Math.hypot(dx, dz);
+						if (d >= 0.65) return;
+						hits++;
+						if (d < 1e-3) push.x += 0.75;
+						else push.add(new THREE.Vector3((dx / d) * (0.8 - d), 0, (dz / d) * (0.8 - d)));
+					});
+				}
+				if (hits * DT < 1.2) break; // мимолётное касание — не повод сдвигать место
+				const off = push.divideScalar(hits).clampLength(0, 1);
+				if (off.length() < 0.05) break;
+				const end = ps[ps.length - 1].p;
+				if (this.solid && !this.solid.free(end.x + off.x, end.z + off.z)) break;
+				const ramp = 0.6;
+				for (const key of ps) {
+					if (key.t < tEnd - ramp) continue;
+					key.p = key.p.clone().addScaledVector(off, Math.min(1, (key.t - (tEnd - ramp)) / ramp));
+				}
+				fill(a, grid[i], Math.max(0, Math.floor((tEnd - ramp) / DT)));
+			}
+		});
+		// На бегу: двое не проходят друг сквозь друга — бегущий чуть сворачивает в сторону и возвращается на линию
+		const sm = (e0: number, e1: number, x: number) => {
+			const k = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+			return k * k * (3 - 2 * k);
+		};
+		acts.forEach((a, i) => {
+			const ps = a.path;
+			if (!ps || ps.length < 2) return;
+			if (ps.some((k) => Math.abs(k.p.y) > 0.01)) return; // по склону и ступенькам — как поставлено (там прыжки по блокам)
+			const t0 = ps[0].t;
+			const tEnd = ps[ps.length - 1].t;
+			type Ep = {k0: number; k1: number; j: number; dmin: number};
+			const find = () => {
+				const eps: Ep[] = [];
+				const g = grid[i];
+				for (let k = Math.max(0, Math.ceil(t0 / DT)); k * DT <= tEnd && k < n; k++) {
+					const t = k * DT;
+					if (!live(a, t)) break;
+					acts.forEach((b, j) => {
+						if (j === i || !live(b, t)) return;
+						const h = grid[j];
+						if (Math.abs(g[k * 3 + 1] - h[k * 3 + 1]) > 1.2) return;
+						const d = Math.hypot(g[k * 3] - h[k * 3], g[k * 3 + 2] - h[k * 3 + 2]);
+						if (d >= 0.6) return;
+						const e = eps.find((x) => x.j === j && (k - x.k1) * DT <= 0.25);
+						if (e) {
+							e.k1 = k;
+							e.dmin = Math.min(e.dmin, d);
+						} else eps.push({k0: k, k1: k, j, dmin: d});
+					});
+				}
+				return eps;
+			};
+			let keys: PathKey[] | null = null;
+			// несколько проходов: обошёл одного — проверяет, не налетел ли на другого
+			for (let iter = 0; iter < 4; iter++) {
+				const eps = find();
+				if (!eps.length) break;
+				if (!keys) {
+					// путь — плотно (как шёл), потом сдвиги
+					keys = [];
+					for (let t = t0; t < tEnd; t += 1 / 30) {
+						const pl = placeAt(a, t);
+						keys.push({t, p: pl.pos.clone(), f: pl.facing, e: 'lin'});
+					}
+					const pe = placeAt(a, tEnd);
+					keys.push({t: tEnd, p: pe.pos.clone(), f: pe.facing, e: 'lin'});
+				}
+				const ks = keys;
+				let moved = false;
+				for (const e of eps) {
+					const tc = ((e.k0 + e.k1) / 2) * DT;
+					const pa = placeAt(a, tc - 0.15).pos;
+					const pb = placeAt(a, tc + 0.15).pos;
+					const dir = pb.clone().sub(pa).setY(0);
+					if (dir.lengthSq() < 1e-6) continue; // стоит — это не встречный на бегу
+					dir.normalize();
+					const nrm = new THREE.Vector3(-dir.z, 0, dir.x);
+					const kc = Math.round(tc / DT);
+					const away = (grid[i][kc * 3] - grid[e.j][kc * 3]) * nrm.x + (grid[i][kc * 3 + 2] - grid[e.j][kc * 3 + 2]) * nrm.z;
+					const amp = Math.min(0.6, 0.8 - e.dmin);
+					const e0 = e.k0 * DT;
+					const e1 = e.k1 * DT;
+					const hit = ks.map((key) => (key.t < tEnd - 0.05 ? sm(e0 - 0.55, e0 - 0.05, key.t) * (1 - sm(e1 + 0.05, e1 + 0.55, key.t)) : 0));
+					// в свою сторону, а если там стена или ёлка — в другую; некуда — бежит как бежал
+					const sign = [away >= 0 ? 1 : -1, away >= 0 ? -1 : 1].find(
+						(sg) => !this.solid || ks.every((key, m) => hit[m] <= 0 || this.solid!.free(key.p.x + nrm.x * sg * amp * hit[m], key.p.z + nrm.z * sg * amp * hit[m])),
+					);
+					if (sign === undefined) continue;
+					ks.forEach((key, m) => {
+						if (hit[m] > 0) key.p.addScaledVector(nrm, sign * amp * hit[m]);
+					});
+					moved = true;
+				}
+				a.path = [...ps.filter((k) => k.t < t0), ...ks];
+				fill(a, grid[i], Math.max(0, Math.floor(t0 / DT)));
+				if (!moved) break;
+			}
+		});
 	}
 	// камера в третьей части плавная: удары её не трясут
 	override shake(_t: number, _power: number, _len?: number) {
@@ -161,8 +331,29 @@ export class LiveStage extends Stage {
 		this.face(r[0], 0, r[1]).face(r[1], 0, r[0]);
 		return r;
 	}
-	duo(a: FighterDef, b: FighterDef, c: THREE.Vector3, ang: number, d = 2.6) {
+	duo(a: FighterDef, b: FighterDef, c0: THREE.Vector3, ang: number, d = 2.6) {
 		const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
+		// пара целиком — подальше от ёлок и стен (головы не в хвое, место для шагов)
+		let c = c0;
+		const sol = this.solid;
+		if (sol) {
+			const ok = (q: THREE.Vector3, m: number) =>
+				[-1, 1].every((sg) => {
+					const e = q.clone().addScaledVector(dir, (sg * d) / 2);
+					return sol.free(e.x, e.z, m) && !this.crowded(e, 1.0);
+				});
+			// ближайшее место, где оба стоят свободно (под нижними ветками большой ёлки — нельзя)
+			if (!ok(c, 0.65))
+				found: for (const m of [0.65, 0.5])
+					for (let r = 0.25; r <= 12; r += 0.25)
+						for (let k = 0; k < 32; k++) {
+							const q = c0.clone().add(new THREE.Vector3(Math.cos((k / 32) * Math.PI * 2) * r, 0, Math.sin((k / 32) * Math.PI * 2) * r));
+							if (ok(q, m)) {
+								c = q;
+								break found;
+							}
+						}
+		}
 		const pa = this.add(a, c.clone().addScaledVector(dir, -d / 2), ang);
 		const pb = this.add(b, c.clone().addScaledVector(dir, d / 2), ang + Math.PI);
 		this.face(pa, 0, pb).face(pb, 0, pa);
@@ -211,9 +402,55 @@ export class LiveStage extends Stage {
 	}
 
 	// Смерть — разная. Обычные (fwd, back, side) — как раньше
+	// куда упасть, чтобы тело легло на свободное место, а не в ёлку, подарок или стену
+	private room(b: Puppet, t: number, fall: Fall): {fall: Fall; yaw: number} {
+		const sol = this.solid;
+		if (!sol) return {fall, yaw: 0};
+		const pl = placeAt(b.a, t);
+		const root = new THREE.Vector3(b.x, 0, b.z).applyAxisAngle(Y, pl.facing).add(pl.pos);
+		// и не головой в ступеньку склона: на холме — вниз или вдоль
+		const line = (d: THREE.Vector3) => {
+			for (let s = 0.3; s <= 1.9; s += 0.2) {
+				const x = root.x + d.x * s;
+				const z = root.z + d.z * s;
+				if (!sol.free(x, z, 0.3) || footY3(x, z, false, 0.2) > pl.pos.y + 0.05) return false;
+			}
+			return true;
+		};
+		const ok = (f: Fall, yaw: number) => {
+			const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(Y, pl.facing + yaw);
+			if (f === 'fwd') return line(fwd);
+			if (f === 'back') return line(fwd.negate());
+			const side = new THREE.Vector3(1, 0, 0).applyAxisAngle(Y, pl.facing + yaw);
+			return line(side) && line(side.clone().negate());
+		};
+		// сперва как задумано (чуть довернувшись), потом другой стороной, потом — куда угодно, где есть место
+		const cands: [Fall, number][] = [
+			[fall, 0],
+			[fall, 0.5],
+			[fall, -0.5],
+			[fall, 1.0],
+			[fall, -1.0],
+			['back', 0],
+			['fwd', 0],
+			['side', 0],
+		];
+		for (const y of [1.5, -1.5, 2.0, -2.0, 2.5, -2.5, Math.PI]) for (const f of [fall, ...(['back', 'fwd'] as Fall[]).filter((x) => x !== fall)]) cands.push([f, y]);
+		const hit = cands.find(([f, y]) => ok(f, y));
+		return hit ? {fall: hit[0], yaw: hit[1]} : {fall, yaw: 0};
+	}
 	die(b: Puppet, t: number, fall: Death = 'fwd', stick?: boolean) {
-		if (fall === 'fwd' || fall === 'back' || fall === 'side') super.die(b, t, fall, stick);
-		else {
+		if (fall === 'fwd' || fall === 'back' || fall === 'side') {
+			const r = this.room(b, t, fall);
+			const n = b.a.keys.length;
+			super.die(b, t, r.fall, stick);
+			// падает с доворотом: поворачивается тело, место (корень) остаётся
+			if (r.yaw)
+				for (const k of b.a.keys.slice(n + 1)) {
+					const o = new THREE.Vector3(k.p.x, 0, k.p.z).applyAxisAngle(Y, -r.yaw);
+					k.p = {...k.p, yaw: (k.p.yaw ?? 0) + r.yaw, x: o.x, z: o.z};
+				}
+		} else {
 			b.key(t, b.last.p);
 			b.hit(t);
 			let down = t + 1.2;
@@ -548,7 +785,24 @@ export class LiveStage extends Stage {
 		const away = here.clone().sub(from).setY(0);
 		if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
 		away.normalize();
-		const d = o.dist ?? 2.6;
+		let d = o.dist ?? 2.6;
+		// не в ёлку и не в стену: полёт и лежащее тело (ещё ~1.6 м за точкой падения) — по свободному месту
+		const sol = this.solid;
+		if (sol) {
+			const ok = (dir: THREE.Vector3, dd: number) => {
+				for (let s = 0.3; s <= dd + 1.6; s += 0.25) if (!sol.free(here.x + dir.x * s, here.z + dir.z * s, 0.3)) return false;
+				return true;
+			};
+			found: for (const k of [1, 0.75, 0.5])
+				for (const da of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+					const dir = away.clone().applyAxisAngle(Y, da);
+					if (ok(dir, d * k)) {
+						away.copy(dir);
+						d *= k;
+						break found;
+					}
+				}
+		}
 		this.track(p, t - 0.5, from);
 		if (o.look) this.watch(p, t - 0.75, o.look);
 		p.hold(t);
@@ -577,10 +831,36 @@ export class LiveStage extends Stage {
 	// Живая схватка a против b с t0 до t1: удары, блоки, уклоны, отскоки, шаги по
 	// кругу; бойцы всё время смотрят друг на друга (глазами и корпусом), на соседей
 	// не оглядываются; в конце (если задано) — добивание как в finish.
-	brawl(a: Puppet, b: Puppet, t0: number, t1: number, seed: number, end?: {loser: 'a' | 'b'; how: Finish; slow?: number}, o: {quiet?: boolean; around?: Puppet[]} = {}) {
+	brawl(a: Puppet, b: Puppet, t0: number, t1: number, seed: number, end?: {loser: 'a' | 'b'; how: Finish; slow?: number}, o: {quiet?: boolean; around?: Puppet[]; keep?: THREE.Vector3[]} = {}) {
 		const run = () => {
 			let t = t0 + 0.3 + (seed % 7) * 0.08;
 			let i = seed;
+			// препятствия: пара не уползает в ёлки и стены, а при упоре возвращается к месту начала схватки
+			const sol = this.solid;
+			// где стоит к началу схватки (прибежавшие — в конце своего пути) с учётом шагов
+			const spotAt = (p: Puppet) => {
+				const pl = placeAt(p.a, t0);
+				return new THREE.Vector3(p.x, 0, p.z).applyAxisAngle(Y, pl.facing).add(pl.pos).setY(0);
+			};
+			const mid = () => spotAt(a).lerp(spotAt(b), 0.5);
+			const home = mid();
+			// соседи (строй, чужие схватки, ждущие): в них не наступают
+			const near = this.puppets.filter((p) => p !== a && p !== b && !(p.a.deadAt !== undefined && p.a.deadAt < t0) && spotAt(p).distanceTo(home) < 4.5);
+			// сосед в момент tt: уже поставленные — где они тогда будут (со своими шагами), остальные — на месте
+			const there = (p: Puppet, tt: number) => {
+				const last = p.a.keys[p.a.keys.length - 1].t;
+				return last > t0 + 0.5 ? rootAt(p.a, Math.min(tt, last)) : spotAt(p);
+			};
+			const clear = () => {
+				const others = [...near.filter((p) => !(p.a.deadAt !== undefined && p.a.deadAt < t)).map((p) => there(p, t + 0.4)), ...(o.keep ?? [])];
+				return [spotAt(a), spotAt(b)].every((q) => (!sol || sol.free(q.x, q.z, 0.55)) && others.every((n) => Math.hypot(n.x - q.x, n.z - q.z) > 0.8));
+			};
+			const shift = (d: THREE.Vector3) => {
+				for (const p of [a, b]) {
+					const l = d.clone().applyAxisAngle(Y, -placeAt(p.a, t0).facing);
+					p.step(l.z, l.x);
+				}
+			};
 			const r = (k: number) => ((Math.sin((i + 1) * 91.17 + k * 13.3) + 1) / 2) % 1;
 			while (t < t1 - 0.9) {
 				const x = r(1);
@@ -592,8 +872,19 @@ export class LiveStage extends Stage {
 				else {
 					// оба смещаются вбок (в одну сторону), не сводя глаз
 					const s = r(8) < 0.5 ? 0.45 : -0.45;
-					a.step(0, s).key(t + 0.35, a.guard, 'io');
-					b.step(0, -s).key(t + 0.35, b.guard, 'io');
+					// в свободную сторону; если тесно с обеих — стоят на месте
+					const side = [s, -s, 0].find((v) => {
+						a.step(0, v);
+						b.step(0, -v);
+						const ok = v === 0 || clear();
+						a.step(0, -v);
+						b.step(0, v);
+						return ok;
+					})!;
+					a.step(0, side);
+					b.step(0, -side);
+					a.key(t + 0.35, a.guard, 'io');
+					b.key(t + 0.35, b.guard, 'io');
 				}
 				t += 0.8 + 0.45 * r(12);
 				i++;
@@ -603,6 +894,7 @@ export class LiveStage extends Stage {
 					a.step(gap / 2);
 					b.step(gap / 2);
 				}
+				if (!clear()) shift(home.clone().sub(mid()).multiplyScalar(0.7));
 			}
 			if (end) {
 				const [w, l] = end.loser === 'a' ? [b, a] : [a, b];

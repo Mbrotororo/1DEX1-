@@ -8,10 +8,11 @@ import {scene} from '../../film/scene';
 import {DAY} from '../../part2/common';
 import {skydive} from '../../moves';
 import type {FighterDef} from '../../roster';
-import {chestAt, headAt} from '../../stage';
+import {chestAt, headAt, type Actor} from '../../stage';
 import {P3_HOLYWORLD} from '../army';
 import {calmActor, smooth} from '../calm';
 import {RIFT3, rift3Exit} from '../extras3';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {ANCHOR_AT, HILL_TOP, PC3, SLOPE_DIR, slopeAt} from '../world3';
 import {BL3, CALM3, FTS, HWS, KIS3, NORTH, onGround, run3} from './common3';
@@ -33,6 +34,7 @@ const CARRY = {...CALM3, lean: 0.12, aRf: 0.85, aRo: 0.02, eR: 0.55, wpR: 1.0, a
 
 export const sDrop = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(false);
 	const rnd = mulberry32(707);
 	const flights: Flight[] = [];
 
@@ -63,7 +65,10 @@ export const sDrop = (() => {
 	// ================= десант
 	type Jump = {p: Puppet; land: number; open: number; at: THREE.Vector3};
 	const jumps: Jump[] = [];
-	const taken: THREE.Vector3[] = [];
+	// места тяжёлого и Кислоты заняты заранее: на них никто не садится
+	const HV_AT = v3(-1.5, 0, -9.5);
+	const K_AT = v3(0.3, 0, -8.2);
+	const taken: THREE.Vector3[] = [HV_AT.clone(), K_AT.clone()];
 	const free = (q: THREE.Vector3, d = 3.0) =>
 		!taken.some((o) => o.distanceTo(q) < d) && q.distanceTo(PC3) > 5 && !hw.some((h) => h.a.pos.distanceTo(q) < 2.2) && !(Math.abs(q.x) < 7 && q.z < -14 && q.z > -20);
 	const spot = (): THREE.Vector3 => {
@@ -74,6 +79,7 @@ export const sDrop = (() => {
 		}
 		return v3(Math.round(-20 + rnd() * 40), 0, -10);
 	};
+	const unborn = new Map<Actor, number>();
 	const jump = (def: FighterDef, at: THREE.Vector3, t0: number, y: number, dx: number, seed: number): Jump => {
 		const exit = rift3Exit(y, dx);
 		const dist = exit.distanceTo(at);
@@ -82,6 +88,8 @@ export const sDrop = (() => {
 		p.a.keys = sd.keys;
 		p.a.chute = sd.chute;
 		taken.push(at.clone());
+		// до вылета его ещё нет на площади — он по ту сторону разлома
+		unborn.set(p.a, t0 - 0.01);
 		return {p, land: sd.tLand, open: sd.chute.t0, at};
 	};
 	const crowd = FTS.slice(0, 58);
@@ -159,7 +167,6 @@ export const sDrop = (() => {
 	});
 
 	// ================= самый тяжёлый: приземление в слоу-мо
-	const HV_AT = v3(-1.5, 0, -9.5);
 	const hv = jump(HEAVY, HV_AT, 15.0, 15, 0, 99);
 	st.slow(hv.land - 0.35, 1.6, 0.16);
 	st.burst(() => [{t: hv.land, pos: HV_AT.clone().setY(0.05), dir: v3(0, 1, 0), kind: 'smash', power: 2.0, seed: 7700}]);
@@ -183,7 +190,7 @@ export const sDrop = (() => {
 		p.a.swaps = [{t: -100, right: null, left: null}];
 		const to = HILL_TOP.clone()
 			.addScaledVector(SLOPE_DIR, -0.9)
-			.add(v3(SLOPE_DIR.z * (i ? 0.6 : -0.6), 0, -SLOPE_DIR.x * (i ? 0.6 : -0.6)));
+			.add(v3(SLOPE_DIR.z * (i ? -0.6 : 0.6), 0, -SLOPE_DIR.x * (i ? -0.6 : 0.6))); // каждый на своей стороне: не перебегают друг через друга
 		run3(p, 18.6, [[ANCHOR_SET - 0.5, onGround(to)]], {arms: CARRY, per: 0.42, end: CARRY});
 		p.key(ANCHOR_SET, {...CARRY, lean: 0.45, hp: 0.4, kR: 0.6, kL: 0.6, lRf: 0.45, lLf: 0.45}, 'io').key(ANCHOR_SET + 0.8, CALM3, 'io');
 		st.watch(p, 18.6, ANCHOR_AT);
@@ -209,7 +216,6 @@ export const sDrop = (() => {
 	for (let i = 0; i < 6; i++) st.sound(24.8 + i * 0.7, `item/armor/equip_netherite${(i % 4) + 1}`, 0.3);
 
 	// ================= Кислота — последним, в самый центр
-	const K_AT = v3(0.3, 0, -8.2);
 	const kj = jump(KIS3, K_AT, KIS_T0, 16, 0, 55);
 	kj.p.a.blood = [{t: 0, level: 0.35}];
 	st.slow(kj.land - 0.3, 1.4, 0.2);
@@ -279,5 +285,5 @@ export const sDrop = (() => {
 						.addScaledVector(SLOPE_DIR, 0.45)
 				: ANCHOR_AT,
 	});
-	return scene('p3-drop', LENF, b, {shots, mood: () => DAY(), world: 'spawn3', spawn3, flights});
+	return scene('p3-drop', LENF, b, {shots, mood: () => DAY(), world: 'spawn3', spawn3, flights, hide: (_id, t, a) => t < (unborn.get(a) ?? -1)});
 })();

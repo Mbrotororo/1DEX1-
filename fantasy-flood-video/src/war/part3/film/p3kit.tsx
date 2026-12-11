@@ -161,6 +161,8 @@ export const arrived = (tb: number, t: number) => t >= tb + 0.18;
 export const CELLAR = {x0: -4, x1: 4, z0: -18, z1: -10, y: -14, h: 4};
 export const CELLAR_ANCHOR = new THREE.Vector3(0.5, CELLAR.y + 0.5, -17.0);
 export const CELLAR_CHEST = new THREE.Vector3(2.6, CELLAR.y, -17.0);
+// проём в потолке над лестницей: от z = STAIRWELL до стены z1
+export const STAIRWELL = -13;
 // ступени у западной стены: [верх ступени, z от, z до]
 export const CELLAR_STEPS: [number, number, number][] = [
 	[CELLAR.y + 3, -11, -10],
@@ -226,16 +228,16 @@ export const Cellar: React.FC<{t: number; charges: number; lid: number; glow: nu
 			<mesh material={mats.side} position={[x1 + 0.25, y + h / 2, (z0 + z1) / 2]}>
 				<boxGeometry args={[0.5, h, D + 1]} />
 			</mesh>
-			{/* потолок с проёмом люка над верхней ступенью */}
+			{/* потолок; над лестницей — проём во всю её длину (как в жизни: голова не задевает доски) */}
 			<mesh material={mats.ceil} position={[(x0 + 1.5 + x1) / 2, y + h + 0.25, (z0 + z1) / 2]}>
 				<boxGeometry args={[W - 1.5, 0.5, D + 1]} />
 			</mesh>
-			<mesh material={mats.ceil} position={[x0 + 0.75, y + h + 0.25, (z0 + z1 - 1) / 2]}>
-				<boxGeometry args={[1.5, 0.5, D - 1]} />
+			<mesh material={mats.ceil} position={[x0 + 0.75, y + h + 0.25, (z0 - 0.5 + STAIRWELL) / 2]}>
+				<boxGeometry args={[1.5, 0.5, STAIRWELL - z0 + 0.5]} />
 			</mesh>
 			{/* в проёме — тёплый свет бара; крышка люка откинута */}
-			<mesh material={sky} position={[x0 + 0.75, y + h + 0.6, z1 - 0.5]} rotation={[Math.PI / 2, 0, 0]}>
-				<planeGeometry args={[1.5, 1]} />
+			<mesh material={sky} position={[x0 + 0.75, y + h + 0.6, (STAIRWELL + z1) / 2]} rotation={[Math.PI / 2, 0, 0]}>
+				<planeGeometry args={[1.5, z1 - STAIRWELL]} />
 			</mesh>
 			<group position={[x0 + 0.75, y + h + 0.5, z1 - 1]} rotation={[(-Math.PI / 2) * hatch, 0, 0]}>
 				<mesh material={trap} position={[0, 0.05, 0.5]}>

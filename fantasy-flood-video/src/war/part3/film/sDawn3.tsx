@@ -9,6 +9,7 @@ import {scene, type FxProps, type OverlayProps} from '../../film/scene';
 import {DAY} from '../../part2/common';
 import type {WeaponId} from '../../roster';
 import {calmActor} from '../calm';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {HILL_TOP, PC3} from '../world3';
 import {BL3, CALM3, HWS} from './common3';
@@ -41,6 +42,7 @@ const LAID: [WeaponId, THREE.Vector3, THREE.Euler, number][] = [
 
 export const sDawn3 = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(true);
 
 	const bl = st.add({...BL3, right: 'goated', left: 'dagger'}, B_AT.clone(), faceTo(B_AT, PC3), CALM3);
 	bl.a.blood = [{t: 0, level: 0.55}];
@@ -121,6 +123,7 @@ export const sDawn3 = (() => {
 		world: 'spawn3',
 		spawn3: (t) => ({
 			pc: 1,
+			blast: 60,
 			boom: 120,
 			dawn: Math.min(1, t / 6),
 			snow: 0.15,

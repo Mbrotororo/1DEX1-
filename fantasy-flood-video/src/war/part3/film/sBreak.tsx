@@ -10,6 +10,7 @@ import type {FighterDef} from '../../roster';
 import {chestAt} from '../../stage';
 import {calmActor, calmPair} from '../calm';
 import {RIFT3} from '../extras3';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {BLAST, PC3} from '../world3';
 import {BL3, CALM3, FTS, HWS, KIS3, ME3, NORTH, run3} from './common3';
@@ -39,6 +40,7 @@ export const slotFace = (i: number) => (i / 15) * Math.PI * 2 + 0.2;
 
 export const sBreak = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(false);
 	const rnd = mulberry32(909);
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
@@ -87,7 +89,8 @@ export const sBreak = (() => {
 	for (let i = 0; i < 10; i++) st.sound(BOOM + 0.6 + i * 0.11, `step/stone${(i % 6) + 1}`, 0.5 - i * 0.03);
 	st.sound(BOOM + 0.8, 'random/break', 0.6, 0.7);
 
-	// ================= в пролом бегут FunTime
+	// ================= в пролом бегут FunTime (стены и домика у ворот больше нет)
+	st.solid = solid3(true);
 	const mass: Puppet[] = [];
 	for (let i = 0; i < 10; i++) {
 		const from = v3(14 + (i % 5) * 2.2 + rnd(), 0, -58 - Math.floor(i / 5) * 2.5);

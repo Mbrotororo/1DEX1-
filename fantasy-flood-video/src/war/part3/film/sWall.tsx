@@ -10,6 +10,7 @@ import type {FighterDef} from '../../roster';
 import {chestAt, type Actor} from '../../stage';
 import {calmActor, calmPair} from '../calm';
 import {RIFT3} from '../extras3';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {ANCHOR_AT, HILL_TOP, PC3, SLOPE_DIR, inPond, slopeAt} from '../world3';
 import {CALM3, FTS, HWS, ME3, NORTH, handAt, onGround, run3} from './common3';
@@ -46,6 +47,7 @@ export const pondHoles = (): [number, number, number, number][] => ICE.map(([, ,
 
 export const sWall = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(false);
 	const rnd = mulberry32(808);
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
@@ -269,10 +271,11 @@ export const sWall = (() => {
 		st.brawl(a, b, 0, 12 + rnd() * 28, 850 + i * 5, end, {quiet: true});
 		// второй FunTime ждёт рядом
 		if (i % 2 === 0) {
+			// за спиной своего, не вплотную к схватке
 			const q = c
 				.clone()
-				.addScaledVector(dirOf(ang), 2.6)
-				.add(v3((rnd() - 0.5) * 2, 0, (rnd() - 0.5) * 2));
+				.addScaledVector(dirOf(ang), 3.0 + rnd() * 0.6)
+				.addScaledVector(dirOf(ang + Math.PI / 2), (rnd() - 0.5) * 2);
 			const p = st.add(ft(), q, faceTo(q, a.a.pos));
 			st.watch(p, 0, a);
 		}
@@ -327,7 +330,7 @@ export const sWall = (() => {
 		// из-за стены щитов: от ворот бегут FunTime
 		[0, fixed(v3(2.6, 3.0, -23.5), v3(2.2, 3.1, -24.2), v3(0, 0.8, -42), v3(0, 0.8, -38), 44)],
 		// сбоку, низко: удар в щиты (слоу-мо)
-		[2.4, fixed(v3(7.6, 0.9, -31.6), v3(7.1, 0.9, -31.1), v3(0, 1.2, -30.4), v3(0, 1.2, -30.2), 40)],
+		[2.4, fixed(v3(7.6, 0.9, -30.8), v3(7.1, 0.9, -30.3), v3(0, 1.2, -30.4), v3(0, 1.2, -30.2), 40)], // не в сугробе (6..9, -35..-32)
 		// из-за плеча щитоносца
 		[4.1, calmPair(wall[3].a, charge[3].a, {from: [-2.2, 0.62, 1.3], to: [-2.0, 0.62, 1.2], fov: 40, lookK: 0.7})],
 		// спереди: второй ряд колет из-за щитов
@@ -337,7 +340,7 @@ export const sWall = (() => {
 		// холм: якорь светится, охрана
 		[9.0, fixed(v3(30, 3.0, -22), v3(30.6, 3.0, -22.4), ANCHOR_AT.clone().add(v3(0, 0.6, 0)), ANCHOR_AT.clone().add(v3(0, 0.5, 0)), 11)],
 		// пруд: FunTime идут по льду
-		[10.2, fixed(v3(-24, 5.5, -27), v3(-23, 5.8, -27.6), v3(-12, 0.5, -41), v3(-12, 0.5, -42), 46)],
+		[10.2, fixed(v3(-14.8, 5.5, -25.7), v3(-14.2, 5.8, -26.3), v3(-12, 0.5, -41), v3(-12, 0.5, -42), 46)], // не в кроне большой ёлки
 		// из-за плеча: замах трезубцем
 		[11.9, calmPair(throwers[0].a, walkers[0].p.a, {from: [-2.6, 0.7, 0.5], to: [-2.4, 0.6, 0.45], fov: 42, lookK: 0.75})],
 		// за трезубцем
@@ -349,7 +352,7 @@ export const sWall = (() => {
 		// лёд трескается под ногами
 		[14.6, fixed(w1.clone().add(v3(-2.6, 0.3, 3.0)), w1.clone().add(v3(-2.3, 0.28, 2.7)), w1.clone().add(v3(0, 0.7, 0)), w1.clone().add(v3(0, 0.2, 0)), 40)],
 		// с северного берега: трезубцы возвращаются в руки
-		[15.8, fixed(v3(-12, 3, -51), v3(-12.5, 3.2, -51.5), v3(-12, 0.8, -36), v3(-12, 0.9, -35), 44)],
+		[15.8, fixed(v3(-12, 4.4, -51), v3(-12.5, 4.6, -51.5), v3(-12, 0.8, -36), v3(-12, 0.9, -35), 44)], // поверх стены, а не сквозь неё
 		// над площадью: бой везде
 		[17.5, fn((_s, kk) => cam(v3(-22 + 7 * kk, 6, 15), v3(0, 1, -5), 50))],
 		// ёлка: дуэли

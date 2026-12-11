@@ -9,6 +9,7 @@ import {DAY} from '../../part2/common';
 import {HOLD, PINNED} from '../../part2/sStorm';
 import {chestAt, headAt} from '../../stage';
 import {calmActor, calmPair, smooth} from '../calm';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {ANCHOR_AT, HILL_TOP, SLOPE_DIR, slopeAt} from '../world3';
 import {BL3, CALM3, FTS, Glowstone, HWS, KIS3, ME3, handAt, onGround, run3} from './common3';
@@ -41,6 +42,7 @@ const CLICK = 25.0;
 
 export const sPact = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(true);
 	const rnd = mulberry32(1301);
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
@@ -326,7 +328,7 @@ export const sPact = (() => {
 		shots,
 		mood: () => DAY(),
 		world: 'spawn3',
-		spawn3: (t) => ({pc: 1, rift: 1, dark: 0.45, red: 0.4, snow: 0.35, anchor: t < INSERT ? 0 : 1, crack: 1}),
+		spawn3: (t) => ({pc: 1, blast: 60, rift: 1, dark: 0.45, red: 0.4, snow: 0.35, anchor: t < INSERT ? 0 : 1, crack: 1}),
 		flights,
 		fx: Fx,
 		// удар кинжалом: музыка пропадает

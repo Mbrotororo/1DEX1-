@@ -234,8 +234,7 @@ const mirrorZ = (v: Voxels, oz: number): Voxels => {
 	return m;
 };
 
-const buildWorld = (detail: Detail) => {
-	const v = new TexVoxels();
+const fillWorld = (v: TexVoxels) => {
 	paintWorld(v);
 	for (const h of HOUSES) if (h !== BLAST_HOUSE) xmasHouse(v, h);
 	// постамент и лиса — на юге площади, между домами, смотрит на площадь;
@@ -282,8 +281,9 @@ const buildWorld = (detail: Detail) => {
 	];
 	piles.forEach(([x, z, rx, h, rz], i) => pile(v, x, z, rx, h, rz, 40 + i));
 	v.snowCap(0.88, 3);
-	return v.buildTex(detail, 1, {noise: 0.04, seed: 3});
+	return v;
 };
+const buildWorld = (detail: Detail) => fillWorld(new TexVoxels()).buildTex(detail, 1, {noise: 0.04, seed: 3});
 
 // ---------------------------------------------------------------- горы за площадью
 // Хребты на севере — крупные блоки (4 м), в дымке: чем дальше, тем ближе к цвету тумана.
@@ -445,8 +445,7 @@ const snowRingGeometry = () => {
 // ---------------------------------------------------------------- третья часть
 // северо-восточный домик и ворота со стенами — отдельно: их разносит ТНТ
 const BLAST_HOUSE = HOUSES[9];
-const buildBlast = (detail: Detail, ruined: boolean) => {
-	const v = new TexVoxels();
+const fillBlast = (v: TexVoxels, ruined: boolean) => {
 	paintWorld(v);
 	xmasHouse(v, BLAST_HOUSE);
 	// арка над тропой: столбы из каменного кирпича, балка из ели, наверху зубцы
@@ -469,7 +468,18 @@ const buildBlast = (detail: Detail, ruined: boolean) => {
 		}
 	}
 	v.snowCap(0.88, 4);
-	return v.buildTex(detail, 1, {noise: 0.04, seed: 5});
+	return v;
+};
+const buildBlast = (detail: Detail, ruined: boolean) => fillBlast(new TexVoxels(), ruined).buildTex(detail, 1, {noise: 0.04, seed: 5});
+
+// твёрдые блоки площади (дома, ёлки, фонари, ворота, стены) — для проверки, что бойцы не проходят сквозь них
+export const solids3 = (ruined: boolean) => {
+	const a = fillWorld(new TexVoxels());
+	const b = fillBlast(new TexVoxels(), ruined);
+	return (x: number, y: number, z: number) => {
+		const c = a.get(x, y, z) ?? b.get(x, y, z);
+		return Boolean(c && c.kind !== 'thin');
+	};
 };
 
 // холм: земля и камень, сверху слой снега; на вершине кольцо обсидиана

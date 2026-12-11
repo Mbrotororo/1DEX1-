@@ -8,6 +8,7 @@ import {sSmyrf} from '../../part2/sSmyrf';
 import {HOLD, LOW, PINNED, sStorm} from '../../part2/sStorm';
 import {headAt, hitBurst, weaponSeg} from '../../stage';
 import {calmActor, calmPair, smooth} from '../calm';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {PC3} from '../world3';
 import {BL3, CALM3, FTS, HWS, KIS3, ME3, run3} from './common3';
@@ -46,6 +47,7 @@ export const HIT_AGAIN = STRIKE + 1.9; // «Опять?..»
 
 const sHitFull = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(true);
 	let k = 0;
 	const hw = () => HWS[k++ % HWS.length];
 	let j = 3;
@@ -239,7 +241,7 @@ const sHitFull = (() => {
 		shots,
 		mood: () => DAY(),
 		world: 'spawn3',
-		spawn3: () => ({pc: 1, rift: 1, dark: 0.5, red: 0.4, snow: 0.35, anchor: 1, crack: 1}),
+		spawn3: () => ({pc: 1, blast: 60, rift: 1, dark: 0.5, red: 0.4, snow: 0.35, anchor: 1, crack: 1}),
 		// во время шага — глухо, как под водой
 		audio: (ft) => ({muffle: ft > fWalk0 && ft < fWalk1 ? 0.7 : 0, gain: 1}),
 	});

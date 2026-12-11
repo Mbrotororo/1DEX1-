@@ -3,14 +3,15 @@ import {mulberry32} from '../../../lib/rng';
 import {cam, cuts, fixed, fn} from '../../film/common';
 import {faceTo, v3, type Puppet} from '../../film/kit';
 import {scene, sm, type FxProps} from '../../film/scene';
-import {DAY, walkPath} from '../../part2/common';
+import {DAY} from '../../part2/common';
 import {PANT} from '../../part2/sStorm';
 import {headAt, type Actor} from '../../stage';
 import {P3_HOLYWORLD} from '../army';
 import {calmActor, smooth} from '../calm';
+import {solid3} from '../solid3';
 import {LiveStage} from '../live';
 import {BELL, PC3} from '../world3';
-import {BL3, CALM3, NORTH, SOUTH} from './common3';
+import {BL3, CALM3, NORTH, SOUTH, walk3} from './common3';
 import {TpBeams, arrived, type Beam} from './p3kit';
 
 // 4. Сбор HolyWorld (2:00–2:40). По всему спавну бьют бело-бирюзовые лучи
@@ -35,6 +36,7 @@ const RAISE_L = {...CALM3, hp: -0.15, aLf: 2.75, aLo: 0.12, eL: 0.08, wpL: 1.2};
 
 export const sGather = (() => {
 	const st = new LiveStage();
+	st.solid = solid3(false);
 	const bl = st.add(BL3, v3(BELL.x, 0, BELL.z + 1.05), NORTH, PANT);
 	bl.a.swaps = [{t: -100, right: null}];
 	bl.a.blood = [{t: 0, level: 0.5}];
@@ -67,7 +69,7 @@ export const sGather = (() => {
 		st.watch(p, tb + 0.3, PC3.clone().setY(1.5));
 		const t0 = tb + 0.8 + rnd() * 0.5;
 		const dur = Math.max(1.2, at.distanceTo(spot) / 2.8);
-		walkPath(p, t0, [[t0 + dur, spot]], {arms: CALM3, face: NORTH});
+		walk3(p, t0, [[t0 + dur, spot]], {arms: CALM3, face: NORTH});
 		st.watch(p, t0 + dur + 0.3, bl);
 		hw.push({p, tb});
 		if (i % 2 === 0 || tb < 8) st.sound(tb, i % 2 ? 'mob/endermen/portal2' : 'mob/endermen/portal', tb < 8 ? 0.45 : 0.18, 1.1 + (i % 4) * 0.06);
@@ -77,7 +79,7 @@ export const sGather = (() => {
 	// ---- Bloodu: смотрит на лучи, идёт к ПК, встаёт перед строем
 	st.watch(bl, 1.0, beams[0].pos.clone().setY(1.5));
 	st.watch(bl, 6.0, beams[Math.floor(n / 4)].pos.clone().setY(1.5));
-	walkPath(bl, 17.0, [[20.0, BL_SPOT]], {arms: PANT, face: SOUTH});
+	walk3(bl, 17.0, [[20.0, BL_SPOT]], {arms: PANT, face: SOUTH});
 	for (let t = 17.2, i = 0; t < 20; t += 0.36, i++) st.sound(t, `step/stone${(i % 6) + 1}`, 0.4);
 	st.watch(bl, 20.2, RANK(24).setY(1.6));
 	st.watch(bl, 30.6, RANK(3).setY(1.6));
@@ -131,7 +133,7 @@ export const sGather = (() => {
 			22.0,
 			fn((_s, k) => {
 				const a = -0.9 + 1.9 * sm(0, 1, k);
-				return cam(C.clone().add(v3(Math.sin(a) * 26, 15 - 4 * k, Math.cos(a) * 26)), C.clone().add(v3(0, 0, -3)), 46);
+				return cam(C.clone().add(v3(Math.sin(a) * 22, 15 - 4 * k, Math.cos(a) * 22)), C.clone().add(v3(0, 0, -3)), 46); // ближе: не сквозь статую лисы
 			}),
 		],
 		// «Они придут за ПК.»
