@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import {P, type FPose} from '../rig';
 import type {Mood} from '../Battlefield';
 import {MOVIE_LEN} from '../film/Movie';
-import {Stage, v3} from '../film/kit';
+import {Stage, v3, type Puppet} from '../film/kit';
 import {SOUTH} from '../film/common';
-import type {Actor} from '../stage';
+import type {Actor, PathKey} from '../stage';
+import type {Ease} from '../anim';
 
 // Вторая часть «Предатель»: всё в мире первой части — поле с ПК на постаменте,
 // городок и бар. Поле — как после битвы: разлом закрыт, трещина выжжена,
@@ -60,3 +62,35 @@ export const hideSet =
 // на ступенях постамента (нижний ярус — высота 1)
 export const STEP_Y = 1;
 export const tmp = new THREE.Vector3();
+
+// спокойно стоит с оружием в опущенной руке (не боевая стойка)
+export const CALM: FPose = P({lRo: 0.05, lLo: 0.05, lean: 0.05, aRf: 0.18, aRo: 0.12, eR: 0.35, wpR: 1.15, aLf: 0.12, aLo: 0.12, eL: 0.3, wpL: 1.1});
+// поставить спокойную позу с самого начала
+export const calm = (...ps: {a: {keys: {p: FPose}[]}}[]) => ps.forEach((p) => (p.a.keys[0].p = CALM));
+
+// Перенести бойца по пути в точку to (с высотой) с t0 до t1, позу задаёт вызывающий.
+// Сдвиги позы обнуляются: дальше боец стоит в точке пути (как goTo, но без бега).
+export const slide = (p: Puppet, t0: number, t1: number, to: THREE.Vector3, o: {face?: number; e?: Ease} = {}) => {
+	const last = p.a.path?.[p.a.path.length - 1];
+	const base = last ? last.p : p.a.pos;
+	const f0 = last ? last.f : p.a.facing;
+	const here = new THREE.Vector3(p.x, 0, p.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), f0).add(base);
+	const path: PathKey[] = p.a.path ?? [{t: 0, p: base.clone(), f: f0, e: 'lin'}];
+	p.hold(t0);
+	path.push({t: t0, p: base.clone(), f: f0, e: 'lin'});
+	p.x = 0;
+	p.z = 0;
+	p.key(t0 + 0.02, {...p.last.p, x: 0, z: 0});
+	path.push({t: t0 + 0.02, p: here.clone(), f: f0, e: 'lin'});
+	path.push({t: t1, p: to.clone(), f: o.face ?? f0, e: o.e ?? 'io'});
+	p.a.path = path;
+	return p;
+};
+// повернуться на месте к углу face
+export const turn = (p: Puppet, t0: number, t1: number, face: number) => {
+	const last = p.a.path?.[p.a.path.length - 1];
+	const base = last ? last.p : p.a.pos;
+	const f0 = last ? last.f : p.a.facing;
+	const here = new THREE.Vector3(p.x, 0, p.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), f0).add(base);
+	return slide(p, t0, t1, here, {face});
+};

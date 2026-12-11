@@ -3,7 +3,7 @@ import type {FPose} from '../rig';
 import {Stage, v3} from '../film/kit';
 import {NORTH, SOUTH, actor, breathe, cuts, fixed, gait, goTo, pair} from '../film/common';
 import {lerp, scene, sm} from '../film/scene';
-import {DAY, STEP_Y, hideSet, memorial} from './common';
+import {DAY, STEP_Y, calm, hideSet, memorial} from './common';
 
 // 1. Рассвет после битвы (0:00–0:35): трое выживших у ПК среди воткнутого
 // оружия. Из метели с поля бредёт раненый Дедлонели — его не было ни среди
@@ -19,7 +19,9 @@ export const sDawn = (() => {
 	const smy = st.add('smyrf', v3(-2.3, STEP_Y, -12.9), SOUTH);
 	const bl = st.add('bloodu', v3(1.6, STEP_Y, -12.9), SOUTH);
 	const dead = st.add('deadlonely', v3(-1.5, 0, 16), NORTH);
+	dead.a.blood = [{t: 0, level: 1}]; // весь в крови после ночи в трещине
 	const ghosts = memorial(st);
+	calm(me, bl);
 
 	// 1DEX1 смотрит на косу Нефора, потом — на поле; дальше стоит, не шелохнувшись
 	breathe(me, 0, 7.4, 0);
@@ -77,17 +79,17 @@ export const sDawn = (() => {
 		// у самой земли мимо воткнутого оружия — к постаменту, на нём трое
 		[0, fixed(v3(5.5, 0.55, 9), v3(3.6, 0.75, 2.5), v3(0, 1.6, -12.5), v3(-0.2, 2.0, -13), 44)],
 		// 1DEX1: взгляд на косу Нефора
-		[7, actor(me.a, [1.5, 0.35, 0.05], [1.25, 0.3, 0.05], 36, 'head')],
+		[7, actor(me.a, [2.3, -1.0, -0.3], [2.0, -0.9, -0.3], 32, 'head')], // слева: меч в правой руке не закрывает лицо
 		// из-за плеча SMYRF: тёмная фигура в метели
 		[12.8, fixed(v3(-3.1, 3.05, -14.2), v3(-3.0, 3.0, -14.0), v3(-1.5, 1.2, 12), v3(-1.5, 1.1, 8), 26)],
 		// Дедлонели бредёт прямо на камеру
 		[17.5, actor(dead.a, [3.4, 0.4, 0.05], [2.8, 0.35, 0.0], 42, 'chest')],
 		// Bloodu подхватывает его
-		[24.3, pair(dead.a, bl.a, {from: [-1.5, 3.6, 0.4], to: [-0.6, 3.0, 0.3], fov: 44})],
+		[24.3, pair(dead.a, bl.a, {from: [-1.8, 4.6, 0.7], to: [-1.0, 4.0, 0.5], fov: 42})],
 		// кран над Дедлонели: впереди ПК и логотип, на ступенях 1DEX1
 		[30.2, fixed(v3(-1.6, 1.3, -2.5), v3(-1.2, 4.2, 0.5), v3(-0.8, 1.6, -8), v3(0, 3.8, -17), 42)],
 	]);
-	return scene('p2-dawn', LEN, b, {shots, mood: (t) => DAY({dawn: lerp(0.55, 1, sm(0, 14, t)), snow: 0.3 + 0.8 * sm(9, 13, t) * (1 - sm(23, 28, t))}), hide: hideSet(ghosts)});
+	return scene('p2-dawn', LEN, b, {shots, mood: (t) => DAY({dawn: lerp(0.4, 0.72, sm(0, 14, t)), snow: 0.3 + 0.8 * sm(9, 13, t) * (1 - sm(23, 28, t))}), hide: hideSet(ghosts)});
 })();
 
 function armsOf(p: FPose): Partial<FPose> {

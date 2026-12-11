@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {armorMaterial, armorTexture, glintMaterial} from './armor';
+import {bloodStage, bloodTextures} from './blood';
 import {bendable, limbBox, type BendU} from './body';
 import type {ItemModel} from './items';
 import {ELBOW_Y, KNEE_Y, trs, type RigMats} from './rig';
@@ -41,6 +42,7 @@ export type FighterLook = {
 	glow: number; // 0..1 свечение оружия
 	alpha: number; // 0..1 видимость
 	gold?: number; // золотое сияние (тотем)
+	blood?: number; // 0..1 кровь на скине и броне
 	time: number;
 };
 
@@ -176,13 +178,30 @@ export const Fighter: React.FC<{def: FighterDef; assets: FighterAssets; mats: Ri
 		const item = new THREE.MeshLambertMaterial({vertexColors: true});
 		const aura = new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth, fog: false});
 		const itemGlint = def.enchant ? glintMaterial('#8a4dff', null, 0.4) : null;
-		return {sets, item, aura, itemGlint};
+		return {sets, item, aura, itemGlint, armorTex, blood: new Map<number, {skin: THREE.Texture; armor: THREE.Texture}>()};
 	}, [skin, def]);
+
+	// кровь: окровавленные копии скина и брони, по одной на ступень
+	const bs = bloodStage(look.blood ?? 0);
+	let skinMap: THREE.Texture = skin;
+	let armorMap: THREE.Texture = m.armorTex;
+	if (bs > 0) {
+		let b = m.blood.get(bs);
+		if (!b) {
+			b = bloodTextures(skin.image as CanvasImageSource, m.armorTex.image as CanvasImageSource, def.slim, def.id, bs);
+			m.blood.set(bs, b);
+		}
+		skinMap = b.skin;
+		armorMap = b.armor;
+	}
 
 	// красная вспышка урона и золото тотема
 	const red = look.hurt;
 	const gold = look.gold ?? 0;
 	for (const s of Object.values(m.sets)) {
+		s.base.map = skinMap;
+		s.over.map = skinMap;
+		s.armor.map = armorMap;
 		for (const mat of [s.base, s.over, s.armor]) {
 			mat.color.setRGB(1, 1 - 0.28 * red, 1 - 0.28 * red);
 			mat.emissive.setRGB(0.14 * red + 0.55 * gold, 0.42 * gold, 0.08 * gold);

@@ -1,12 +1,14 @@
 import type {SceneDef} from '../film/scene';
 import {sDawn} from './sDawn';
+import {sGrin} from './sGrin';
+import {sKislota} from './sKislota';
 import {stub} from './stub';
 
 // Порядок сцен второй части (8:00)
 export const P2_SCENES: SceneDef[] = [
 	sDawn, // 0:00–0:35 рассвет, Дедлонели выходит из метели
-	stub('p2-grin', 30), // 0:35–1:05 флешбэк: Дедлонели в метели у трещины
-	stub('p2-kislota', 40), // 1:05–1:45 Кислота возрождается в баре
+	sGrin, // 0:35–1:05 флешбэк: Дедлонели в метели у трещины
+	sKislota, // 1:05–1:45 Кислота возрождается в баре
 	stub('p2-night', 50), // 1:45–2:35 ночная попытка Кислоты
 	stub('p2-deal', 50), // 2:35–3:25 сделка
 	stub('p2-smyrf', 50), // 3:25–4:15 смерть SMYRF

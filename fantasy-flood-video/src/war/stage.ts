@@ -24,6 +24,7 @@ export type Actor = {
 	path?: PathKey[];
 	swaps?: Swap[];
 	chute?: Chute; // прилетел из разлома на парашюте
+	blood?: {t: number; level: number}[]; // кровь на скине: с момента t уровень level (0..1)
 };
 
 export const poseAt = (a: Actor, t: number): FPose => sample(a.keys, t);
