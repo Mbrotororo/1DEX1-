@@ -1,6 +1,6 @@
 import {ThreeCanvas} from '@remotion/three';
 import React from 'react';
-import {AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Audio, getInputProps, Sequence, staticFile, useCurrentFrame} from 'remotion';
 import {useWarAssets} from '../../assets';
 import {Sfx, type SfxEvent} from '../../Sfx';
 import type {SceneDef} from '../../film/scene';
@@ -44,7 +44,23 @@ const mixAt = (T: number) => {
 	return def.audio?.(ft) ?? {muffle: 0, gain: 1};
 };
 
+// Звук рендерим отдельно с {"audioOnly": true}: без тяжёлой 3D-сцены Remotion успевает
+// записать звуки каждого кадра (под нагрузкой он теряет их на отдельных кадрах — щелчки и дыры в музыке).
+const AUDIO_ONLY = (getInputProps() as {audioOnly?: boolean}).audioOnly === true;
+
 export const Part3Movie: React.FC = () => {
+	if (AUDIO_ONLY) return <Part3Sound />;
+	return <Part3Picture />;
+};
+
+const Part3Sound: React.FC = () => (
+	<AbsoluteFill style={{backgroundColor: '#000'}}>
+		<Part3Music />
+		<Sfx events={ALL_SFX} fps={P3_FPS} />
+	</AbsoluteFill>
+);
+
+const Part3Picture: React.FC = () => {
 	const assets = useWarAssets(P3_ARMY);
 	const tex = useP3Tex();
 	const frame = useCurrentFrame();
