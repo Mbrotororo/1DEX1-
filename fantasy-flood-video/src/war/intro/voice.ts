@@ -5,8 +5,8 @@ export type VoiceLine = {who: string; scene: string; t: number; len: number; tex
 
 export const VOICE_LINES: VoiceLine[] = [
 	{who: 'Нефор', scene: 'call-nefor', t: 0.6, len: 6.2, text: 'Пацаны, срочно! Го в бар — пиво с меня. Тема есть, пиздец срочная.'},
-	{who: '1DEX1', scene: 'call-split', t: 3.2, len: 2.2, text: 'Нефор, бля… ты время видел?'},
-	{who: 'Зако', scene: 'call-split', t: 5.8, len: 1.8, text: 'Щас, видос досмотрю, бля…'},
+	{who: '1DEX1', scene: 'call-split', t: 3.2, len: 2.2, text: 'Нефор, ты охренел? Время видел?'},
+	{who: 'Зако', scene: 'call-split', t: 5.8, len: 1.8, text: 'Ща, бро, видос досмотрю…'},
 	{who: 'Нефор', scene: 'call-split', t: 8.0, len: 1.6, text: 'Нахуй видосы! Бегом!'},
 	{who: 'Дедлонели', scene: 'call-split', t: 10.0, len: 2.0, text: 'Ладно, ща доем — и еду.'},
 	{who: 'Нефор', scene: 'bar-a', t: 1.5, len: 4.0, text: 'Короче. FunTime хотят спиздить наш ПК.'},
