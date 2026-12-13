@@ -57,7 +57,7 @@ const def = (shot: ShotId, s: number, cell: number): ShotDef => {
 		case 'bmed':
 			return {pos: v(mx(0.75), 1.5, 0.75), look: v(mx(0.9), 1.55, -2.2), fov: 30, push: 0.03, focus: 'head', range: 1.6, bokeh: 3};
 		case 'bclose':
-			return {pos: v(mx(0.05), 1.52, -0.15), look: v(mx(0.42), 1.48, -1.75), fov: 31, push: 0.03, orbit: mir ? 0.03 : -0.03, focus: 'head', range: 0.8, bokeh: 4, follow: 0.5, drop: 0.16};
+			return {pos: v(mx(0.05), 1.52, -0.15), look: v(mx(0.42), 1.48, -1.75), fov: 34, push: 0.03, orbit: mir ? 0.03 : -0.03, focus: 'head', range: 0.8, bokeh: 4, follow: 0.5, drop: 0.2};
 		case 'bwide':
 			return {pos: v(mx(1.9), 1.6, 2.7), look: v(mx(1.45), 1.5, -2.2), fov: 34, push: 0.035, focus: 'head', range: 3.0, bokeh: 2};
 		case 'top':

@@ -482,8 +482,8 @@ export const Studio: React.FC<{state: StudioState; assets: StudioAssets; viewH: 
 	for (let i = 0; i < 3; i++) {
 		const sp = state.spots[i] + (state.winner === i ? win * 1.2 : 0);
 		s.neon.lens[i].color.copy(glow(C.warm, 6 * sp));
-		s.beams[i].uniforms.uPower.value = 0.16 * sp;
-		s.sheets[i].emissiveIntensity = 0.1 * sp;
+		s.beams[i].uniforms.uPower.value = 0.13 * sp;
+		s.sheets[i].emissiveIntensity = 0.07 * sp;
 	}
 	s.lampBeam.uniforms.uPower.value = 0.1 * state.lamp;
 	const light = Math.max(state.lamp, state.neon * 0.7);
@@ -583,6 +583,10 @@ export const Studio: React.FC<{state: StudioState; assets: StudioAssets; viewH: 
 // ------------------------------------------------------------------ свет
 // Семь источников: рассеянный, основной (тёплый, с тенью), контровой (фиолетовый неон),
 // спот на доску, лампа, экран ноутбука, неон у стены.
+const smooth01 = (x: number) => {
+	const k = Math.min(1, Math.max(0, x));
+	return k * k * (3 - 2 * k);
+};
 export const StudioLights: React.FC<{state: StudioState; head: THREE.Vector3}> = ({state, head}) => {
 	const l = useMemo(() => {
 		const key = new THREE.SpotLight('#ffdcb8', 0, 12, 0.5, 0.75, 1.6);
@@ -613,9 +617,15 @@ export const StudioLights: React.FC<{state: StudioState; head: THREE.Vector3}> =
 	// иначе у третьего листа лицо остаётся в тени
 	l.key.position.set(-2.0 + Math.max(0, head.x - 0.6), 2.5, 3.1);
 	l.key.target.position.copy(head).add(new THREE.Vector3(0, -0.25, 0.1));
+	// контровой свет: за столом он светит из-за спины справа. У доски за спиной места нет — оттуда он
+	// бил вскользь по листам и засвечивал логотипы, поэтому там он уходит под потолок над доской
+	// и светит сверху вниз, от стены в комнату: волосы и плечи подсвечены, доска не задета
+	const atBoard = smooth01((-0.6 - head.z) / 0.9);
+	l.rim.position.set(2.3 + (head.x - 0.9 - 2.3) * atBoard, 2.5 + 0.65 * atBoard, -2.2 - 0.25 * atBoard);
+	l.rim.angle = 0.7 - 0.25 * atBoard;
 	l.rim.target.position.copy(head);
 	l.key.intensity = 64 * state.lamp;
-	l.rim.intensity = 95 * state.neon;
+	l.rim.intensity = 95 * state.neon * (1 - 0.68 * atBoard);
 	const sp = (state.spots[0] + state.spots[1] + state.spots[2]) / 3;
 	l.board.intensity = 17 * (0.25 * state.neon + 0.75 * sp) + (state.win ?? 0) * 12;
 	l.lamp.intensity = 1.5 * state.lamp;
