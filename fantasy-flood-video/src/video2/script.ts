@@ -73,6 +73,9 @@ export type Clip = {
 export type Mark = 'emerald' | 'coal';
 const E: Mark = 'emerald';
 const C: Mark = 'coal';
+// теория про читеров (8:40) — про этот сервер: 0 HolyWorld, 1 FunTime, 2 ReallyWorld
+export const THEORY_SERVER = 2;
+
 export const SCORES: Record<'hw' | 'ft' | 'rw', Mark[]> = {hw: [E, E, C, E, E], ft: [E, E, C, E, C], rw: [E, E, C, E, C]};
 export const SERVER_KEYS = ['hw', 'ft', 'rw'] as const;
 export const totals = () => SERVER_KEYS.map((k) => SCORES[k].filter((m) => m === 'emerald').length);
@@ -360,11 +363,11 @@ export const CLIPS: Clip[] = [
 		pre: 3.6,
 		post: 0.3,
 		stance: 'board',
-		text: 'Ладно, пока не считаем — у меня есть теория. Почему на анархиях столько читеров? Я думаю, тут две причины. Первая — античит. По моему опыту он слабый: с читами летают, бьют через стену, и сервер это просто не видит.',
+		text: 'Ладно, пока не считаем — у меня есть теория. Почему на ReallyWorld столько читеров? Я думаю, тут две причины. Первая — античит. По моему опыту он там слабый: с читами летают, бьют через стену, и сервер это просто не видит.',
 		cues: [
 			cam({s: -3.6}, 'wide'),
 			{k: 'walk', at: {s: -3.5}, to: 'seat', s: 2},
-			{k: 'light', at: {s: -1.4}, set: {neon: 0.22, sheet: -1}, fade: 1.2},
+			{k: 'light', at: {s: -1.4}, set: {neon: 0.22, sheet: THEORY_SERVER}, fade: 1.2},
 			cam({s: -0.5}, 'close'),
 			g({s: -0.4}, 'lookAround', {dur: 1.3}),
 			g(0.02, 'leanIn', {dur: 2.2}),
@@ -378,7 +381,7 @@ export const CLIPS: Clip[] = [
 		id: 'theory-b',
 		post: 0.6,
 		stance: 'desk',
-		text: 'Вторая — модераторы. Мне кажется, им просто пофиг: кидаешь жалобу, а в ответ тишина. […свой случай: когда ты видел читера и что было после жалобы]. Это не доказательства, это моя теория. Но если я не прав — пусть меня переубедят в комментах.',
+		text: 'Вторая — модераторы. Мне кажется, им просто пофиг: кидаешь жалобу, а в ответ тишина. […свой случай на ReallyWorld: когда ты видел читера и что было после жалобы]. Это не доказательства, это моя теория. Но если я не прав — пусть меня переубедят в комментах.',
 		cues: [
 			cam(0, 'med'),
 			g(0.03, 'count', {n: 2}),

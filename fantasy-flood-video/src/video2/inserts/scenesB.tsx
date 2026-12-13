@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import {handPos, heroMats} from '../Hero';
 import {Kit} from '../kit';
 import {Boxes, Built, Guy, LightBeam, Spot, Sprite, Sun, cheerPose, cl, crowdSkin, lerp, pop, pulse, rnd, skinOf, sm, stand, up, type BoxInst, type V3} from './mini';
+import {THEORY_SERVER} from '../script';
+import type {V2Assets} from '../assets';
 import {chestGeo, type MiniCam, type MiniScene, type SceneProps} from './scenesA';
 import {GAVEL_HIT, GAVEL_PERIOD, GAVEL_T0, KISS_T, SWINGS, WAVE_T0, WAVE_V, WAVE_X0, WIPE_HERO_X, cheaterBeats, waveAt} from './timing';
 
@@ -550,7 +552,9 @@ const WallBeat: React.FC<{u: number; len: number}> = ({u, len}) => {
 	);
 };
 const bubbleMat = new THREE.MeshStandardMaterial({color: '#cfeaff', transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.1});
-const GuardBeat: React.FC<{u: number; len: number}> = ({u, len}) => {
+const GuardBeat: React.FC<{u: number; len: number; assets: V2Assets}> = ({u, len, assets}) => {
+	// лист сервера, про который теория, висит на будке спящего охранника
+	const sheetMat = useMemo(() => new THREE.MeshStandardMaterial({map: assets.sheets[THEORY_SERVER], roughness: 0.9}), [assets]);
 	const set = useMemo(() => {
 		const k = new Kit();
 		k.box('cobble', [0, -0.25, 0], [60, 0.5, 60]);
@@ -621,6 +625,7 @@ const GuardBeat: React.FC<{u: number; len: number}> = ({u, len}) => {
 			<pointLight position={[-0.6, 2.0, 2.2]} color="#ffd0a0" intensity={7} distance={7} decay={1.6} />
 			<pointLight position={[c[0], c[1] + 0.6, c[2] + 0.6]} color="#ff3040" intensity={9} distance={5} decay={1.6} />
 			<Built geo={set} />
+			<mesh geometry={PLANE} material={sheetMat} position={[-1.75, 0.82, -0.085]} rotation={[0, 0, 0.04]} scale={[0.5, 0.5, 1]} />
 			<group rotation={[0.06 + 0.012 * breathe, 0, 0.05]}>
 				<Built geo={robot.body} />
 				<Built geo={robot.head} position={[0, 1.7, 0.02]} rotation={[nod, 0.12, 0.1]} />
@@ -631,9 +636,9 @@ const GuardBeat: React.FC<{u: number; len: number}> = ({u, len}) => {
 		</>
 	);
 };
-const CheaterScene: React.FC<SceneProps> = ({t, len}) => {
+const CheaterScene: React.FC<SceneProps> = ({t, len, assets}) => {
 	const [b1, b2] = cheaterBeats(len);
-	return t < b1 ? <FlyBeat u={t} len={b1} /> : t < b2 ? <WallBeat u={t - b1} len={b2 - b1} /> : <GuardBeat u={t - b2} len={len - b2} />;
+	return t < b1 ? <FlyBeat u={t} len={b1} /> : t < b2 ? <WallBeat u={t - b1} len={b2 - b1} /> : <GuardBeat u={t - b2} len={len - b2} assets={assets} />;
 };
 const cheaterCam = (t: number, len: number): MiniCam => {
 	const [b1, b2] = cheaterBeats(len);
