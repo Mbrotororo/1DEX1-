@@ -28,6 +28,7 @@ const build = (): Ev[] => {
 		} else if (g.g === 'count') for (let k = 0; k < g.n; k++) add(g.t + 0.35 + (k + 0.3) * 0.42, 'step/cloth1', 0.16, 1.3);
 	}
 	for (const s of TL.scores) {
+		if (s.toss) add(s.t - 0.68, 'random/bow', 0.3, 0.7); // бросок из-за стола
 		if (s.kind === 'emerald') {
 			add(s.t, 'random/orb', 0.6, 1.0);
 			add(s.t + 0.04, 'note/pling', 0.3, 1.35);

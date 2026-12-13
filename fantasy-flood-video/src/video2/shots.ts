@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import {hash3} from '../lib/rng';
 import type {Shot} from './Cam';
-import {BOARD, TRAY, WALL_Z, cellPos, sheetX} from './layout';
-import {mirX} from './perform';
+import {BOARD, TRAY, WALL_Z, cellPos, mirX, sheetX} from './layout';
 import type {ShotId} from './script';
 import type {ShotNow} from './timeline';
 
@@ -23,6 +22,7 @@ export type ShotDef = {
 	range?: number; // глубина резкости (метры в фокусе)
 	bokeh?: number;
 	follow?: number; // насколько цель взгляда следует за головой ведущего (0..1)
+	drop?: number; // на сколько ниже центра головы целиться (чтобы в кадре были плечи)
 };
 
 const def = (shot: ShotId, s: number, cell: number): ShotDef => {
@@ -34,11 +34,11 @@ const def = (shot: ShotId, s: number, cell: number): ShotDef => {
 		case 'med':
 			return {pos: v(0.3, 1.16, 3.1), look: v(0.2, 1.22, 0), fov: 27, push: 0.035, focus: 'head', range: 1.1, follow: 0.35};
 		case 'close':
-			return {pos: v(0.78, 1.26, 2.0), look: v(0, 1.3, 0.25), fov: 20, push: 0.03, orbit: 0.03, focus: 'head', range: 0.7, bokeh: 4, follow: 0.6};
+			return {pos: v(1.0, 1.25, 2.45), look: v(0, 1.2, 0.25), fov: 24, push: 0.03, orbit: 0.03, focus: 'head', range: 0.7, bokeh: 4, follow: 0.6, drop: 0.13};
 		case 'side':
 			return {pos: v(2.25, 1.27, 1.55), look: v(0.0, 1.24, 0.3), fov: 23, orbit: 0.04, focus: 'head', range: 0.9, bokeh: 4, follow: 0.5};
 		case 'wide':
-			return {pos: v(0.9, 1.75, 5.4), look: v(0.5, 1.25, -0.6), fov: 36, push: 0.03, focus: 'head', range: 3.6, bokeh: 2};
+			return {pos: v(0.85, 1.55, 4.5), look: v(0.6, 1.2, -0.6), fov: 34, push: 0.03, focus: 'head', range: 3.6, bokeh: 2};
 		case 'low':
 			return {pos: v(0.9, 0.95, 2.4), look: v(0, 1.3, 0.1), fov: 26, push: 0.03, rise: 0.03, focus: 'head', range: 0.9, follow: 0.5};
 		case 'ots':
@@ -57,7 +57,7 @@ const def = (shot: ShotId, s: number, cell: number): ShotDef => {
 		case 'bmed':
 			return {pos: v(mx(0.75), 1.5, 0.75), look: v(mx(0.9), 1.55, -2.2), fov: 30, push: 0.03, focus: 'head', range: 1.6, bokeh: 3};
 		case 'bclose':
-			return {pos: v(mx(0.05), 1.56, -0.15), look: v(mx(0.42), 1.6, -1.75), fov: 23, push: 0.03, orbit: mir ? 0.03 : -0.03, focus: 'head', range: 0.8, bokeh: 4, follow: 0.5};
+			return {pos: v(mx(0.05), 1.52, -0.15), look: v(mx(0.42), 1.48, -1.75), fov: 31, push: 0.03, orbit: mir ? 0.03 : -0.03, focus: 'head', range: 0.8, bokeh: 4, follow: 0.5, drop: 0.16};
 		case 'bwide':
 			return {pos: v(mx(1.9), 1.6, 2.7), look: v(mx(1.45), 1.5, -2.2), fov: 34, push: 0.035, focus: 'head', range: 3.0, bokeh: 2};
 		case 'top':
@@ -73,6 +73,11 @@ const noise = (t: number, seed: number) => {
 	return a + (b - a) * (f * f * (3 - 2 * f));
 };
 
+// Где стоит камера плана — туда ведущий смотрит, когда говорит «в камеру». Для планов сбоку и общих
+// (side, wide, ots…) — null: там он смотрит в основную камеру, а эта снимает его со стороны.
+const EYE: ShotId[] = ['dark', 'med', 'close', 'low', 'bmed', 'bclose'];
+export const eyeCam = (shot: ShotId, s: number): THREE.Vector3 | null => (EYE.includes(shot) ? def(shot, s, -1).pos : null);
+
 export type CamNow = {shot: Shot; focus: number; range: number; bokeh: number};
 
 // камера в момент t: now — какой план идёт, head — где голова ведущего
@@ -82,7 +87,7 @@ export const cameraAt = (t: number, now: ShotNow, head: THREE.Vector3): CamNow =
 	const k = age / 10;
 	const pos = d.pos.clone();
 	const look = d.look.clone();
-	if (d.follow) look.lerp(v(head.x, head.y - 0.06, head.z), d.follow);
+	if (d.follow) look.lerp(v(head.x, head.y - (d.drop ?? 0.06), head.z), d.follow);
 	// наезд — к цели, облёт — вокруг неё
 	if (d.push) pos.lerp(look, Math.min(0.5, d.push * k));
 	if (d.orbit) {

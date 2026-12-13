@@ -20,9 +20,9 @@ export const V2_H = 804; // кадр 2.39:1, сверху и снизу — чё
 export const V2_FPS = 30;
 
 export const V2_FRAMES = Math.ceil(TOTAL * V2_FPS);
-// пробный кусок: холодное начало и правила
+// пробный кусок: холодное начало, правила, выход к доске и первый изумруд
 export const DEMO_FROM = clipById('open-a').t0;
-export const DEMO_TO = clipById('rules-b').t1;
+export const DEMO_TO = clipById('hw-online').t1;
 export const V2_DEMO_FRAMES = Math.ceil((DEMO_TO - DEMO_FROM) * V2_FPS);
 
 const WIN_T = TL.gests.find((g) => g.g === 'winner')?.t ?? Infinity;
@@ -67,7 +67,9 @@ export const V2Movie: React.FC<{start?: number; post?: boolean; speed?: number; 
 					<StudioLights state={state} head={hero.head} />
 					<Studio state={state} assets={assets} viewH={V2_H} />
 					<Hero skin={assets.skin} mats={hero.mats} face={hero.face} />
-					{hero.held ? <Item kind={hero.held.kind} size={ITEM_SIZE * hero.held.scale} position={[hero.held.pos.x, hero.held.pos.y, hero.held.pos.z]} rotation={[0, hero.held.rotY, 0]} /> : null}
+					{hero.held ? (
+						<Item kind={hero.held.kind} size={ITEM_SIZE * hero.held.scale} position={[hero.held.pos.x, hero.held.pos.y, hero.held.pos.z]} rotation={[0, hero.held.rotY, hero.held.rotZ ?? 0]} />
+					) : null}
 					{post ? <Post cfg={cfg} flags={flags} /> : null}
 				</ThreeCanvas>
 			) : null}

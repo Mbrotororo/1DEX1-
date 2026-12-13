@@ -44,5 +44,8 @@ export const cellPos = (s: number, c: number, out = new THREE.Vector3()) => out.
 export const standAt = (s: number, out = new THREE.Vector3()) => out.set(sheetX(s) - 0.12, 0, WALL_Z + 0.78);
 export const PRESENT = new THREE.Vector3(0.95, 0, -1.55);
 
+// зеркало относительно середины доски: всё, что у третьего листа, отражено
+export const mirX = (x: number, mir: boolean) => (mir ? 2 * BOARD.x - x : x);
+
 export const SERVERS = ['hw', 'ft', 'rw'] as const;
 export type Server = (typeof SERVERS)[number];

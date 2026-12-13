@@ -3,10 +3,11 @@ import {hash3} from '../lib/rng';
 import {P, mixP, wrap, type FPose, type RigMats} from '../war/rig';
 import {headCenter, heroMats, type HeroFace} from './Hero';
 import {reach} from './ik';
-import {BOARD, DESK, HIP, LAMP_HEAD, LAPTOP, MIC, SEAT, SHEET_Y, SWITCH, TRAY, TRAY_COAL, TRAY_EMERALD, WALL_Z, cellPos, sheetX} from './layout';
+import {BOARD, DESK, HIP, LAMP_HEAD, LAPTOP, MIC, SEAT, SHEET_Y, SWITCH, TRAY, TRAY_COAL, TRAY_EMERALD, WALL_Z, cellPos, mirX, sheetX} from './layout';
 import {winner, type GestId, type LookId, type Mark} from './script';
+import {eyeCam} from './shots';
 import {loudness} from './speech';
-import {SCORE_IN, clipAt, gestsAt, locAt, lookAt, scoreAt, squintAt, type GestEv, type Loc, type ScoreEv} from './timeline';
+import {SCORE_IN, clipAt, gestsAt, locAt, lookAt, scoreAt, shotAt, squintAt, type GestEv, type Loc, type ScoreEv} from './timeline';
 
 // Игра ведущего. По времени ролика получаем позу, лицо, где стоит кресло и что в руке.
 // Всё — чистая функция времени: ни пружин, ни накопленного состояния (кадры рендерятся
@@ -50,7 +51,6 @@ export const spotOf = (s: number): Spot => {
 	const x0 = sheetX(0) - 0.9;
 	return {pos: v(mir ? 2 * BOARD.x - x0 : x0, 0, WALL_Z + 0.95), facing: mir ? -0.55 : 0.55, side: mir ? -1 : 1, mir};
 };
-export const mirX = (x: number, mir: boolean) => (mir ? 2 * BOARD.x - x : x);
 // куда он смотрит, когда говорит «в камеру»
 export const MAIN_CAM = v(0.25, 1.22, 3.2);
 export const boardCam = (s: number) => v(mirX(0.75, s === 2), 1.5, 0.75);
@@ -131,7 +131,7 @@ const blinkAt = (t: number) => {
 };
 
 // ------------------------------------------------------------------ жесты
-type Held = {kind: Mark; grab: number; scale: number; hand: 'R' | 'L'}; // grab — 0..1, насколько предмет уже в руке
+type Held = {kind: Mark; grab: number; scale: number; hand: 'R' | 'L'; free?: THREE.Vector3; spin?: number}; // grab — 0..1, насколько предмет уже в руке; free — уже вылетел из руки и летит сам
 type GOut = {
 	w: number; // сила жеста 0..1
 	R?: THREE.Vector3; // цель правой кисти: в системе ведущего, от линии плеч (x — к его левой руке, z — вперёд)
@@ -151,6 +151,10 @@ type GOut = {
 type Ctx = {seated: boolean; side: number; loc: Loc};
 
 const env = (tl: number, dur: number, a = 0.3, r = 0.4) => up(tl / a) * sm((dur - tl) / r);
+// бросок из-за стола: где кисть в замахе, где отпускает предмет и на какой секунде жеста
+const TOSS_WIND = v(0.56, 1.28, 0.22);
+const TOSS_HAND = v(0.5, 1.62, 0.05);
+const TOSS_REL = 1.27;
 
 const gesture = (g: GestEv, tl: number, c: Ctx): GOut | null => {
 	const dur = g.dur;
@@ -257,8 +261,24 @@ const gesture = (g: GestEv, tl: number, c: Ctx): GOut | null => {
 			const b = sm((tl - 0.55) / 0.45);
 			const held: Held | undefined = tl > 0.5 ? {kind: g.kind, grab: 1, scale: 1, hand: 'L'} : undefined;
 			if (c.seated) {
+				// за столом: берёт из лотка, показывает, замахивается к плечу и не глядя кидает за спину — в доску
 				const tray = g.kind === 'emerald' ? TRAY_EMERALD : TRAY_COAL;
-				return {w: a, LW: v(tray.x, tray.y + 0.05, tray.z).lerp(v(0.3, 1.14, 0.62), b), held};
+				const lift = sm((tl - 0.55) / 0.4);
+				const wind = sm((tl - 0.98) / 0.22);
+				const fling = up((tl - (TOSS_REL - 0.1)) / 0.16);
+				const p = v(tray.x, tray.y + 0.05, tray.z)
+					.lerp(v(0.3, 1.14, 0.62), lift)
+					.lerp(TOSS_WIND, wind)
+					.lerp(TOSS_HAND, fling);
+				const rel = tl - TOSS_REL;
+				if (held && rel > 0) {
+					const u = rel / 0.6;
+					held.free = TOSS_HAND.clone().lerp(cellPos(g.s, g.n), u);
+					held.free.y += 1.8 * u * (1 - u);
+					held.spin = rel * 19;
+				}
+				// корпус и кресло разворачиваются в бросок, а голова остаётся лицом к зрителю
+				return {w: a, LW: p, held, yaw: 0.2 * wind, d: {twist: 0.2 * wind, lean: 0.05 * wind - 0.15 * fling, hy: -0.36 * wind, hp: 0.1 * fling, hr: 0.05 * wind}};
 			}
 			return {w: a, L: v(0.2, -0.42, 0.08).lerp(v(0.24, 0.0, 0.34), b), held};
 		}
@@ -268,7 +288,7 @@ const gesture = (g: GestEv, tl: number, c: Ctx): GOut | null => {
 };
 
 // ------------------------------------------------------------------ кадр
-export type HeldItem = {kind: Mark; pos: THREE.Vector3; rotY: number; scale: number};
+export type HeldItem = {kind: Mark; pos: THREE.Vector3; rotY: number; rotZ?: number; scale: number};
 export type HeroFrame = {pos: THREE.Vector3; facing: number; pose: FPose; face: HeroFace; chairYaw: number; held: HeldItem | null; mats: RigMats; head: THREE.Vector3};
 
 type Body = {
@@ -296,6 +316,25 @@ const aimHead = (b: Body, target: THREE.Vector3, bodyShare: number, twistShare: 
 const gazePoint = (t: number, loc: Loc) => {
 	const lk = lookAt(t);
 	return lookPoint(lk.from, loc).lerp(lookPoint(lk.to, loc), sm(lk.k));
+};
+
+// Взгляд в объектив: корпус и кресло повёрнуты к основной камере, а голова доворачивается к той
+// камере, которая сейчас снимает, — на крупном плане ведущий смотрит прямо на зрителя.
+// На склейке меняется только поворот головы, поза остаётся непрерывной.
+const eyeLine = (t: number, b: Body, loc: Loc) => {
+	const lk = lookAt(t);
+	const k = sm(lk.k);
+	const w = (lk.to === 'cam' ? k : 0) + (lk.from === 'cam' ? 1 - k : 0);
+	if (w < 0.001) return {yaw: 0, pitch: 0};
+	const now = shotAt(t);
+	const cam = eyeCam(now.shot, now.s);
+	if (!cam) return {yaw: 0, pitch: 0};
+	const head = v(b.pos.x, b.pos.y + 1.57, b.pos.z);
+	const main = lookPoint('cam', loc);
+	const ang = (p: THREE.Vector3) => ({yaw: Math.atan2(p.x - head.x, p.z - head.z), pitch: -Math.atan2(p.y - head.y, Math.hypot(p.x - head.x, p.z - head.z))});
+	const a = ang(main);
+	const c = ang(cam);
+	return {yaw: cl(wrap(c.yaw - a.yaw), -0.7, 0.7) * 0.9 * w, pitch: cl(c.pitch - a.pitch, -0.3, 0.3) * 0.9 * w};
 };
 
 const finish = (t: number, b: Body, loc: Loc): HeroFrame => {
@@ -391,7 +430,9 @@ const finish = (t: number, b: Body, loc: Loc): HeroFrame => {
 	let item: HeldItem | null = null;
 	if (held) {
 		const h = hand(held.hand);
-		item = {kind: held.kind, pos: v(h.x, h.y + 0.05 * held.scale, h.z), rotY: facing + 0.25 * Math.sin(t * 1.7), scale: held.scale};
+		item = held.free
+			? {kind: held.kind, pos: held.free, rotY: facing + (held.spin ?? 0), rotZ: 0.6 * (held.spin ?? 0), scale: held.scale}
+			: {kind: held.kind, pos: v(h.x, h.y + 0.05 * held.scale, h.z), rotY: facing + 0.25 * Math.sin(t * 1.7), scale: held.scale};
 	}
 	return {pos: b.pos, facing, pose: out, face, chairYaw, held: item, mats: m, head: headCenter(m)};
 };
@@ -409,6 +450,9 @@ const seatedBody = (t: number): Body => {
 	b.pose.hy += a.head;
 	b.pose.hp = a.pitch - b.pose.lean;
 	// руки лежат на столе, пока кресло не отвернулось далеко
+	const eye = eyeLine(t, b, {kind: 'desk'});
+	b.pose.hy += eye.yaw;
+	b.pose.hp += eye.pitch;
 	b.restW = 1 - sm((Math.abs(yaw) - 0.45) / 0.4);
 	b.restR = DESK_R.clone();
 	b.restL = DESK_L.clone();
@@ -424,6 +468,9 @@ const standBody = (t: number, s: number): Body => {
 	b.pose.twist += a.twist;
 	b.pose.hy += a.head;
 	b.pose.hp = a.pitch - b.pose.lean;
+	const eye = eyeLine(t, b, {kind: 'board', s});
+	b.pose.hy += eye.yaw;
+	b.pose.hp += eye.pitch;
 	return b;
 };
 
@@ -521,9 +568,27 @@ const placeFrame = (t: number, sc: ScoreEv): HeroFrame => {
 	return {pos, facing, pose: out, face: {eyes: 0, mouth: 0, wide: 0}, chairYaw: 0, held, mats: m, head: headCenter(m)};
 };
 
+// бросок из-за стола, крупный план ячейки: предмет влетает из-за края кадра и падает в ячейку.
+// Сам ведущий в это время сидит за столом (он за кадром).
+export const tossItem = (t: number, sc: ScoreEv): HeldItem | null => {
+	const x = t - sc.t;
+	if (x >= 0) return null;
+	const u = cl(1 + x / SCORE_IN);
+	const cell = cellPos(sc.server, sc.cell);
+	const from = v(cell.x - 0.24, cell.y + 0.15, cell.z + 0.53); // чуть за правым верхним краем кадра, у самого объектива
+	const pos = from.lerp(v(cell.x, cell.y - 0.01, cell.z + 0.012), u);
+	pos.y += 0.3 * u * (1 - u);
+	return {kind: sc.kind, pos, rotY: 9 * (1 - u), rotZ: 6 * (1 - u), scale: 1};
+};
+
 export const performAt = (t: number): HeroFrame => {
 	const sc = scoreAt(t);
 	const {ev, u} = locAt(t);
+	if (sc && sc.toss) {
+		const f = finish(t, seatedBody(t), {kind: 'desk'});
+		f.held = tossItem(t, sc);
+		return f;
+	}
 	if (sc) {
 		const f = placeFrame(t, sc);
 		f.chairYaw = ev.loc.kind === 'board' ? yawOut(ev.loc.s) : 0;

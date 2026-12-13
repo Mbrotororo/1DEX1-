@@ -609,9 +609,12 @@ export const StudioLights: React.FC<{state: StudioState; head: THREE.Vector3}> =
 		cyan.position.set(-3.0, 1.8, WALL_Z + 0.9);
 		return {key, rim, board, lamp, screen, neon, cyan};
 	}, []);
+	// основной свет стоит слева от камеры; когда ведущий уходит к правому краю доски, свет едет за ним,
+	// иначе у третьего листа лицо остаётся в тени
+	l.key.position.set(-2.0 + Math.max(0, head.x - 0.6), 2.5, 3.1);
 	l.key.target.position.copy(head).add(new THREE.Vector3(0, -0.25, 0.1));
 	l.rim.target.position.copy(head);
-	l.key.intensity = 72 * state.lamp;
+	l.key.intensity = 64 * state.lamp;
 	l.rim.intensity = 95 * state.neon;
 	const sp = (state.spots[0] + state.spots[1] + state.spots[2]) / 3;
 	l.board.intensity = 17 * (0.25 * state.neon + 0.75 * sp) + (state.win ?? 0) * 12;

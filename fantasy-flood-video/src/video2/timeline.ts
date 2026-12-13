@@ -10,7 +10,7 @@ export type ClipT = {clip: Clip; i: number; t0: number; s0: number; s1: number; 
 export type GestEv = {t: number; g: GestId | 'fetch'; dur: number; n: number; s: number; kind: Mark; clip: number};
 export type CamEv = {t: number; shot: ShotId; s: number; clip: number};
 export type LookEv = {t: number; to: LookId};
-export type ScoreEv = {t: number; server: number; cell: number; kind: Mark; clip: number};
+export type ScoreEv = {t: number; server: number; cell: number; kind: Mark; clip: number; toss: boolean}; // toss — бросает из-за стола, а не кладёт рукой
 export type InsertEv = {t0: number; t1: number; id: InsertId};
 export type LightEv = {t: number; set: Partial<LightSet>; fade: number};
 export type Loc = {kind: 'desk'} | {kind: 'board'; s: number};
@@ -50,7 +50,8 @@ const GEST_DUR: Partial<Record<GestId | 'fetch', number>> = {
 // момент на шкале ролика
 export const SCORE_IN = 0.42; // за сколько до «положил» включается крупный план ячейки
 export const SCORE_OUT = 0.8; // и сколько держится после
-const FETCH = 1.65; // за сколько до «положил» рука идёт за предметом
+const FETCH = 1.65; // за сколько до «положил» рука идёт за предметом (у доски)
+const TOSS = 1.95; // то же за столом: берёт из лотка и бросает через плечо
 
 const build = () => {
 	const clips: ClipT[] = [];
@@ -96,8 +97,7 @@ const build = () => {
 				if (tt <= c.s0 + 0.05 * c.d) hasLook = true;
 			} else if (cue.k === 'score') {
 				const kind = SCORES[SERVER_KEYS[cue.server]][cue.cell];
-				scores.push({t: tt, server: cue.server, cell: cue.cell, kind, clip: c.i});
-				gests.push({t: tt - FETCH, g: 'fetch', dur: FETCH - SCORE_IN, n: 0, s: cue.server, kind, clip: c.i});
+				scores.push({t: tt, server: cue.server, cell: cue.cell, kind, clip: c.i, toss: false});
 			} else if (cue.k === 'insert') inserts.push({t0: tt, t1: at(c, cue.to), id: cue.id});
 			else if (cue.k === 'squint') squints.push([tt, at(c, cue.to)]);
 			else if (cue.k === 'light') lights.push({t: tt, set: cue.set, fade: cue.fade ?? 0.4});
@@ -110,6 +110,15 @@ const build = () => {
 		if (!hasLook) looks.push({t: c.t0, to: 'cam'});
 	}
 	const byT = <T extends {t: number}>(a: T[]) => a.sort((x, y) => x.t - y.t);
+	// оценка: у доски предмет кладут рукой, из-за стола — бросают. От этого зависит и жест перед ней.
+	byT(locs);
+	for (const sc of scores) {
+		let at2: Loc = {kind: 'desk'};
+		for (const l of locs) if (l.t <= sc.t) at2 = l.loc;
+		sc.toss = at2.kind === 'desk';
+		const lead = sc.toss ? TOSS : FETCH;
+		gests.push({t: sc.t - lead, g: 'fetch', dur: lead - SCORE_IN, n: sc.cell, s: sc.server, kind: sc.kind, clip: sc.clip});
+	}
 	return {clips, gests: byT(gests), cams: byT(cams), looks: byT(looks), scores: byT(scores), inserts: inserts.sort((a, b) => a.t0 - b.t0), lights: byT(lights), squints, locs: byT(locs), total: t};
 };
 
@@ -149,16 +158,16 @@ export const insertAt = (t: number): InsertEv | null => {
 export const squintAt = (t: number) => TL.squints.some(([a, b]) => t >= a && t < b);
 
 // кадр камеры: какой план сейчас и с какого момента он идёт
-export type ShotNow = {shot: ShotId; s: number; cell: number; t0: number; id: number};
+export type ShotNow = {shot: ShotId; s: number; cell: number; t0: number; id: number; toss: boolean};
 export const shotAt = (t: number): ShotNow => {
 	const sc = scoreAt(t);
-	if (sc) return {shot: 'cells', s: sc.server, cell: sc.cell, t0: sc.t - SCORE_IN, id: 1000 + TL.scores.indexOf(sc)};
+	if (sc) return {shot: 'cells', s: sc.server, cell: sc.cell, t0: sc.t - SCORE_IN, id: 1000 + TL.scores.indexOf(sc), toss: sc.toss};
 	const i = Math.max(0, last(TL.cams, t));
 	const ev = TL.cams[i];
 	let t0 = ev.t;
 	// после крупного плана ячейки возвращаемся в прежний план — считаем его новым кадром
 	for (const s of TL.scores) if (s.t + SCORE_OUT <= t && s.t + SCORE_OUT > t0) t0 = s.t + SCORE_OUT;
-	return {shot: ev.shot, s: ev.s, cell: -1, t0, id: i};
+	return {shot: ev.shot, s: ev.s, cell: -1, t0, id: i, toss: false};
 };
 
 // куда смотрит ведущий: цель и насколько уже повернулся от прошлой
