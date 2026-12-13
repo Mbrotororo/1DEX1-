@@ -14,6 +14,7 @@ import {ALIVE_FPS, ALIVE_FRAMES, ALIVE_H, ALIVE_W, AliveTest} from './war/alive/
 import {PipeTest} from './video2/PipeTest';
 import {StudioTest} from './video2/StudioTest';
 import {DEMO_FROM, V2Movie, V2_DEMO_FRAMES, V2_FRAMES} from './video2/V2Movie';
+import {V2Insert} from './video2/V2Insert';
 import {MOVES_FRAMES, WarMoves3} from './war/part3/MovesTest';
 import {P3_FRAMES, Part3Movie} from './war/part3/film/Part3Movie';
 import {THUMB_H, THUMB_W, WarThumb} from './war/thumb/Thumb';
@@ -36,6 +37,7 @@ export const RemotionRoot: React.FC = () => {
 			<Composition id="V2Movie" component={V2Movie} durationInFrames={V2_FRAMES} fps={30} width={1920} height={1080} defaultProps={{start: 0}} />
 			<Composition id="V2Demo" component={V2Movie} durationInFrames={V2_DEMO_FRAMES} fps={30} width={1920} height={1080} defaultProps={{start: DEMO_FROM}} />
 			<Composition id="StudioTest" component={StudioTest} durationInFrames={300} fps={30} width={1920} height={1080} />
+			<Composition id="V2Insert" component={V2Insert} durationInFrames={300} fps={30} width={1920} height={1080} defaultProps={{id: 'case' as const}} />
 			<Composition id="PipeTest" component={PipeTest} durationInFrames={30} fps={30} width={1920} height={1080} />
 			<Composition id="AliveTest" component={AliveTest} durationInFrames={ALIVE_FRAMES} fps={ALIVE_FPS} width={ALIVE_W} height={ALIVE_H} />
 			<Composition id="WarPart3" component={Part3Movie} durationInFrames={P3_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />

@@ -133,7 +133,8 @@ export type HeroFace = {
 const MOUTH_Z = 4.02;
 const MOUTH_Y = 0.92;
 
-export const Hero: React.FC<{skin: HeroSkin; mats: RigMats; face: HeroFace; handR?: React.ReactNode; handL?: React.ReactNode}> = ({skin, mats, face, handR, handL}) => {
+// noMouth — не рисовать рот (у статистов во вставках рот нарисован на самом скине)
+export const Hero: React.FC<{skin: HeroSkin; mats: RigMats; face: HeroFace; handR?: React.ReactNode; handL?: React.ReactNode; noMouth?: boolean}> = ({skin, mats, face, handR, handL, noMouth}) => {
 	const parts = useMemo(() => buildParts(skin), [skin]);
 	const mouth = useMemo(() => {
 		const geo = new THREE.PlaneGeometry(1, 1);
@@ -174,11 +175,13 @@ export const Hero: React.FC<{skin: HeroSkin; mats: RigMats; face: HeroFace; hand
 	return (
 		<group>
 			{PART_KEYS.map(part)}
-			<group position={head.position} quaternion={head.quaternion} scale={head.scale}>
-				<mesh geometry={mouth.geo} material={open > 0.06 ? mouth.cavity : mouth.line} position={[0, MOUTH_Y, MOUTH_Z]} scale={[w, h, 1]} />
-				{open > 0.3 ? <mesh geometry={mouth.geo} material={mouth.teeth} position={[0, MOUTH_Y + h / 2 - 0.1, MOUTH_Z + 0.004]} scale={[w * 0.82, 0.2, 1]} /> : null}
-				{open > 0.42 ? <mesh geometry={mouth.geo} material={mouth.tongue} position={[0, MOUTH_Y - h / 2 + h * 0.17, MOUTH_Z + 0.004]} scale={[w * 0.6, h * 0.34, 1]} /> : null}
-			</group>
+			{noMouth ? null : (
+				<group position={head.position} quaternion={head.quaternion} scale={head.scale}>
+					<mesh geometry={mouth.geo} material={open > 0.06 ? mouth.cavity : mouth.line} position={[0, MOUTH_Y, MOUTH_Z]} scale={[w, h, 1]} />
+					{open > 0.3 ? <mesh geometry={mouth.geo} material={mouth.teeth} position={[0, MOUTH_Y + h / 2 - 0.1, MOUTH_Z + 0.004]} scale={[w * 0.82, 0.2, 1]} /> : null}
+					{open > 0.42 ? <mesh geometry={mouth.geo} material={mouth.tongue} position={[0, MOUTH_Y - h / 2 + h * 0.17, MOUTH_Z + 0.004]} scale={[w * 0.6, h * 0.34, 1]} /> : null}
+				</group>
+			)}
 			{handR ? (
 				<group position={hx.position} quaternion={hx.quaternion} scale={hx.scale}>
 					{handR}

@@ -5,6 +5,7 @@ import {useV2Assets} from './assets';
 import {Cam} from './Cam';
 import {Hero} from './Hero';
 import {Insert, insertFile} from './Insert';
+import {MiniStage, miniScene} from './inserts';
 import {Post, POST_DEFAULT, type PostCfg, type PostFlags} from './look/Post';
 import {performAt} from './perform';
 import {cameraAt} from './shots';
@@ -55,6 +56,7 @@ export const V2Movie: React.FC<{start?: number; post?: boolean; speed?: number; 
 	// вставка идёт поверх студии; студию в это время не рисуем — так рендер быстрее
 	const ins = insertAt(t);
 	const file = ins ? insertFile(ins.id) : null;
+	const mini = ins && !file ? miniScene(ins.id) : null;
 	return (
 		<AbsoluteFill style={{backgroundColor: '#000', alignItems: 'center', justifyContent: 'center'}}>
 			{speed === 1 ? <V2Sound start={start} fps={V2_FPS} frames={durationInFrames} /> : null}
@@ -62,15 +64,21 @@ export const V2Movie: React.FC<{start?: number; post?: boolean; speed?: number; 
 				<Insert file={file} from={Math.round(((ins.t0 - start) * V2_FPS) / speed)} age={t - ins.t0} len={ins.t1 - ins.t0} height={V2_H} speed={speed} />
 			) : assets ? (
 				<ThreeCanvas width={V2_W} height={V2_H} flat shadows camera={{fov: 30, near: 0.05, far: 60}} gl={{antialias: false}} style={{position: 'absolute', top: (1080 - V2_H) / 2, left: 0}}>
-					<color attach="background" args={['#020203']} />
-					<Cam shot={cam.shot} />
-					<StudioLights state={state} head={hero.head} />
-					<Studio state={state} assets={assets} viewH={V2_H} />
-					<Hero skin={assets.skin} mats={hero.mats} face={hero.face} />
-					{hero.held ? (
-						<Item kind={hero.held.kind} size={ITEM_SIZE * hero.held.scale} position={[hero.held.pos.x, hero.held.pos.y, hero.held.pos.z]} rotation={[0, hero.held.rotY, hero.held.rotZ ?? 0]} />
-					) : null}
-					{post ? <Post cfg={cfg} flags={flags} /> : null}
+					{mini && ins ? (
+						<MiniStage scene={mini} t={t - ins.t0} len={ins.t1 - ins.t0} assets={assets} post={post} flags={flags} seed={Math.round(t * V2_FPS)} />
+					) : (
+						<>
+							<color attach="background" args={['#020203']} />
+							<Cam shot={cam.shot} />
+							<StudioLights state={state} head={hero.head} />
+							<Studio state={state} assets={assets} viewH={V2_H} />
+							<Hero skin={assets.skin} mats={hero.mats} face={hero.face} />
+							{hero.held ? (
+								<Item kind={hero.held.kind} size={ITEM_SIZE * hero.held.scale} position={[hero.held.pos.x, hero.held.pos.y, hero.held.pos.z]} rotation={[0, hero.held.rotY, hero.held.rotZ ?? 0]} />
+							) : null}
+							{post ? <Post cfg={cfg} flags={flags} /> : null}
+						</>
+					)}
 				</ThreeCanvas>
 			) : null}
 		</AbsoluteFill>
