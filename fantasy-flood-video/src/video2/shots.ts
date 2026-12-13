@@ -42,7 +42,7 @@ const def = (shot: ShotId, s: number, cell: number): ShotDef => {
 		case 'low':
 			return {pos: v(0.9, 0.95, 2.4), look: v(0, 1.3, 0.1), fov: 26, push: 0.03, rise: 0.03, focus: 'head', range: 0.9, follow: 0.5};
 		case 'ots':
-			return {pos: v(-0.85, 1.52, 1.75), look: v(1.55, 1.62, -2.65), fov: 31, push: 0.03, focus: 'look', range: 2.2, bokeh: 3.5};
+			return {pos: v(-0.42, 1.56, 1.62), look: v(2.0, 1.64, -2.65), fov: 31, push: 0.03, focus: 'look', range: 2.2, bokeh: 3.5};
 		case 'board':
 			return {pos: v(2.0, 1.7, 0.6), look: v(BOARD.x, BOARD.y, WALL_Z), fov: 34, push: 0.04, focus: 'look', range: 2.5, bokeh: 2};
 		case 'cells': {

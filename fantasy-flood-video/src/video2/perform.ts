@@ -166,7 +166,7 @@ const gesture = (g: GestEv, tl: number, c: Ctx): GOut | null => {
 			return {w, R: v(-0.42, 0.08, 0.3), L: v(0.42, 0.08, 0.3), d: {hr: 0.1, hp: -0.03}, wide: -0.4};
 		case 'point':
 			if (!c.seated) return {w, aim: {hand: main, at: v(sheetX(g.s), SHEET_Y - 0.2, BOARD.z), len: 0.5}, yaw: c.side * 0.3, d: {hy: c.side * 0.35}};
-			return {w, aim: {hand: 'L', at: v(BOARD.x, BOARD.y, BOARD.z), len: 0.5}, yaw: 0.4, d: {twist: 0.22, hy: 0.3}};
+			return {w, aim: {hand: 'L', at: v(BOARD.x, BOARD.y, BOARD.z), len: 0.5}, yaw: 0.3, d: {twist: 0.15, hy: 0.1}};
 		case 'self':
 			return {w, L: v(0.05, -0.04, 0.25), d: {hp: 0.03}};
 		case 'count': {
@@ -312,6 +312,7 @@ const finish = (t: number, b: Body, loc: Loc): HeroFrame => {
 	pose.hr += 0.04 * noise(t * 0.43, 6) + 0.03 * talk.beat * talk.side * talk.on;
 	pose.hy += 0.05 * noise(t * 0.52, 4);
 	pose.hp += 0.025 * noise(t * 0.61, 5) + 0.06 * talk.beat * talk.on;
+	pose.lean -= 0.012 * talk.beat * talk.on;
 	if (!b.seated) {
 		pose.x += 0.012 * noise(t * 0.22, 8);
 		pose.twist += 0.03 * noise(t * 0.27, 9);
@@ -358,8 +359,14 @@ const finish = (t: number, b: Body, loc: Loc): HeroFrame => {
 		wt.R = Math.max(wt.R, k);
 		wt.L = Math.max(wt.L, k);
 	} else {
-		tgt.R.y += 0.03 * beatR;
-		tgt.L.y += 0.03 * beatL;
+		// за столом: кисти отрываются от стола на ударных слогах и чуть «плавают», пока он говорит
+		const on = talk.on;
+		tgt.R.y += 0.075 * beatR + on * (0.02 + 0.02 * noise(t * 0.9, 21));
+		tgt.L.y += 0.075 * beatL + on * (0.02 + 0.02 * noise(t * 0.8, 22));
+		tgt.R.x -= 0.035 * beatR + on * 0.025 * noise(t * 0.7, 23);
+		tgt.L.x += 0.035 * beatL + on * 0.025 * noise(t * 0.75, 24);
+		tgt.R.z -= 0.03 * beatR;
+		tgt.L.z -= 0.03 * beatL;
 	}
 	for (const o of outs) {
 		for (const side of ['R', 'L'] as const) {
