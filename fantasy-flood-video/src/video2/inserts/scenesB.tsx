@@ -4,6 +4,7 @@ import {handPos, heroMats} from '../Hero';
 import {Kit} from '../kit';
 import {Boxes, Built, Guy, LightBeam, Spot, Sprite, Sun, cheerPose, cl, crowdSkin, lerp, pop, pulse, rnd, skinOf, sm, stand, up, type BoxInst, type V3} from './mini';
 import {chestGeo, type MiniCam, type MiniScene, type SceneProps} from './scenesA';
+import {GAVEL_HIT, GAVEL_PERIOD, GAVEL_T0, KISS_T, SWINGS, WAVE_T0, WAVE_V, WAVE_X0, WIPE_HERO_X, cheaterBeats, waveAt} from './timing';
 
 // Вставки, часть 2: риллики и аукцион, свадьба, вайп, читер и спящий античит.
 
@@ -71,8 +72,8 @@ const RillikiScene: React.FC<SceneProps> = ({t}) => {
 	}, []);
 	const boss = skinOf('auctioneer', {top: '#2a2a36', bottom: '#22222a', tie: '#c02030', hair: '#d8d0c0', eyes: '#1c1c1c'}, 21);
 	// молоток: замах и удар раз в 0.9 с
-	const b = t < 1.1 ? 0 : (t - 1.1) / 0.9 - Math.floor((t - 1.1) / 0.9);
-	const arm = t < 1.1 ? 0.95 : b < 0.6 ? lerp(0.95, 2.15, sm(b / 0.6)) : lerp(2.15, 0.95, up((b - 0.6) / 0.1));
+	const b = t < GAVEL_T0 ? 0 : (t - GAVEL_T0) / GAVEL_PERIOD - Math.floor((t - GAVEL_T0) / GAVEL_PERIOD);
+	const arm = t < GAVEL_T0 ? 0.95 : b < GAVEL_HIT - 0.1 ? lerp(0.95, 2.15, sm(b / (GAVEL_HIT - 0.1))) : lerp(2.15, 0.95, up((b - GAVEL_HIT + 0.1) / 0.1));
 	const bossPose = stand({aRf: arm, eR: 0.08, aRo: 0.02, aLf: 0.55, eL: 0.7, lean: 0.06, hp: 0.12, hy: 0.25 * Math.sin(t * 1.3)});
 	const bossPos: V3 = [0.12, 0.4, -2.72];
 	const hand = handPos(heroMats(new THREE.Vector3(...bossPos), 0, bossPose, false), 'R');
@@ -219,7 +220,7 @@ const WeddingScene: React.FC<SceneProps> = ({t}) => {
 			/>,
 		);
 	}
-	const big = pop((t - 1.85) / 0.4);
+	const big = pop((t - KISS_T) / 0.4);
 	return (
 		<>
 			<Sun from={[1.5, 10, 9]} power={2.9} amb={1.05} size={9} />
@@ -288,10 +289,6 @@ const BASE: Blk[] = (() => {
 		put('goldBlock', x, y, z);
 	return out;
 })();
-const WAVE_T0 = 1.3;
-const WAVE_X0 = -5.5;
-const WAVE_V = 3.6;
-const waveAt = (x: number) => WAVE_T0 + (x - WAVE_X0) / WAVE_V;
 const waveMat = new THREE.MeshBasicMaterial({color: '#ff3858', transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false, side: THREE.DoubleSide});
 const waveCore = new THREE.MeshBasicMaterial({color: new THREE.Color('#ff90a8').multiplyScalar(2.4), toneMapped: false});
 const WipeScene: React.FC<SceneProps> = ({t, assets}) => {
@@ -326,7 +323,7 @@ const WipeScene: React.FC<SceneProps> = ({t, assets}) => {
 	const waveOn = t > WAVE_T0 - 0.2 && wx < 9;
 	const fade = sm((t - WAVE_T0 + 0.2) / 0.3) * (1 - sm((wx - 6.5) / 2.5));
 	// ведущий: гордо держит меч → волна проходит → меча нет, оглядывается, сникает
-	const heroPos: V3 = [0.35, 0, 2.3];
+	const heroPos: V3 = [WIPE_HERO_X, 0, 2.3];
 	const hit = waveAt(heroPos[0]);
 	const lost = sm((t - hit) / 0.25);
 	const look = Math.sin(Math.PI * cl((t - hit - 0.35) / 1.5) * 2) * (t > hit + 0.35 && t < hit + 1.85 ? 1 : 0);
@@ -379,7 +376,6 @@ const wipeCam = (t: number, len: number): MiniCam => {
 // ------------------------------------------------------------------ читер
 // три коротких кадра: летает, бьёт сквозь стену, а «охрана» спит под зелёной лампой
 const cheaterSkin = () => skinOf('cheater', {top: '#2a2a38', bottom: '#1c1c26', shoes: '#101016', hood: true, mask: '#d02838', eyes: '#ff5050', skin: '#d8b090'}, 41);
-const beats = (len: number) => [len * 0.33, len * 0.66];
 const nightSky = (k: Kit, moon: V3) => {
 	k.box('glowWhite', moon, [2.0, 2.0, 0.2]);
 	for (let i = 0; i < 46; i++) {
@@ -460,7 +456,6 @@ const FlyBeat: React.FC<{u: number; len: number}> = ({u, len}) => {
 		</>
 	);
 };
-const SWINGS = [0.2, 0.46, 0.72];
 const swingArm = (x: number) => (x < -0.3 || x > 0.45 ? 1.2 : x < 0 ? lerp(1.2, 2.55, sm((x + 0.3) / 0.3)) : x < 0.09 ? lerp(2.55, 0.5, x / 0.09) : lerp(0.5, 1.2, sm((x - 0.09) / 0.36)));
 const slashMat = add('#ff3048', 2.2);
 const WallBeat: React.FC<{u: number; len: number}> = ({u, len}) => {
@@ -637,11 +632,11 @@ const GuardBeat: React.FC<{u: number; len: number}> = ({u, len}) => {
 	);
 };
 const CheaterScene: React.FC<SceneProps> = ({t, len}) => {
-	const [b1, b2] = beats(len);
+	const [b1, b2] = cheaterBeats(len);
 	return t < b1 ? <FlyBeat u={t} len={b1} /> : t < b2 ? <WallBeat u={t - b1} len={b2 - b1} /> : <GuardBeat u={t - b2} len={len - b2} />;
 };
 const cheaterCam = (t: number, len: number): MiniCam => {
-	const [b1, b2] = beats(len);
+	const [b1, b2] = cheaterBeats(len);
 	if (t < b1) {
 		const k = t / b1;
 		const cx = lerp(-7.2, 7.2, k);

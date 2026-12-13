@@ -1,11 +1,13 @@
 import React from 'react';
 import {Audio, Sequence, getStaticFiles, staticFile} from 'remotion';
+import {insertFile} from './Insert';
+import {insertSfx} from './inserts/sfx';
 import {TL} from './timeline';
 
 // Звук ролика. Голос 1DEX1 — файлы public/video2/voice/<id клипа>.(wav|mp3|m4a|ogg):
 // каждый ставится на начало речи своего клипа. Музыка — public/video2/music.(mp3|wav|m4a),
 // тихо, под голосом. Эффекты — звуки Minecraft из public/sounds (npm run war:sounds),
-// их моменты берутся из таймлайна: щелчок лампы, предмет лёг в ячейку, шаги, склейки.
+// их моменты берутся из таймлайна: щелчок лампы, предмет лёг в ячейку, шаги, склейки, сценки-вставки.
 // Ничего из этого в репозитории нет; если файла нет — просто тишина на его месте.
 
 const FILES = new Set(getStaticFiles().map((f) => f.name));
@@ -40,6 +42,8 @@ const build = (): Ev[] => {
 	for (const i of TL.inserts) {
 		add(i.t0 - 0.08, 'entity/player/attack/weak1', 0.35, 0.7);
 		add(i.t1 - 0.08, 'entity/player/attack/weak1', 0.25, 0.9);
+		// у вставки-сценки (когда нет готового видео) свои звуки
+		if (!insertFile(i.id)) for (const e of insertSfx(i.id, i.t1 - i.t0)) add(i.t0 + e.dt, e.s, e.v, e.pitch);
 	}
 	for (const l of TL.lights) if (l.set.neon !== undefined && l.set.neon >= 1 && l.fade > 0.2) add(l.t, 'block/amethyst/break1', 0.22, 0.6);
 	// шаги к доске и обратно

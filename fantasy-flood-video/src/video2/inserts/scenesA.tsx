@@ -4,6 +4,7 @@ import type {V2Assets} from '../assets';
 import {handPos, heroMats} from '../Hero';
 import {Kit} from '../kit';
 import {Item} from '../Studio';
+import {BUYER_T0, CASE_OPEN, buyerPeriod} from './timing';
 import {ART, Built, Guy, LightBeam, Spot, Sprite, Sun, cheerPose, cl, crowdSkin, lerp, noise, pop, pulse, rnd, skinOf, sm, stand, up, type ArtId, type V3} from './mini';
 
 // Вставки, часть 1: кейс, скупщик, клоны, ютубер с толпой.
@@ -33,7 +34,6 @@ export const chestGeo = () => {
 };
 
 // ------------------------------------------------------------------ кейс
-const CASE_OPEN = 1.25;
 const LOOT: {art: ArtId | 'emerald'; size: number; glow?: string}[] = [
 	{art: 'coin', size: 0.3, glow: '#ffb020'},
 	{art: 'potion', size: 0.3, glow: '#b040ff'},
@@ -175,11 +175,11 @@ const BuyerScene: React.FC<SceneProps> = ({t, len, assets}) => {
 		k.box('planks', [0, 0.62, -4.4], [18, 0.1, 0.08]);
 		return k.build();
 	}, []);
-	const period = (len - 0.9) / 3;
+	const period = buyerPeriod(len);
 	const trader = skinOf('trader', {top: '#6a4a2c', hood: true, dress: true, skin: '#d8a078', eyes: '#1c1c1c'}, 11);
 	// где сейчас сделка: r — номер, x — время внутри неё
-	const r = Math.max(0, Math.min(2, Math.floor((t - 0.25) / period)));
-	const x = t - 0.25 - r * period;
+	const r = Math.max(0, Math.min(2, Math.floor((t - BUYER_T0) / period)));
+	const x = t - BUYER_T0 - r * period;
 	const give = pulse((x - 0.42) / 0.22);
 	const take = pulse((x - 0.95) / 0.2);
 	const pay = pulse((x - 1.2) / 0.2);
@@ -200,7 +200,7 @@ const BuyerScene: React.FC<SceneProps> = ({t, len, assets}) => {
 	const traderPose = stand({aRf: 0.3 + 0.9 * take, eR: 0.6 - 0.3 * take, aLf: 0.3 + 1.0 * pay, eL: 0.5, lean: 0.06 + 0.1 * take, hp: 0.2 + 0.12 * Math.sin(t * 2.2), hy: 0.1 * Math.sin(t * 0.9)});
 	const items: React.ReactNode[] = [];
 	for (let i = 0; i <= r; i++) {
-		const xi = t - 0.25 - i * period;
+		const xi = t - BUYER_T0 - i * period;
 		const lane = (i - 1) * 0.5;
 		const onDesk: V3 = [lane, 1.2, 0.28];
 		const atTrader: V3 = [lane * 0.6, 1.2, -0.26];
