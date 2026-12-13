@@ -11,6 +11,9 @@ import {P2_FRAMES, Part2Movie} from './war/part2/Part2Movie';
 import {ARMY_PREVIEW_FRAMES, WarArmy3} from './war/part3/ArmyPreview';
 import {LIVE_FPS, LIVE_FRAMES, LIVE_H, LIVE_W, WarLive3} from './war/part3/LiveTest';
 import {ALIVE_FPS, ALIVE_FRAMES, ALIVE_H, ALIVE_W, AliveTest} from './war/alive/AliveTest';
+import {PipeTest} from './video2/PipeTest';
+import {StudioTest} from './video2/StudioTest';
+import {DEMO_FROM, V2Movie, V2_DEMO_FRAMES, V2_FRAMES} from './video2/V2Movie';
 import {MOVES_FRAMES, WarMoves3} from './war/part3/MovesTest';
 import {P3_FRAMES, Part3Movie} from './war/part3/film/Part3Movie';
 import {THUMB_H, THUMB_W, WarThumb} from './war/thumb/Thumb';
@@ -30,6 +33,10 @@ export const RemotionRoot: React.FC = () => {
 			<Composition id="WarField" component={WarField} durationInFrames={30} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarArmy3" component={WarArmy3} durationInFrames={ARMY_PREVIEW_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarLive3" component={WarLive3} durationInFrames={LIVE_FRAMES} fps={LIVE_FPS} width={LIVE_W} height={LIVE_H} />
+			<Composition id="V2Movie" component={V2Movie} durationInFrames={V2_FRAMES} fps={30} width={1920} height={1080} defaultProps={{start: 0}} />
+			<Composition id="V2Demo" component={V2Movie} durationInFrames={V2_DEMO_FRAMES} fps={30} width={1920} height={1080} defaultProps={{start: DEMO_FROM}} />
+			<Composition id="StudioTest" component={StudioTest} durationInFrames={300} fps={30} width={1920} height={1080} />
+			<Composition id="PipeTest" component={PipeTest} durationInFrames={30} fps={30} width={1920} height={1080} />
 			<Composition id="AliveTest" component={AliveTest} durationInFrames={ALIVE_FRAMES} fps={ALIVE_FPS} width={ALIVE_W} height={ALIVE_H} />
 			<Composition id="WarPart3" component={Part3Movie} durationInFrames={P3_FRAMES} fps={WAR_FPS} width={WAR_W} height={WAR_H} />
 			<Composition id="WarMoves3" component={WarMoves3} durationInFrames={MOVES_FRAMES} fps={LIVE_FPS} width={LIVE_W} height={LIVE_H} />
