@@ -17,10 +17,10 @@ from mathutils import Vector
 
 PRESETS = {
     #           высота солнца, азимут, цвет солнца,     сила, небо: воздух, пыль, экспоз., туман: плотность, цвет
-    "golden":   dict(elev=9, azim=-35, sun=(1.0, 0.72, 0.45), sun_power=3.2, sky=1.0,
-                     air=1.2, dust=2.5, fog=0.006, fog_col=(1.0, 0.78, 0.55), exposure=0.0,
+    "golden":   dict(elev=11, azim=120, sun=(1.0, 0.8, 0.6), sun_power=4.0, sky=0.85,
+                     air=1.0, dust=0.8, fog=0.0018, fog_col=(1.0, 0.8, 0.6), exposure=-0.15,
                      rim=None),
-    "day":      dict(elev=48, azim=-30, sun=(1.0, 0.96, 0.9), sun_power=3.2, sky=1.0,
+    "day":      dict(elev=48, azim=130, sun=(1.0, 0.96, 0.9), sun_power=3.2, sky=1.0,
                      air=1.0, dust=1.0, fog=0.002, fog_col=(0.75, 0.85, 1.0), exposure=-0.3,
                      rim=None),
     "night":    dict(elev=28, azim=150, sun=(0.55, 0.68, 1.0), sun_power=0.55, sky=0.0,
@@ -29,8 +29,8 @@ PRESETS = {
     "blood":    dict(elev=24, azim=150, sun=(1.0, 0.25, 0.18), sun_power=0.9, sky=0.0,
                      air=1.0, dust=1.0, fog=0.014, fog_col=(0.55, 0.08, 0.06), exposure=0.5,
                      rim=(1.0, 0.25, 0.2), night_sky=(0.05, 0.006, 0.006)),
-    "tale":     dict(elev=14, azim=-50, sun=(1.0, 0.75, 0.5), sun_power=2.6, sky=0.7,
-                     air=1.5, dust=3.0, fog=0.008, fog_col=(1.0, 0.8, 0.6), exposure=0.1,
+    "tale":     dict(elev=14, azim=120, sun=(1.0, 0.75, 0.5), sun_power=3.0, sky=0.7,
+                     air=1.2, dust=2.0, fog=0.003, fog_col=(1.0, 0.8, 0.6), exposure=0.1,
                      rim=None),
 }
 
@@ -66,12 +66,13 @@ def setup_render(scene=None, res=(1280, 720), fps=24, samples=32, motion_blur=Tr
     e.use_fast_gi = True
     e.fast_gi_method = "GLOBAL_ILLUMINATION"
     e.use_volumetric_shadows = True
+    e.shadow_pool_size = "1024"
     e.volumetric_tile_size = "8"
     e.volumetric_samples = 48
     e.volumetric_end = 220
     try:
         s.view_settings.view_transform = "AgX"
-        s.view_settings.look = "AgX - Medium High Contrast"
+        s.view_settings.look = "AgX - Punchy"
     except TypeError:
         s.view_settings.view_transform = "Filmic"
     if frame_range:
@@ -80,10 +81,23 @@ def setup_render(scene=None, res=(1280, 720), fps=24, samples=32, motion_blur=Tr
     return s
 
 
-def world(preset="golden", scene=None, strength=None):
-    """Небо + дымка (объёмный туман мира) по пресету."""
+def _preset(preset, **over):
+    p = dict(PRESETS[preset])
+    p.update({k: v for k, v in over.items() if v is not None})
+    return p
+
+
+def sun_vector(elev, azim):
+    """Направление НА солнце, как его рисует узел Sky Texture в Blender:
+    азимут 0 — солнце на +Y, 90 — на -X."""
+    el, az = math.radians(elev), math.radians(azim)
+    return Vector((-math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el)))
+
+
+def world(preset="golden", scene=None, strength=None, elev=None, azim=None, fog_density=None):
+    """Небо + дымка по пресету. elev/azim — где солнце (для всего: неба и света)."""
     s = scene or bpy.context.scene
-    p = PRESETS[preset]
+    p = _preset(preset, elev=elev, azim=azim, fog=fog_density)
     w = bpy.data.worlds.get("MC_World") or bpy.data.worlds.new("MC_World")
     w.use_nodes = True
     nt = w.node_tree
@@ -145,9 +159,9 @@ def fog(density, color, size=(240, 240, 70), center=(0, 0, 20), scene=None,
     return ob
 
 
-def sun(preset="golden", name="Sun", scene=None, power=None):
+def sun(preset="golden", name="Sun", scene=None, power=None, elev=None, azim=None):
     s = scene or bpy.context.scene
-    p = PRESETS[preset]
+    p = _preset(preset, elev=elev, azim=azim)
     ld = bpy.data.lights.get(name) or bpy.data.lights.new(name, "SUN")
     ld.energy = power if power is not None else p["sun_power"]
     ld.color = p["sun"]
@@ -156,9 +170,8 @@ def sun(preset="golden", name="Sun", scene=None, power=None):
     ob = bpy.data.objects.get(name) or bpy.data.objects.new(name, ld)
     if ob.name not in s.collection.objects:
         s.collection.objects.link(ob)
-    # солнце светит С направления азимута/высоты
-    el, az = math.radians(p["elev"]), math.radians(p["azim"])
-    d = Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
+    # лампа светит оттуда же, где солнце на небе
+    d = sun_vector(p["elev"], p["azim"])
     ob.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     if p.get("rim"):
         rim = bpy.data.lights.get(name + "_Rim") or bpy.data.lights.new(name + "_Rim", "SUN")
@@ -183,17 +196,32 @@ def point(name, loc, color=(1.0, 0.7, 0.4), power=60.0, radius=0.2, scene=None):
     return ob
 
 
-def compositor(scene=None, bloom=0.6, vignette=0.35, saturation=1.08, tint=None,
-               threshold=0.9):
-    """Bloom (Glare), виньетка и лёгкая цветокоррекция."""
+GRADES = {
+    # тени (lift)          света (gain)          насыщенность
+    "warm":    ((0.96, 0.98, 1.05), (1.07, 1.00, 0.92), 1.28),
+    "neutral": ((0.99, 0.99, 1.01), (1.02, 1.00, 0.98), 1.20),
+    "cold":    ((0.94, 0.98, 1.08), (0.98, 1.00, 1.06), 1.15),
+    "blood":   ((1.04, 0.96, 0.96), (1.10, 0.95, 0.92), 1.25),
+}
+
+
+def compositor(scene=None, grade="warm", bloom=0.55, vignette=0.38, threshold=0.85,
+               saturation=None, dispersion=0.012):
+    """«Как с шейдерами» (BSL / Complementary): bloom, насыщенный цвет,
+    тёплые света и холодные тени, виньетка, лёгкая хроматическая аберрация."""
     s = scene or bpy.context.scene
+    old = bpy.data.node_groups.get("MC_Comp")
+    if old:
+        bpy.data.node_groups.remove(old)
     tree = bpy.data.node_groups.new("MC_Comp", "CompositorNodeTree")
-    if hasattr(tree, "interface"):
-        tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
-    n = tree.nodes
+    tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    n, L = tree.nodes, tree.links
     rl = n.new("CompositorNodeRLayers")
     rl.scene = s
     cur = rl.outputs["Image"]
+    lift, gain, sat = GRADES[grade]
+    if saturation is not None:
+        sat = saturation
 
     if bloom > 0:
         g = n.new("CompositorNodeGlare")
@@ -201,50 +229,54 @@ def compositor(scene=None, bloom=0.6, vignette=0.35, saturation=1.08, tint=None,
         _set_input(g, "Quality", "High")
         _set_input(g, "Threshold", threshold)
         _set_input(g, "Strength", bloom)
-        _set_input(g, "Size", 0.75)
-        tree.links.new(cur, g.inputs["Image"])
+        _set_input(g, "Size", 0.8)
+        L.new(cur, g.inputs["Image"])
         cur = g.outputs["Image"]
 
+    cb = n.new("CompositorNodeColorBalance")
+    _set_typed(cb, "Lift", "RGBA", (*lift, 1.0))
+    _set_typed(cb, "Gain", "RGBA", (*gain, 1.0))
+    L.new(cur, cb.inputs["Image"])
+    cur = cb.outputs["Image"]
+
     hs = n.new("CompositorNodeHueSat")
-    _set_input(hs, "Saturation", saturation)
-    tree.links.new(cur, hs.inputs["Image"])
+    _set_input(hs, "Saturation", sat)
+    L.new(cur, hs.inputs["Image"])
     cur = hs.outputs["Image"]
 
-    if tint is not None:
-        mix = n.new("ShaderNodeMix") if False else n.new("CompositorNodeColorBalance")
-        # lift/gamma/gain: лёгкий сдвиг теней в холод, светов в тепло
-        try:
-            mix.inputs["Gain"].default_value = (*tint, 1.0)
-        except (KeyError, TypeError):
-            mix.correction_method = "LIFT_GAMMA_GAIN"
-            mix.gain = tint
-        tree.links.new(cur, mix.inputs["Image"])
-        cur = mix.outputs["Image"]
+    if dispersion > 0:
+        ld = n.new("CompositorNodeLensdist")
+        _set_input(ld, "Dispersion", dispersion)
+        L.new(cur, ld.inputs["Image"])
+        cur = ld.outputs["Image"]
 
     if vignette > 0:
         em = n.new("CompositorNodeEllipseMask")
-        _set_input(em, "Size", (0.98, 0.98))
+        _set_input(em, "Size", (0.95, 0.95))
         bl = n.new("CompositorNodeBlur")
-        _set_input(bl, "Size", (220.0, 220.0))
-        tree.links.new(em.outputs[0], bl.inputs[0])
+        _set_input(bl, "Size", (260.0, 260.0))
+        L.new(em.outputs[0], bl.inputs[0])
         mx = n.new("ShaderNodeMix")
         mx.data_type = "RGBA"
         mx.blend_type = "MULTIPLY"
-        mx.inputs["Factor"].default_value = vignette
-        inv = n.new("CompositorNodeInvert") if False else None
-        # множитель = 1 - vignette*(1-mask): mix(A=изображение, B=маска, MULTIPLY)
-        tree.links.new(cur, mx.inputs["A"])
-        tree.links.new(bl.outputs[0], mx.inputs["B"])
-        cur = mx.outputs["Result"]
+        _set_typed(mx, "Factor", "VALUE", vignette)
+        L.new(cur, [i for i in mx.inputs if i.name == "A" and i.type == "RGBA"][0])
+        L.new(bl.outputs[0], [i for i in mx.inputs if i.name == "B" and i.type == "RGBA"][0])
+        cur = [o for o in mx.outputs if o.type == "RGBA"][0]
 
-    out = n.new("NodeGroupOutput") if hasattr(tree, "interface") else n.new("CompositorNodeComposite")
-    tree.links.new(cur, out.inputs[0])
-    if hasattr(s, "compositing_node_group"):
-        s.compositing_node_group = tree
-    else:
-        s.use_nodes = True
+    out = n.new("NodeGroupOutput")
+    L.new(cur, out.inputs[0])
+    s.compositing_node_group = tree
     s.render.use_compositing = True
     return tree
+
+
+def _set_typed(node, name, typ, value):
+    for i in node.inputs:
+        if i.name == name and i.type == typ:
+            i.default_value = value
+            return i
+    raise KeyError(f"{node.bl_idname}: нет входа {name} ({typ})")
 
 
 def _set_input(node, name, value):
@@ -293,3 +325,103 @@ def look_at(ob, target, roll=0.0):
     if roll:
         ob.rotation_euler.rotate_axis("Z", math.radians(roll))
     return ob
+
+
+def clouds(z=300.0, size_px=150, block=12.0, thick=4.0, drift=0.6, frames=(1, 2400),
+           seed_offset=(40, 70), scene=None, shadows=False):
+    """Облака как в игре: текстура clouds.png, пиксель = блок облака 12×12×4.
+
+    drift — скорость сноса (блоков в секунду, вдоль +X, как в игре)."""
+    import os
+
+    import numpy as np
+
+    from . import paths, tex
+    s = scene or bpy.context.scene
+    img = tex.image(os.path.join(paths.ENV, "clouds.png"))
+    a = tex.pixels(img)[..., 3] > 0.5
+    ox, oy = seed_offset
+    a = np.roll(np.roll(a, -oy, 0), -ox, 1)[:size_px, :size_px]
+    n = size_px
+    half = n * block / 2
+    V, F = [], []
+
+    def quad(pts):
+        i = len(V)
+        V.extend(pts)
+        F.append((i, i + 1, i + 2, i + 3))
+
+    z0, z1 = z, z + thick
+    for j in range(n):
+        for i in range(n):
+            if not a[j, i]:
+                continue
+            x0, y0 = -half + i * block, -half + j * block
+            x1, y1 = x0 + block, y0 + block
+            quad([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)])
+            quad([(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)])
+            if i == 0 or not a[j, i - 1]:
+                quad([(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)])
+            if i == n - 1 or not a[j, i + 1]:
+                quad([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)])
+            if j == 0 or not a[j - 1, i]:
+                quad([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)])
+            if j == n - 1 or not a[j + 1, i]:
+                quad([(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)])
+    me = bpy.data.meshes.new("MC_Clouds")
+    me.from_pydata(V, [], F)
+    ob = bpy.data.objects.new("MC_Clouds", me)
+    s.collection.objects.link(ob)
+    ob.visible_shadow = shadows
+    mat = bpy.data.materials.new("MC_Clouds")
+    mat.use_nodes = True
+    b = mat.node_tree.nodes.get("Principled BSDF")
+    b.inputs["Base Color"].default_value = (0.96, 0.97, 1.0, 1)
+    b.inputs["Roughness"].default_value = 1.0
+    b.inputs["Specular IOR Level"].default_value = 0.0
+    b.inputs["Emission Color"].default_value = (0.75, 0.82, 1.0, 1)
+    b.inputs["Emission Strength"].default_value = 0.6
+    me.materials.append(mat)
+    # снос облаков
+    f0, f1 = frames
+    ob.location = (0, 0, 0)
+    ob.keyframe_insert("location", index=0, frame=f0)
+    ob.location.x = drift * (f1 - f0) / s.render.fps
+    ob.keyframe_insert("location", index=0, frame=f1)
+    for fc in tex.fcurves(ob):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR"
+    ob.location.x = 0
+    return ob
+
+
+def camera_move(cam, keys, *, ease="EASE_IN_OUT", shake=0.0, seed=0):
+    """Движение камеры по ключам: keys = [(кадр, положение, куда смотрит, фокусное|None)].
+
+    Камера всегда смотрит на пустышку-цель (она тоже едет по ключам).
+    shake — лёгкая «ручная» тряска в метрах (шум)."""
+    from . import tex
+    tgt = bpy.data.objects.new(cam.name + "_target", None)
+    bpy.context.scene.collection.objects.link(tgt)
+    con = cam.constraints.new("TRACK_TO")
+    con.target = tgt
+    con.track_axis, con.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"
+    for f, loc, target, lens in keys:
+        cam.location = loc
+        cam.keyframe_insert("location", frame=f)
+        tgt.location = target
+        tgt.keyframe_insert("location", frame=f)
+        if lens:
+            cam.data.lens = lens
+            cam.data.keyframe_insert("lens", frame=f)
+    for idb in (cam, tgt, cam.data):
+        for fc in tex.fcurves(idb):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "BEZIER"
+                kp.easing = ease
+            if shake and idb is cam:
+                m = fc.modifiers.new("NOISE")
+                m.strength = shake
+                m.scale = 22
+                m.phase = seed * 7 + fc.array_index * 13
+    return tgt

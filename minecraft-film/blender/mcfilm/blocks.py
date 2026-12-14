@@ -44,8 +44,36 @@ for n in ("stone_bricks cracked_stone_bricks mossy_stone_bricks chiseled_stone_b
           "cobblestone mossy_cobblestone stone andesite polished_andesite smooth_stone "
           "deepslate_bricks tuff_bricks bricks gravel dirt coarse_dirt moss_block "
           "spruce_planks dark_oak_planks oak_planks obsidian white_wool red_wool "
-          "blue_wool calcite soul_sand soul_soil cobbled_deepslate tuff").split():
+          "blue_wool calcite soul_sand soul_soil cobbled_deepslate tuff "
+          "deepslate_tiles polished_deepslate blackstone polished_blackstone_bricks "
+          "packed_ice diorite granite terracotta blue_terracotta cyan_terracotta "
+          "red_terracotta gray_terracotta red_wool yellow_wool black_wool gray_wool "
+          "light_gray_wool white_concrete rooted_dirt mud_bricks").split():
     _cube(n, n)
+_cube("snow_block", "snow")
+_cube("grass_block_snow", top="snow", bottom="dirt", side="grass_block_snow")
+_cube("lava", "lava_still", emission=6.0)
+
+# полублоки и ступеньки: (имя, текстура верх/низ, текстура бок)
+SHAPED = {
+    "stone_brick": ("stone_bricks", "stone_bricks"),
+    "cobblestone": ("cobblestone", "cobblestone"),
+    "mossy_cobblestone": ("mossy_cobblestone", "mossy_cobblestone"),
+    "spruce": ("spruce_planks", "spruce_planks"),
+    "dark_oak": ("dark_oak_planks", "dark_oak_planks"),
+    "oak": ("oak_planks", "oak_planks"),
+    "deepslate_tile": ("deepslate_tiles", "deepslate_tiles"),
+    "polished_blackstone_brick": ("polished_blackstone_bricks", "polished_blackstone_bricks"),
+    "smooth_stone": ("smooth_stone", "smooth_stone_slab_side"),
+    "andesite": ("andesite", "andesite"),
+}
+for base, (tt, st) in SHAPED.items():
+    DEFS[base + "_slab"] = dict(kind="slab", top=tt, bottom=tt, side=st, alpha="OPAQUE",
+                                tint=None, solid=False)
+    DEFS[base + "_stairs"] = dict(kind="stairs", top=tt, bottom=tt, side=tt, alpha="OPAQUE",
+                                  tint=None, solid=False)
+DEFS["iron_bars"] = dict(kind="pane", side="iron_bars", alpha="CLIP", solid=False)
+DEFS["glass_pane"] = dict(kind="pane", side="glass", alpha="CLIP", solid=False)
 
 _cube("grass_block", top="grass_block_top", bottom="dirt", side="grass_block_side",
       tint=GRASS, side_tint=GRASS)
@@ -120,7 +148,10 @@ def block_material(texname, *, alpha="OPAQUE", tint=None, overlay=None,
 def _materials_for(name):
     d = DEFS[name]
     a, e = d["alpha"], d.get("emission", 0.0)
-    if d["kind"] in ("torch", "lantern", "chain", "cross"):
+    if d["kind"] in ("slab", "stairs"):
+        return {"top": block_material(d["top"]), "bottom": block_material(d["bottom"]),
+                "side": block_material(d["side"])}
+    if d["kind"] in ("torch", "lantern", "chain", "cross", "pane"):
         m = block_material(d["side"], alpha=a, tint=d.get("tint"), emission=e)
         return {"side": m}
     res = {
@@ -137,6 +168,11 @@ def _materials_for(name):
         res["side"] = block_material(d["side"], alpha=a, tint=d["tint"], emission=e)
     if d.get("front"):
         res["front"] = block_material(d["front"], alpha=a, emission=e)
+    if d["kind"] == "water":
+        for m in res.values():   # вода блестит и отражает небо, как в шейдерах
+            bsdf = m.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Roughness"].default_value = 0.04
+            bsdf.inputs["Specular IOR Level"].default_value = 0.7
     return res
 
 
@@ -160,6 +196,7 @@ FACING = {"s": "-y", "n": "+y", "e": "+x", "w": "-x"}
 class _Mesh:
     def __init__(self):
         self.verts, self.faces, self.uvs, self.mats = [], [], [], []
+        self.sway = []     # 0..1 на вершину: насколько качается (листья, трава)
         self.mat_index = {}
 
     def mat(self, m):
@@ -167,12 +204,13 @@ class _Mesh:
             self.mat_index[m.name] = (len(self.mat_index), m)
         return self.mat_index[m.name][0]
 
-    def quad(self, pts, uvs, m):
+    def quad(self, pts, uvs, m, sway=(0.0, 0.0, 0.0, 0.0)):
         i = len(self.verts)
         self.verts.extend(pts)
         self.faces.append((i, i + 1, i + 2, i + 3))
         self.uvs.extend(uvs)
         self.mats.append(self.mat(m))
+        self.sway.extend(sway)
 
     def build(self, name, collection=None):
         me = bpy.data.meshes.new(name)
@@ -183,6 +221,9 @@ class _Mesh:
         for _, (_, m) in sorted(self.mat_index.items(), key=lambda kv: kv[1][0]):
             me.materials.append(m)
         me.polygons.foreach_set("material_index", self.mats)
+        if any(self.sway):
+            at = me.attributes.new("sway", "FLOAT", "POINT")
+            at.data.foreach_set("value", self.sway)
         me.update()
         ob = bpy.data.objects.new(name, me)
         (collection or bpy.context.scene.collection).objects.link(ob)
@@ -209,7 +250,49 @@ def _box_px(mesh, origin, a, b, uvs, m, faces=("+x", "-x", "+y", "-y", "+z", "-z
         mesh.quad(pts, uv, m)
 
 
-def _cross(mesh, origin, m, height=1.0, width_px=16.0, uv=(0, 0, 16, 16)):
+STAIR_DIR = {"n": (0, 1), "s": (0, -1), "e": (1, 0), "w": (-1, 0)}
+
+
+def _shaped(mesh, origin, kind, meta, m):
+    """Полублок (meta "bottom"/"top") или ступенька (meta "n"/"s"/"e"/"w",
+    "_top" — перевёрнутая): высокая часть со стороны meta."""
+    meta = meta or ("bottom" if kind == "slab" else "s")
+    full = {f: (0, 0, 16, 16) for f in ("+x", "-x", "+y", "-y", "+z", "-z")}
+
+    def uv_for(a, b):
+        # боковины берут ряды текстуры по высоте коробки, как в игре
+        r = {}
+        for f in ("+x", "-x", "+y", "-y"):
+            if f in ("+x", "-x"):
+                u0, u1 = a[1], b[1]
+            else:
+                u0, u1 = a[0], b[0]
+            r[f] = (u0, 16 - b[2], u1, 16 - a[2])
+        r["+z"] = r["-z"] = (a[0], 16 - b[1], b[0], 16 - a[1])
+        return r
+
+    def box(a, b):
+        uvs = uv_for(a, b)
+        for f, mm in (("+z", m["top"]), ("-z", m["bottom"])):
+            _box_px(mesh, origin, a, b, {f: uvs[f]}, mm, faces=(f,))
+        _box_px(mesh, origin, a, b, {f: uvs[f] for f in ("+x", "-x", "+y", "-y")},
+                m["side"], faces=("+x", "-x", "+y", "-y"))
+
+    if kind == "slab":
+        box((0, 0, 8), (16, 16, 16)) if meta == "top" else box((0, 0, 0), (16, 16, 8))
+        return
+    top = meta.endswith("_top")
+    d = meta[0]
+    lo_z, hi_z = (8, 16) if top else (0, 8)
+    box((0, 0, lo_z), (16, 16, hi_z))
+    sz0, sz1 = (0, 8) if top else (8, 16)
+    dx, dy = STAIR_DIR[d]
+    x0, x1 = (8, 16) if dx > 0 else (0, 8) if dx < 0 else (0, 16)
+    y0, y1 = (8, 16) if dy > 0 else (0, 8) if dy < 0 else (0, 16)
+    box((x0, y0, sz0), (x1, y1, sz1))
+
+
+def _cross(mesh, origin, m, height=1.0, width_px=16.0, uv=(0, 0, 16, 16), sway=0.0):
     """Два скрещённых квадрата (цветы, трава, цепь)."""
     x, y, z = origin
     u0, v0, u1, v1 = uv
@@ -218,7 +301,8 @@ def _cross(mesh, origin, m, height=1.0, width_px=16.0, uv=(0, 0, 16, 16)):
     d = 0.5 - (width_px / 32.0) / math.sqrt(2)
     for (ax, ay), (bx, by) in (((d, d), (1 - d, 1 - d)), ((d, 1 - d), (1 - d, d))):
         mesh.quad(((x + ax, y + ay, z), (x + bx, y + by, z),
-                   (x + bx, y + by, z + height), (x + ax, y + ay, z + height)), uvq, m)
+                   (x + bx, y + by, z + height), (x + ax, y + ay, z + height)), uvq, m,
+                  sway=(0.0, 0.0, sway, sway))
 
 
 # ---------------------------------------------------------------------------
@@ -279,17 +363,28 @@ class World:
             return dm["kind"] == "cube" or dm["kind"] == "water"
         return other == me  # листья с листьями, стекло со стеклом, вода с водой
 
-    def build(self, name="World", collection=None, frames=(1, 2400)):
+    def build(self, name="World", collection=None, frames=(1, 2400), sway=True,
+              lights=True):
+        """Строит меш мира.
+
+        sway   — листья и трава качаются на ветру (как в шейдерах);
+        lights — у факелов и фонарей появляется настоящий тёплый свет.
+        """
         global _FRAMES
         _FRAMES = frames
-        mesh = _Mesh()
+        solid, waving = _Mesh(), _Mesh()
         mats = {}
+        glow = []
         for (x, y, z), (bn, meta) in self.blocks.items():
             d = DEFS[bn]
             if bn not in mats:
                 mats[bn] = _materials_for(bn)
             m = mats[bn]
             k = d["kind"]
+            leafy = bn.endswith("_leaves")
+            mesh = waving if (leafy or k == "cross") and sway else solid
+            if k in ("torch", "lantern") and lights:
+                glow.append(((x + 0.5, y + 0.5, z + 0.6), bn))
             if k == "cube" or k == "water":
                 top_h = 14 / 16 if k == "water" else 1.0
                 for f, (n, corners, slot) in FACES.items():
@@ -312,7 +407,8 @@ class World:
                     pts = [(x + c[0], y + c[1], z + c[2] * top_h) for c in corners]
                     if k == "water" and f in ("+x", "-x", "+y", "-y"):
                         uv = ((0, 0), (1, 0), (1, top_h), (0, top_h))
-                    mesh.quad(pts, uv, m[slot_name])
+                    sw = (0.6,) * 4 if leafy else (0.0,) * 4
+                    mesh.quad(pts, uv, m[slot_name], sway=sw)
             elif k == "torch":
                 uvs = {f: (7, 6, 9, 16) for f in ("+x", "-x", "+y", "-y")}
                 uvs["+z"] = (7, 6, 9, 8)
@@ -329,12 +425,98 @@ class World:
                 _box_px(mesh, (x, y, z), (6, 6, z0 + 7), (10, 10, z0 + 9), uvs2, m["side"])
             elif k == "chain":
                 _cross(mesh, (x, y, z), m["side"], width_px=3, uv=(0, 0, 3, 16))
+            elif k in ("slab", "stairs"):
+                _shaped(mesh, (x, y, z), k, meta, m)
+            elif k == "pane":
+                ax = meta or "x"
+                uvs = {"-y": (0, 0, 16, 16), "+y": (0, 0, 16, 16)} if ax == "x" else \
+                      {"-x": (0, 0, 16, 16), "+x": (0, 0, 16, 16)}
+                a, b = ((0, 7.5, 0), (16, 8.5, 16)) if ax == "x" else ((7.5, 0, 0), (8.5, 16, 16))
+                _box_px(mesh, (x, y, z), a, b, uvs, m["side"])
             elif k == "cross":
-                _cross(mesh, (x, y, z), m["side"])
-        ob = mesh.build(name, collection)
-        for p in ob.data.polygons:
-            p.use_smooth = False
+                top = 0.5 if bn == "tall_grass_bottom" else 1.0
+                _cross(mesh, (x, y, z), m["side"], sway=top)
+        ob = solid.build(name, collection)
+        if waving.faces:
+            wob = waving.build(name + "_Waving", collection)
+            mod = wob.modifiers.new("Sway", "NODES")
+            mod.node_group = sway_nodes()
+            wob.parent = ob
+        if glow:
+            _block_lights(glow, ob, collection)
         return ob
+
+
+LIGHT_COLORS = {
+    "torch": (1.0, 0.62, 0.3), "lantern": (1.0, 0.66, 0.35),
+    "soul_torch": (0.35, 0.8, 1.0), "soul_lantern": (0.35, 0.8, 1.0),
+    "redstone_torch": (1.0, 0.15, 0.08),
+}
+
+
+def _block_lights(glow, parent, collection):
+    """Тёплый свет от факелов и фонарей (в игре с шейдерами они светят)."""
+    coll = collection or bpy.context.scene.collection
+    for i, (p, bn) in enumerate(glow):
+        ld = bpy.data.lights.new(f"{parent.name}_L{i}", "POINT")
+        ld.color = LIGHT_COLORS.get(bn, (1.0, 0.65, 0.35))
+        ld.energy = 45.0 if "torch" in bn else 60.0
+        ld.shadow_soft_size = 0.15
+        ld.use_soft_falloff = True
+        # как в шейдерах Minecraft: свет блоков без теней (и фонарь не гасит
+        # сам себя своей коробкой; на процессоре в разы быстрее)
+        ld.use_shadow = False
+        if hasattr(ld, "cutoff_distance"):
+            ld.use_custom_distance = True
+            ld.cutoff_distance = 14.0
+        ob = bpy.data.objects.new(ld.name, ld)
+        ob.location = p
+        coll.objects.link(ob)
+        ob.parent = parent
+
+
+def sway_nodes():
+    """Geometry Nodes: вершины с атрибутом sway качаются шумом во времени."""
+    ng = bpy.data.node_groups.get("MC_Sway")
+    if ng:
+        return ng
+    ng = bpy.data.node_groups.new("MC_Sway", "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    n, L = ng.nodes, ng.links
+    gi, go = n.new("NodeGroupInput"), n.new("NodeGroupOutput")
+    sp = n.new("GeometryNodeSetPosition")
+    pos = n.new("GeometryNodeInputPosition")
+    t = n.new("GeometryNodeInputSceneTime")
+    w = n.new("ShaderNodeMath")
+    w.operation = "MULTIPLY"
+    w.inputs[1].default_value = 0.55          # скорость ветра
+    noise = n.new("ShaderNodeTexNoise")
+    noise.noise_dimensions = "4D"
+    noise.inputs["Scale"].default_value = 0.35
+    noise.inputs["Detail"].default_value = 1.0
+    sub = n.new("ShaderNodeVectorMath")
+    sub.operation = "SUBTRACT"
+    sub.inputs[1].default_value = (0.5, 0.5, 0.5)
+    amp = n.new("ShaderNodeVectorMath")
+    amp.operation = "MULTIPLY"
+    amp.inputs[1].default_value = (0.16, 0.16, 0.03)   # размах в блоках
+    attr = n.new("GeometryNodeInputNamedAttribute")
+    attr.data_type = "FLOAT"
+    attr.inputs["Name"].default_value = "sway"
+    sc = n.new("ShaderNodeVectorMath")
+    sc.operation = "SCALE"
+    L.new(t.outputs["Seconds"], w.inputs[0])
+    L.new(pos.outputs["Position"], noise.inputs["Vector"])
+    L.new(w.outputs[0], noise.inputs["W"])
+    L.new(noise.outputs["Color"], sub.inputs[0])
+    L.new(sub.outputs[0], amp.inputs[0])
+    L.new(amp.outputs[0], sc.inputs[0])
+    L.new(attr.outputs["Attribute"], sc.inputs["Scale"])
+    L.new(gi.outputs[0], sp.inputs["Geometry"])
+    L.new(sc.outputs[0], sp.inputs["Offset"])
+    L.new(sp.outputs[0], go.inputs[0])
+    return ng
 
 
 def column(world, x, y, z0, z1, name):

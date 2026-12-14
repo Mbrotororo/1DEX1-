@@ -4,3 +4,4 @@ __pycache__/
 music/tracks/
 renders/
 *.blend1
+blend/

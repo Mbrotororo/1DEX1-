@@ -1,0 +1,529 @@
+"""Анимация персонажей: позы по ключам, походка, трюки и «слой жизни».
+
+    from mcfilm import anim, character
+    ch = character.build("1DEX1", "skins/10_1dex1.png")
+    a = anim.Anim(ch)
+    a.place(1, (0, 0, 0), turn=0)          # где стоит (м) и куда смотрит (градусы)
+    a.pose(1, "idle")                      # готовая поза из POSES
+    a.pose(20, {"head": (0, 25, 0)}, reset=False)   # только голова
+    f = a.walk(30, [(0, 0, 0), (4, -2, 0)], speed=1.4)   # вернёт кадр конца
+    a.flip(f + 5)                          # сальто вперёд
+    a.swing(f + 40, "chop")                # удар топором сверху
+    a.face(60, brows="angry", mouth=0.4)   # лицо
+    a.life(1, 400, seed=3)                 # дыхание, моргание, взгляд, микродвижения
+
+Углы в градусах, как в тестах (ANIMATIONS.md, раздел 1):
+    x — наклон вперёд/назад: у рук и ног минус = вперёд, у груди и головы плюс = вперёд;
+    y — поворот вокруг своей оси (голова: плюс = влево от персонажа);
+    z — наклон вбок (правая рука: минус = в сторону от тела, левая: плюс;
+        у ПОДНЯТОЙ вверх руки наоборот — ось z не поворачивается вместе с рукой).
+Колено сгибается плюсом по x у leg_lo, локоть — минусом по x у arm_lo.
+
+Кадры: 24 в секунду. Всё «живое» (дыхание, покачивание, шум головы) кладётся
+модификаторами F-кривых поверх ключей и не мешает позам.
+"""
+
+import math
+import random
+
+import bpy
+
+from .character import PX
+
+FPS = 24
+R = math.radians
+
+BODY = ["cog", "hips", "chest", "head",
+        "arm_up.R", "arm_lo.R", "arm_up.L", "arm_lo.L",
+        "leg_up.R", "leg_lo.R", "leg_up.L", "leg_lo.L"]
+
+# ---------------------------------------------------------------------------
+# Позы. Значение — (x, y, z) в градусах; "drop" — насколько опустить центр
+# тела (px); "lean" — наклон всего тела вокруг центра (градусы по x).
+# ---------------------------------------------------------------------------
+
+POSES = {
+    "stand": {},
+    "idle": {"arm_up.R": (0, 0, -3), "arm_up.L": (0, 0, 3),
+             "arm_lo.R": (-6, 0, 0), "arm_lo.L": (-6, 0, 0)},
+    "hold": {"arm_up.R": (-18, 0, -3), "arm_lo.R": (-14, 0, 0),
+             "arm_up.L": (0, 0, 3), "arm_lo.L": (-6, 0, 0)},
+    "guard": {"chest": (6, -12, 0), "head": (-4, 12, 0),
+              "arm_up.R": (-38, 0, -10), "arm_lo.R": (-62, 0, 0),
+              "arm_up.L": (-30, 0, 18), "arm_lo.L": (-50, 0, 0),
+              "leg_up.R": (-16, 0, -4), "leg_lo.R": (24, 0, 0),
+              "leg_up.L": (12, 0, 4), "leg_lo.L": (18, 0, 0), "drop": 0.9},
+    "crouch": {"chest": (28.6, 0, 0), "head": (-20, 0, 0),
+               "arm_up.R": (23, 0, -4), "arm_up.L": (23, 0, 4),
+               "leg_up.R": (-30, 0, 0), "leg_lo.R": (55, 0, 0),
+               "leg_up.L": (-30, 0, 0), "leg_lo.L": (55, 0, 0), "drop": 3.2},
+    "tuck": {"chest": (40, 0, 0), "head": (20, 0, 0),
+             "arm_up.R": (-60, 0, -10), "arm_lo.R": (-80, 0, 0),
+             "arm_up.L": (-60, 0, 10), "arm_lo.L": (-80, 0, 0),
+             "leg_up.R": (-110, 0, -6), "leg_lo.R": (130, 0, 0),
+             "leg_up.L": (-110, 0, 6), "leg_lo.L": (130, 0, 0)},
+    "point": {"chest": (0, -10, 0), "head": (0, -8, 0),
+              "arm_up.R": (-88, 10, -6), "arm_lo.R": (-4, 0, 0),
+              "arm_up.L": (0, 0, 4), "arm_lo.L": (-8, 0, 0)},
+    "shrug": {"head": (-6, 0, 8), "arm_up.R": (-8, 0, -32), "arm_lo.R": (-85, 30, 0),
+              "arm_up.L": (-8, 0, 32), "arm_lo.L": (-85, -30, 0)},
+    "facepalm": {"head": (22, 0, 0), "chest": (10, 0, 0),
+                 "arm_up.R": (-112, 0, 22), "arm_lo.R": (-118, 0, 0),
+                 "arm_up.L": (0, 0, 3), "arm_lo.L": (-6, 0, 0)},
+    "scratch_head": {"head": (10, 0, -8), "arm_up.R": (-150, 0, -15),
+                     "arm_lo.R": (-95, 0, 0), "arm_up.L": (0, 0, 3)},
+    "hands_on_hips": {"arm_up.R": (12, 0, -38), "arm_lo.R": (-95, -40, 0),
+                      "arm_up.L": (12, 0, 38), "arm_lo.L": (-95, 40, 0),
+                      "chest": (-4, 0, 0)},
+    "salute": {"arm_up.R": (-60, 0, -60), "arm_lo.R": (-125, 0, 0), "head": (-3, 0, 0)},
+    "finger_to_lips": {"head": (-3, 0, 0), "arm_up.R": (-58, 0, 20),
+                       "arm_lo.R": (-118, 0, 0)},
+    "listen": {"head": (6, 0, 12), "arm_up.R": (-60, 0, -10), "arm_lo.R": (-20, 0, 0)},
+    "kneel": {"leg_up.R": (-90, 0, 0), "leg_lo.R": (90, 0, 0),
+              "leg_up.L": (0, 0, 0), "leg_lo.L": (90, 0, 0),
+              "arm_up.R": (-20, 0, -4), "arm_lo.R": (-40, 0, 0), "drop": 5.6},
+    "sit": {"leg_up.R": (-90, 0, -4), "leg_lo.R": (85, 0, 0),
+            "leg_up.L": (-90, 0, 4), "leg_lo.L": (85, 0, 0),
+            "arm_up.R": (-30, 0, -6), "arm_lo.R": (-30, 0, 0),
+            "arm_up.L": (-30, 0, 6), "arm_lo.L": (-30, 0, 0), "drop": 6.0},
+    "arms_wide": {"arm_up.R": (-20, 0, -70), "arm_lo.R": (-20, 0, 0),
+                  "arm_up.L": (-20, 0, 70), "arm_lo.L": (-20, 0, 0), "head": (-8, 0, 0)},
+    "cheer": {"arm_up.R": (-170, 0, 20), "arm_lo.R": (-10, 0, 0),
+              "arm_up.L": (-170, 0, -20), "arm_lo.L": (-10, 0, 0), "head": (-15, 0, 0)},
+    "sad": {"head": (22, 0, 0), "chest": (10, 0, 0),
+            "arm_up.R": (4, 0, -1), "arm_up.L": (4, 0, 1)},
+}
+
+# Удары: список (доля длительности, поза). Поза добавляется к текущей стойке.
+SWINGS = {
+    # ванильный взмах (ANIMATIONS.md, раздел 4): 7 кадров
+    "mc": (7, [(0.0, {}),
+               (1 / 7, {"chest": (0, -8, 0), "arm_up.R": (-81, 17, 10)}),
+               (2 / 7, {"chest": (0, 2, 0), "arm_up.R": (-75, -4, 18)}),
+               (3 / 7, {"chest": (0, 9, 0), "arm_up.R": (-54, -18, 22)}),
+               (4 / 7, {"chest": (0, 11.5, 0), "arm_up.R": (-38, -23, 23)}),
+               (5 / 7, {"chest": (0, 10, 0), "arm_up.R": (-27, -20, 19)}),
+               (6 / 7, {"chest": (0, 6, 0), "arm_up.R": (-15, -12, 12)}),
+               (1.0, {})]),
+    # топор сверху вниз, как колун: замах за голову, резкий удар, доводка
+    "chop": (16, [(0.0, {}),
+                  (0.40, {"chest": (-12, -6, 0), "head": (-10, 0, 0),
+                          "arm_up.R": (-165, 0, 8), "arm_lo.R": (-55, 0, 0),
+                          "arm_up.L": (-150, 0, -10), "arm_lo.L": (-60, 0, 0)}),
+                  (0.55, {"chest": (22, 0, 0), "head": (8, 0, 0),
+                          "arm_up.R": (-70, 0, 18), "arm_lo.R": (-5, 0, 0),
+                          "arm_up.L": (-62, 0, -16), "arm_lo.L": (-8, 0, 0), "drop": 1.2}),
+                  (0.70, {"chest": (26, 0, 0), "head": (10, 0, 0),
+                          "arm_up.R": (-48, 0, 18), "arm_lo.R": (-4, 0, 0),
+                          "arm_up.L": (-44, 0, -16), "arm_lo.L": (-6, 0, 0), "drop": 1.5}),
+                  (1.0, {})]),
+    # горизонтальный удар справа налево
+    "slash": (12, [(0.0, {}),
+                   (0.35, {"chest": (0, -35, 0), "head": (0, 20, 0),
+                           "arm_up.R": (-80, 30, -60), "arm_lo.R": (-30, 0, 0)}),
+                   (0.55, {"chest": (4, 30, 0), "head": (0, -15, 0),
+                           "arm_up.R": (-85, -20, 40), "arm_lo.R": (-5, 0, 0)}),
+                   (0.75, {"chest": (4, 38, 0), "head": (0, -18, 0),
+                           "arm_up.R": (-70, -30, 55), "arm_lo.R": (-10, 0, 0)}),
+                   (1.0, {})]),
+    # колющий выпад
+    "thrust": (10, [(0.0, {}),
+                    (0.35, {"chest": (-4, -20, 0), "arm_up.R": (-40, 0, -10),
+                            "arm_lo.R": (-80, 0, 0), "leg_up.R": (10, 0, 0)}),
+                    (0.55, {"chest": (16, 10, 0), "arm_up.R": (-92, 0, 6),
+                            "arm_lo.R": (0, 0, 0), "leg_up.R": (-40, 0, 0),
+                            "leg_lo.R": (30, 0, 0), "leg_up.L": (25, 0, 0), "drop": 1.5}),
+                    (1.0, {})]),
+}
+
+# ---------------------------------------------------------------------------
+
+
+def _deg3(v):
+    return tuple(R(a) for a in v)
+
+
+class Anim:
+    """Ключи для одного персонажа (character.Character)."""
+
+    def __init__(self, ch):
+        self.ch = ch
+        self.rig = ch.rig
+        rig = ch.rig
+        if not rig.animation_data:
+            rig.animation_data_create()
+        if not rig.animation_data.action:
+            rig.animation_data.action = bpy.data.actions.new(f"{ch.name}_act")
+        self.act = rig.animation_data.action
+        self._fc = {}
+        self.bones = rig.pose.bones
+        self.eye_info = getattr(ch, "eye_info", {}) or {}
+        self._turn = math.degrees(rig.rotation_euler[2])
+        self._loc = tuple(rig.location)
+
+    # ---- низкий уровень ------------------------------------------------------
+
+    def fcurve(self, path, index, group=""):
+        k = (path, index)
+        fc = self._fc.get(k)
+        if fc is None:
+            fc = self.act.fcurve_ensure_for_datablock(self.rig, path, index=index,
+                                                      group_name=group)
+            self._fc[k] = fc
+        return fc
+
+    def key(self, path, index, frame, value, interp="BEZIER", group="", easing=None):
+        fc = self.fcurve(path, index, group)
+        kp = fc.keyframe_points.insert(frame, value, options={"FAST"})
+        kp.interpolation = interp
+        if easing:
+            kp.easing = easing
+        kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+        return kp
+
+    def bone_rot(self, bone, frame, deg, interp="BEZIER", easing=None):
+        if bone not in self.bones:
+            return
+        path = f'pose.bones["{bone}"].rotation_euler'
+        for i, a in enumerate(deg):
+            self.key(path, i, frame, R(a), interp, bone, easing)
+
+    def bone_loc(self, bone, frame, loc_m, interp="BEZIER"):
+        if bone not in self.bones:
+            return
+        path = f'pose.bones["{bone}"].location'
+        for i, v in enumerate(loc_m):
+            self.key(path, i, frame, v, interp, bone)
+
+    def bone_scale(self, bone, frame, sc, interp="BEZIER"):
+        if bone not in self.bones:
+            return
+        path = f'pose.bones["{bone}"].scale'
+        for i, v in enumerate(sc):
+            self.key(path, i, frame, v, interp, bone)
+
+    def finish(self):
+        """Пересчитать ручки кривых (вызвать после всех ключей)."""
+        for fc in self._fc.values():
+            fc.update()
+
+    # ---- положение в мире ----------------------------------------------------
+
+    def place(self, frame, loc=None, turn=None, interp="BEZIER"):
+        """loc — (x, y, z) ног в метрах; turn — куда смотрит, градусы (0 = -Y)."""
+        if loc is not None:
+            self._loc = tuple(loc)
+            for i, v in enumerate(loc):
+                self.key("location", i, frame, v, interp, "root")
+        if turn is not None:
+            self._turn = turn
+            self.key("rotation_euler", 2, frame, R(turn), interp, "root")
+
+    @staticmethod
+    def heading(dx, dy):
+        """Угол turn (градусы), чтобы смотреть в направлении (dx, dy)."""
+        return math.degrees(math.atan2(dx, -dy))
+
+    # ---- позы ----------------------------------------------------------------
+
+    def pose(self, frame, pose, *, reset=True, interp="BEZIER", easing=None, extra=None):
+        """pose — имя из POSES или dict. reset=True: кости, которых нет в позе, в ноль."""
+        p = dict(POSES[pose]) if isinstance(pose, str) else dict(pose)
+        if extra:
+            p = _add(p, extra)
+        drop = p.pop("drop", None)
+        for b in BODY:
+            if b in p:
+                self.bone_rot(b, frame, p[b], interp, easing)
+            elif reset:
+                self.bone_rot(b, frame, (0, 0, 0), interp, easing)
+        if drop is not None or reset:
+            # кость cog смотрит вверх: её локальная ось Y — мировая Z
+            self.bone_loc("cog", frame, (0, -(drop or 0) * PX, 0), interp)
+        return frame
+
+    def hold(self, f0, f1, pose, **kw):
+        self.pose(f0, pose, **kw)
+        self.pose(f1, pose, **kw)
+        return f1
+
+    # ---- лицо ----------------------------------------------------------------
+
+    def blink(self, frame, closed=3):
+        for s in ("R", "L"):
+            b = f"lid.{s}"
+            self.bone_scale(b, frame, (1, 0.001, 1))
+            self.bone_scale(b, frame + 2, (1, 1, 1))
+            self.bone_scale(b, frame + 2 + closed - 1, (1, 1, 1))
+            self.bone_scale(b, frame + 2 + closed + 2, (1, 0.001, 1))
+
+    def lids(self, frame, amount, interp="BEZIER"):
+        """0 — глаза открыты, 1 — закрыты, 0.5 — прищур."""
+        for s in ("R", "L"):
+            self.bone_scale(f"lid.{s}", frame, (1, max(amount, 0.001), 1), interp)
+
+    def look(self, frame, side):
+        """Зрачки: side = -1 вправо (от персонажа), 0 по центру, +1 влево. Мгновенно."""
+        for i, s in ((0, "R"), (1, "L")):
+            inf = self.eye_info.get(i)
+            if not inf:
+                continue
+            w = inf.get("w", 2)
+            target = {-1: 0, 0: inf["col"], 1: w - 1}[side]
+            dx = (target - inf["col"]) * PX
+            self.bone_loc(f"eye.{s}", frame, (dx, 0, 0), "CONSTANT")
+
+    def face(self, frame, *, brows=None, mouth=None, lids=None, interp="BEZIER"):
+        """brows: "up" | "down" | "angry" | "sad" | "one_up" | 0 (обычно).
+        mouth: 0..1 (раскрыт). lids: 0..1."""
+        if brows is not None:
+            up, tilt_r, tilt_l, one = 0.0, 0.0, 0.0, False
+            if brows == "up":
+                up = 0.7
+            elif brows == "down":
+                up = -0.4
+            elif brows == "angry":
+                up, tilt_r, tilt_l = -0.3, -14, 14
+            elif brows == "sad":
+                up, tilt_r, tilt_l = 0.2, 14, -14
+            elif brows == "one_up":
+                one = True
+            for s, tilt in (("R", tilt_r), ("L", tilt_l)):
+                u = 0.8 if (one and s == "L") else up
+                self.bone_loc(f"brow.{s}", frame, (0, u * PX, 0), interp)
+                self.bone_rot(f"brow.{s}", frame, (0, 0, tilt), interp)
+        if mouth is not None:
+            self.bone_scale("mouth", frame, (1, max(mouth, 0.001), 1), interp)
+        if lids is not None:
+            self.lids(frame, lids, interp)
+
+    # ---- удары ---------------------------------------------------------------
+
+    def swing(self, frame, kind="mc", base="hold", speed=1.0):
+        """Удар. Возвращает кадр конца. base — стойка, к которой прибавляется удар."""
+        n, keys = SWINGS[kind]
+        n = max(4, round(n / speed))
+        basep = dict(POSES[base]) if isinstance(base, str) else dict(base)
+        last = frame
+        for t, d in keys:
+            f = frame + round(t * n)
+            if f == last and t > 0:
+                f += 1
+            p = _add(basep, d)
+            self.pose(f, p, easing="EASE_OUT" if t > 0.3 else "EASE_IN")
+            last = f
+        return last
+
+    # ---- трюки ---------------------------------------------------------------
+
+    def jump(self, frame, height=1.2, dist=0.0, dur=None, land_pose="idle", spin=0.0,
+             tuck=False):
+        """Прыжок от текущего place: вверх на height м, вперёд на dist м.
+        spin — сальто: градусы вокруг центра тела (360 = вперёд, -360 = назад)."""
+        g = 9.81 * 1.6       # «киношная» гравитация: прыжки бодрее
+        t_air = 2 * math.sqrt(2 * height / g) if dur is None else dur / FPS
+        n_air = max(6, round(t_air * FPS))
+        x0, y0, z0 = self._loc
+        a = R(self._turn)
+        fx, fy = math.sin(a), -math.cos(a)
+        # присед перед толчком
+        self.pose(frame, "idle")
+        self.pose(frame + 4, "crouch")
+        f_off = frame + 6
+        for k in range(n_air + 1):
+            t = k / n_air
+            z = z0 + 4 * height * t * (1 - t)
+            self.place(f_off + k, (x0 + fx * dist * t, y0 + fy * dist * t, z), interp="LINEAR")
+        if tuck or spin:
+            self.pose(f_off + 2, "tuck", interp="BEZIER")
+            self.pose(f_off + n_air - 3, "tuck")
+        if spin:
+            path = 'pose.bones["cog"].rotation_euler'
+            self.key(path, 0, f_off, 0.0, "BEZIER", "cog", "EASE_IN_OUT")
+            self.key(path, 0, f_off + n_air, R(spin), "BEZIER", "cog")
+            self.key(path, 0, f_off + n_air + 1, 0.0, "CONSTANT", "cog")
+        f_land = f_off + n_air
+        self.pose(f_land, "crouch", reset=True)
+        self.pose(f_land + 6, land_pose)
+        self._loc = (x0 + fx * dist, y0 + fy * dist, z0)
+        return f_land + 6
+
+    def flip(self, frame, height=1.6, dist=1.5, back=False):
+        return self.jump(frame, height=height, dist=dist, spin=-360 if back else 360,
+                         tuck=True)
+
+    def roll(self, frame, dist=2.5, dur=16):
+        """Кувырок вперёд по земле."""
+        x0, y0, z0 = self._loc
+        a = R(self._turn)
+        fx, fy = math.sin(a), -math.cos(a)
+        self.pose(frame, "crouch")
+        path = 'pose.bones["cog"].rotation_euler'
+        self.key(path, 0, frame + 2, 0.0, "BEZIER", "cog")
+        self.pose(frame + 3, "tuck", extra={"drop": 6})
+        self.pose(frame + dur - 3, "tuck", extra={"drop": 6})
+        self.key(path, 0, frame + dur - 1, R(360), "BEZIER", "cog")
+        self.key(path, 0, frame + dur, 0.0, "CONSTANT", "cog")
+        self.place(frame + 2, (x0, y0, z0), interp="LINEAR")
+        self.place(frame + dur, (x0 + fx * dist, y0 + fy * dist, z0))
+        self.pose(frame + dur, "crouch")
+        self.pose(frame + dur + 6, "idle")
+        self._loc = (x0 + fx * dist, y0 + fy * dist, z0)
+        return frame + dur + 6
+
+    # ---- ходьба --------------------------------------------------------------
+
+    def walk(self, frame, pts, speed=1.4, *, ease=0.35, arms=True, hold_item=False,
+             turn_rate=360.0, look_ahead=True):
+        """Идёт (или бежит при speed > 3.5) по ломаной pts [(x, y, z), ...].
+        Возвращает кадр, в который остановился."""
+        pts = [tuple(p) for p in pts]
+        segs = []
+        total = 0.0
+        for p, q in zip(pts, pts[1:]):
+            d = math.dist(p[:2], q[:2])
+            segs.append((total, d, p, q))
+            total += d
+        if total < 1e-6:
+            return frame
+        v = speed
+        ta = min(ease, total / v / 2)
+        T = total / v + ta
+        n = max(2, round(T * FPS))
+        run = speed > 3.5
+        cyc = min(max(0.55 * math.sqrt(4.3 / v), 0.45), 1.25)
+        stride = v * cyc
+        leg_a = min(80.0, 1.15 * math.degrees(math.asin(min(stride / (4 * 0.70), 0.95))))
+        arm_a = leg_a * (0.72 if arms else 0.15) * (0.5 if hold_item else 1.0)
+        knee_a = 35 + (40 if run else 0)
+        lean = 9 if run else 2
+        elbow = -55 if run else -10
+
+        def s_of(t):
+            if t < ta:
+                return v * t * t / (2 * ta)
+            if t > T - ta:
+                r = T - t
+                return total - v * r * r / (2 * ta)
+            return v * (t - ta / 2)
+
+        def at(s):
+            for s0, d, p, q in segs:
+                if s <= s0 + d or (s0, d, p, q) == segs[-1]:
+                    u = 0 if d == 0 else min(max((s - s0) / d, 0), 1)
+                    return tuple(p[i] + (q[i] - p[i]) * u for i in range(3)), (q[0] - p[0], q[1] - p[1])
+            return pts[-1], (0, -1)
+
+        turn = self._turn
+        for k in range(n + 1):
+            t = k / FPS
+            s = s_of(min(t, T))
+            pos, dirv = at(s)
+            want = self.heading(*dirv)
+            dd = (want - turn + 180) % 360 - 180
+            turn += max(-turn_rate / FPS, min(turn_rate / FPS, dd))
+            f = frame + k
+            self.place(f, pos, turn, interp="LINEAR")
+            amp = min(1.0, (s_of(min(t + 1 / FPS, T)) - s) * FPS / v) if k < n else 0.0
+            ph = 2 * math.pi * s / stride
+            sn, cs = math.sin(ph), math.cos(ph)
+            p = {
+                "leg_up.R": (-leg_a * amp * sn, 0, 0),
+                "leg_up.L": (leg_a * amp * sn, 0, 0),
+                "leg_lo.R": (knee_a * amp * max(0.0, cs) ** 1.5, 0, 0),
+                "leg_lo.L": (knee_a * amp * max(0.0, -cs) ** 1.5, 0, 0),
+                "arm_up.R": (arm_a * amp * sn - (18 if hold_item else 0), 0, -3),
+                "arm_up.L": (-arm_a * amp * sn, 0, 3),
+                "arm_lo.R": (elbow * (0.4 + 0.6 * amp) - (14 if hold_item else 0), 0, 0),
+                "arm_lo.L": (elbow * (0.4 + 0.6 * amp), 0, 0),
+                "chest": (lean * amp, 5 * amp * sn, 0),
+                "head": (-lean * amp * 0.6, -5 * amp * sn, 0),
+                "drop": 0.45 * amp * (1 - math.cos(2 * ph)) / 2 * (2 if run else 1),
+            }
+            self.pose(f, p)
+        self._turn = turn
+        self._loc = pts[-1]
+        return frame + n
+
+    # ---- жизнь ---------------------------------------------------------------
+
+    def life(self, f0, f1, seed=0, amount=1.0, blinks=True, gaze=True, sway=True):
+        """Дыхание, покачивание рук, шум головы, моргание, взгляд.
+
+        Модификаторы F-кривых работают поверх любых поз. amount — сила
+        (0.3 в бою, 1 в спокойных сценах)."""
+        rnd = random.Random(seed)
+
+        def ensure(bone, path, idx):
+            fc = self.fcurve(f'pose.bones["{bone}"].{path}', idx, bone)
+            if len(fc.keyframe_points) == 0:
+                cur = getattr(self.bones[bone], path)[idx]
+                fc.keyframe_points.insert(f0, cur, options={"FAST"})
+            return fc
+
+        def gen(fc, amp, period_s, phase):
+            m = fc.modifiers.new("FNGENERATOR")
+            m.function_type = "SIN"
+            m.use_additive = True
+            m.amplitude = amp
+            m.phase_multiplier = 2 * math.pi / (period_s * FPS)
+            m.phase_offset = phase
+            m.use_restricted_range = True
+            m.frame_start, m.frame_end = f0, f1
+            m.blend_in = m.blend_out = 12
+            return m
+
+        def noise(fc, strength, scale, phase):
+            m = fc.modifiers.new("NOISE")
+            m.strength = strength
+            m.scale = scale
+            m.phase = phase
+            m.depth = 1
+            m.use_restricted_range = True
+            m.frame_start, m.frame_end = f0, f1
+            m.blend_in = m.blend_out = 12
+            return m
+
+        if sway and "chest" in self.bones:
+            # дыхание: грудь чуть наклоняется, цикл около 3,2 с
+            gen(ensure("chest", "rotation_euler", 0), R(1.3) * amount, 3.2, rnd.random() * 6)
+            gen(ensure("cog", "location", 1), 0.12 * PX * amount, 3.2, rnd.random() * 6)
+            # руки «плавают», как в игре: в стороны 3,5 с, вперёд-назад 4,7 с
+            for side, sg in (("R", -1), ("L", 1)):
+                b = f"arm_up.{side}"
+                gen(ensure(b, "rotation_euler", 2), R(2.8) * amount * sg, 3.5, 0.0)
+                gen(ensure(b, "rotation_euler", 0), R(2.9) * amount * sg, 4.7, 0.0)
+            # голова живёт: медленный шум поворота и наклона
+            noise(ensure("head", "rotation_euler", 1), R(9) * amount, 70, rnd.random() * 100)
+            noise(ensure("head", "rotation_euler", 0), R(5) * amount, 95, rnd.random() * 100)
+            noise(ensure("head", "rotation_euler", 2), R(3) * amount, 120, rnd.random() * 100)
+        if blinks and "lid.R" in self.bones:
+            f = f0 + rnd.randint(10, 60)
+            while f < f1 - 8:
+                self.blink(f, closed=rnd.choice((2, 3, 3, 4)))
+                if rnd.random() < 0.15:          # двойное моргание
+                    f += 9
+                    self.blink(f, closed=2)
+                f += rnd.randint(int(2.0 * FPS), int(5.5 * FPS))
+        if gaze and self.eye_info:
+            f = f0 + rnd.randint(20, 70)
+            side = 0
+            self.look(f0, 0)
+            while f < f1 - 10:
+                side = rnd.choice([s for s in (-1, 0, 1) if s != side])
+                self.look(f, side)
+                f += rnd.randint(int(0.8 * FPS), int(3.5 * FPS))
+            self.look(f1, 0)
+
+
+def _add(a, b):
+    """Сложить две позы (углы и drop)."""
+    out = dict(a)
+    for k, v in b.items():
+        if k == "drop":
+            out[k] = out.get(k, 0) + v
+        elif k in out:
+            out[k] = tuple(x + y for x, y in zip(out[k], v))
+        else:
+            out[k] = v
+    return out
