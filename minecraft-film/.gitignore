@@ -1,0 +1,3 @@
+# Ассеты Mojang: скачиваются скриптом tools/fetch_minecraft_assets.py, в репозиторий не кладём
+minecraft_assets/
+__pycache__/
