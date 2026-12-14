@@ -14,7 +14,7 @@ import random
 import bpy
 import numpy as np
 
-from . import blocks, castle, look, terrain, tex
+from . import blocks, castle, cloth, look, terrain, tex
 
 CASTLE_Z = 92       # высота двора (первый ряд блоков замка)
 NEAR = 160          # полуразмер ближней зоны в блоках
@@ -79,7 +79,7 @@ def ground(x, y, seed=7):
 
 
 def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
-          fog=True, fog_density=0.045, clouds=True):
+          fog=True, fog_density=0.045, clouds=True, banners=True):
     rng = random.Random(seed)
     coll = collection or bpy.context.scene.collection
 
@@ -132,6 +132,8 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
             terrain.spruce(w, x, y, int(H[j, i]) + 1, rng)
             placed += 1
     ob = w.build("Castle", collection=coll, frames=frames)
+    if banners:
+        cloth.castle_banners(CASTLE_Z, castle.LAYOUT, frames=frames, collection=coll)
 
     # --- вода в низинах ---
     _water_plane(coll, frames)

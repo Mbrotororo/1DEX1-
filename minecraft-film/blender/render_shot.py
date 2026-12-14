@@ -1,11 +1,11 @@
 """Собрать и отрендерить шот.
 
 blender -b --factory-startup -P blender/render_shot.py -- ШОТ [preview|draft|final]
-        [--blend] [--frames 1-48] [--still 30]
+        [--blend] [--frames 1-48] [--still 30] [--still 10,60,120]
 
 Кадры: renders/<ШОТ>/<качество>/0001.png …
 --blend  сохранить blend/<ШОТ>.blend (открыть в Blender и поправить руками)
---still  отрендерить один кадр в renders/<ШОТ>/<качество>_still_<кадр>.png
+--still  отрендерить отдельные кадры (через запятую) в renders/<ШОТ>/<качество>_still_<кадр>.png
 """
 
 import importlib
@@ -32,7 +32,7 @@ if "--frames" in argv:
     a, b = argv[argv.index("--frames") + 1].split("-")
     frames = (int(a), int(b))
 if "--still" in argv:
-    still = int(argv[argv.index("--still") + 1])
+    still = [int(v) for v in argv[argv.index("--still") + 1].split(",")]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 t = time.time()
@@ -53,9 +53,11 @@ if save_blend:
 
 t = time.time()
 if still is not None:
-    sc.frame_set(still)
-    sc.render.filepath = os.path.join(paths.RENDERS, name, f"{q}_still_{still:04d}.png")
-    bpy.ops.render.render(write_still=True)
+    for fr in still:
+        sc.frame_set(fr)
+        sc.render.filepath = os.path.join(paths.RENDERS, name, f"{q}_still_{fr:04d}.png")
+        bpy.ops.render.render(write_still=True)
+        print(f"STILL {fr}: {round(time.time() - t, 1)} s")
 else:
     sc.render.filepath = os.path.join(out_dir, "")
     sc.render.image_settings.file_format = "PNG"

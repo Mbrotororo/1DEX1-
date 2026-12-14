@@ -26,6 +26,7 @@ GRIPS = {
     "pickaxe": (4.0, 12.0),
     "shovel": (4.0, 12.0),
     "hoe": (4.0, 12.0),
+    "spear": (11.0, 11.0),          # для 16×16; у *_in_hand 32×32 — (22, 22)
     "default": (8.0, 8.0),
 }
 
@@ -52,8 +53,11 @@ def _grip_for(name, size):
     return (size / 2, size / 2)
 
 
-def build(name, *, thick=1.5, px=None, grip=None, collection=None, obj_name=None):
-    """Собрать предмет. thick — толщина в пикселях (в игре 1, в кино солиднее 1,5)."""
+def build(name, *, thick=1.5, px=None, grip=None, collection=None, obj_name=None,
+          flip_x=None):
+    """Собрать предмет. thick — толщина в пикселях (в игре 1, в кино солиднее 1,5).
+    flip_x — отразить картинку (у копий остриё слева вверху, а hold() ждёт справа);
+    по умолчанию включается само для *_spear*."""
     path = find(name)
     base = os.path.splitext(os.path.basename(path))[0]
     img = tex.image(path)
@@ -96,6 +100,13 @@ def build(name, *, thick=1.5, px=None, grip=None, collection=None, obj_name=None
                 quad([(x0, y0, -t * px), (x1, y0, -t * px), (x1, y0, t * px), (x0, y0, t * px)], c)
             if j == h - 1 or not solid[j + 1, i]:
                 quad([(x1, y1, -t * px), (x0, y1, -t * px), (x0, y1, t * px), (x1, y1, t * px)], c)
+
+    if flip_x is None:
+        flip_x = "spear" in base
+    if flip_x:
+        # поворот на 180° вокруг вертикали: спереди видна зеркальная картинка,
+        # грани не выворачиваются
+        V = [(-x, y, -z) for x, y, z in V]
 
     nm = obj_name or f"Item_{base}"
     me = bpy.data.meshes.new(nm)
@@ -144,3 +155,59 @@ def hold(ch, ob, side="R", *, tilt=40.0, twist=0.0, offset=(0.0, 0.0, 0.0), mirr
     bpy.context.view_layer.update()
     ob.matrix_world = want
     return ob
+
+
+def attach(ob, rig, bone, loc, rot=(0.0, 0.0, 0.0)):
+    """Прикрепить предмет к кости (клюв курицы, пояс, спина).
+
+    loc (м) и rot (градусы, XYZ) — где предмет у персонажа/моба в покое,
+    в осях самого объекта-арматуры (лицом к −Y). Вызывать ДО ключей анимации:
+    кость должна стоять в позе покоя."""
+    from mathutils import Euler
+    bpy.context.view_layer.update()
+    want = rig.matrix_world @ Matrix.Translation(Vector(loc)) @ \
+        Euler([np.radians(a) for a in rot], "XYZ").to_matrix().to_4x4()
+    ob.parent = rig
+    ob.parent_type = "BONE"
+    ob.parent_bone = bone
+    bpy.context.view_layer.update()
+    ob.matrix_world = want
+    return ob
+
+
+SHIELD_PX = 0.9 / 22          # щит 0,9 м в высоту (в игре от 3-го лица примерно так)
+
+
+def shield(name="Shield", texture="shield_base_nopattern.png", collection=None, px=SHIELD_PX):
+    """Щит как в игре: пластина 12×22×1 и ручка 2×6×6 (развёртка ShieldModel).
+
+    Собран «в руке»: ручка в начале координат, пластина впереди (−Y), длинная
+    сторона по Z. Вешать items.attach(sh, ch.rig, "hand.L", кисть_в_покое)."""
+    from .character import _Acc, _box
+    path = os.path.join(paths.ASSETS, "01_weapons", "3d", "shield", texture)
+    m = tex.material(f"item_{os.path.basename(texture)[:-4]}", tex.image(path), alpha="CLIP",
+                     roughness=0.6, specular=0.3)
+    acc = _Acc()
+    _box(acc, m, (-6, -4, -11), (6, -3, 11), (0, 0), (12, 22, 1), "shield", scale=px)
+    _box(acc, m, (-1, -3, -3), (1, 3, 3), (26, 0), (2, 6, 6), "shield", scale=px)
+    me = bpy.data.meshes.new(f"{name}_mesh")
+    me.from_pydata(acc.v, [], acc.f)
+    uvl = me.uv_layers.new(name="UVMap")
+    uvl.data.foreach_set("uv", [c for p in acc.uv for c in p])
+    for mm in acc.mats:
+        me.materials.append(mm)
+    me.polygons.foreach_set("material_index", acc.mi)
+    me.update()
+    ob = bpy.data.objects.new(name, me)
+    (collection or bpy.context.scene.collection).objects.link(ob)
+    return ob
+
+
+def hold_shield(ch, ob, side="L"):
+    """Щит в руку: ручка в кулаке, пластина перед рукой и смотрит вперёд.
+    Длинная сторона идёт вдоль предплечья: при опущенной руке щит стоит
+    вертикально; для блока поднимите предплечье вверх (поза block)."""
+    from .character import PX
+    sx = 1 if side == "L" else -1
+    hand = (sx * 6 * PX, -0.0, 13 * PX)
+    return attach(ob, ch.rig, f"hand.{side}", hand, (0, 0, 0))

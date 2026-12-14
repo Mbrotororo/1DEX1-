@@ -1,0 +1,91 @@
+"""s1_020 · Стена: смена караула. Сонный часовой на южной стене смотрит в
+долину, зевает и потягивается, чешет шлем. По лестнице поднимается сменщик,
+они кивают друг другу, часовой уходит, сменщик встаёт на его место.
+Знамёна на башне колышутся. 6 с (144 кадра).
+
+Стена: ходовая часть z = 107 (CASTLE_Z + 15), зубцы в ряду y = -36,
+фонари в ряду y = -34 через 8 блоков (x = 12, 20, 28 …), лестница со двора
+вдоль y = -33..-31 от x = 12 (низ) до x = 26 (верх).
+"""
+
+import os
+
+from mcfilm import anim, character, items, look, paths, world
+
+F0, F1 = 1, 144
+ARMOR = {"helmet": "iron", "chest": "iron", "legs": "iron", "boots": "iron"}
+
+
+def knight(name, skin):
+    ch = character.build(name, os.path.join(paths.DEFAULT_SKINS, "wide", f"{skin}.png"),
+                         armor=ARMOR)
+    items.hold(ch, items.build("iron_sword", obj_name=f"{name}_sword"), "R")
+    return ch
+
+
+def build():
+    info = world.build(seed=7, frames=(F0, F1))
+    Z = info["castle_z"]
+    top = Z + 15                                    # пол на стене
+
+    # --- часовой: смотрит в долину, зевает, чешет шлем, уходит ---
+    a = anim.Anim(knight("Guard_A", "kai"))
+    a.place(1, (23.0, -34.55, top), turn=-55)          # смотрит в долину, 3/4 к камере
+    a.pose(1, "lean")
+    a.face(1, brows="sad", lids=0.35)
+    a.pose(14, "lean")
+    a.pose(26, "yawn", easing="EASE_OUT")
+    a.face(22, mouth=0.05)
+    a.face(30, mouth=1.0, lids=0.9)
+    a.pose(44, "yawn")
+    a.face(46, mouth=1.0, lids=0.9)
+    a.face(54, mouth=0.05, lids=0.4)
+    a.pose(54, "idle")
+    a.pose(62, "scratch_head")
+    a.pose(78, "scratch_head", extra={"head": (6, 0, 4), "arm_lo.R": (8, 0, 0)})
+    a.pose(70, "scratch_head", extra={"arm_lo.R": (-10, 0, 0)}, reset=True)
+    a.pose(86, "idle")
+    a.place(80, turn=-55)
+    a.place(90, turn=70)                            # слышит шаги, поворачивается к сменщику
+    a.pose(92, "idle")
+    a.pose(96, {"head": (14, 0, 0)}, reset=False)   # кивок
+    a.pose(102, {"head": (-2, 0, 0)}, reset=False)
+    a.face(96, brows=0, lids=0.15)
+    # уходит по стене к угловой башне, мимо сменщика (тот стоит у внутреннего края)
+    f = a.walk(106, [(23.0, -34.55, top), (26.0, -34.62, top), (36.0, -34.62, top)],
+               speed=1.4)
+    a.pose(f + 2, "idle")
+    a.life(1, F1, seed=21, amount=0.8)
+
+    # --- сменщик: поднимается по лестнице, подходит, кивает, встаёт на пост ---
+    b = anim.Anim(knight("Guard_B", "steve"))
+    b.place(1, (24.8, -31.9, Z + 13.3), turn=90)
+    f = b.walk(1, [(24.8, -31.9, Z + 13.3), (26.6, -31.9, top), (26.6, -33.5, top),
+                   (25.3, -33.55, top)], speed=1.4, hold_item=True)
+    b.pose(f + 2, "hold")
+    b.place(f + 2, turn=-100)
+    b.pose(max(f + 6, 94), {"head": (14, 0, 0)}, reset=False)
+    b.pose(max(f + 12, 100), {"head": (-2, 0, 0)}, reset=False)
+    b.place(112, turn=-100)
+    b.place(124, turn=-60)                          # провожает взглядом
+    b.pose(124, "hold", extra={"head": (0, 25, 0)})
+    g = b.walk(126, [(25.3, -33.55, top), (24.3, -34.5, top)], speed=1.0, hold_item=True)
+    b.pose(g + 4, "hold")
+    b.life(1, F1, seed=22, amount=0.8)
+    for x in (a, b):
+        x.finish()
+
+    # --- свет и камера ---
+    sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
+    sc.eevee.volumetric_end = 900
+    look.world("golden", elev=9, azim=130, fog_density=0)
+    look.sun("golden", elev=9, azim=130, power=4.0)
+    look.compositor(grade="warm", bloom=0.55, vignette=0.3)
+    cam = look.camera(lens=30, loc=(16.6, -33.9, top + 1.75), fstop=4.0, focus=6.6)
+    cam.data.clip_end = 2200
+    tgt = look.camera_move(cam, [
+        (F0, (16.6, -33.9, top + 1.75), (25.0, -34.9, top + 1.2), 30),
+        (F1, (17.4, -34.0, top + 1.70), (25.0, -34.8, top + 1.25), 32),
+    ], ease="EASE_IN_OUT", shake=0.04, seed=2)
+    cam.data.dof.focus_object = tgt
+    return dict(frames=(F0, F1))

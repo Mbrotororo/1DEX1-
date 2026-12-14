@@ -92,7 +92,25 @@ POSES = {
               "arm_up.L": (-170, 0, -20), "arm_lo.L": (-10, 0, 0), "head": (-15, 0, 0)},
     "sad": {"head": (22, 0, 0), "chest": (10, 0, 0),
             "arm_up.R": (4, 0, -1), "arm_up.L": (4, 0, 1)},
+    # потягивается и зевает (лицо: mouth=1, lids=0.8)
+    "yawn": {"chest": (-8, 0, 0), "head": (-24, 0, 0),
+             "arm_up.R": (-165, 0, 10), "arm_lo.R": (-40, 0, 0),
+             "arm_up.L": (-165, 0, -10), "arm_lo.L": (-40, 0, 0)},
+    # опирается на зубец / парапет руками
+    # спит на спине (вместе с tilt(x=-90)): правая рука на груди, левая вдоль тела
+    "sleep": {"head": (-6, 10, 0), "arm_up.R": (-28, 0, 14), "arm_lo.R": (-78, 0, 0),
+              "arm_up.L": (-6, 0, 8), "arm_lo.L": (-10, 0, 0),
+              "leg_up.R": (-10, 0, -6), "leg_lo.R": (14, 0, 0),
+              "leg_up.L": (4, 0, 6), "leg_lo.L": (2, 0, 0)},
+    "lean": {"chest": (14, 0, 0), "head": (-10, 0, 0),
+             "arm_up.R": (-62, 0, 4), "arm_lo.R": (-30, 0, 0),
+             "arm_up.L": (-62, 0, -4), "arm_lo.L": (-30, 0, 0)},
 }
+
+# крадётся на цыпочках: прибавка к walk(extra=SNEAK), скорость ~0,8
+SNEAK = {"chest": (16, 0, 0), "head": (-12, 0, 0), "drop": 1.2,
+         "arm_up.R": (-25, 0, -18), "arm_lo.R": (-60, 0, 0),
+         "arm_up.L": (-25, 0, 18), "arm_lo.L": (-60, 0, 0)}
 
 # Удары: список (доля длительности, поза). Поза добавляется к текущей стойке.
 SWINGS = {
@@ -219,6 +237,13 @@ class Anim:
             self._turn = turn
             self.key("rotation_euler", 2, frame, R(turn), interp, "root")
 
+    def tilt(self, frame, x=0.0, y=0.0, interp="BEZIER"):
+        """Наклон всего тела (градусы): x=-90 — лежит на спине, x=90 — ничком,
+        y=±90 — на боку. Ось вращения — у ног, поэтому для «лёжа» поднимите
+        loc по z на полтолщины тела (≈0,12 м)."""
+        self.key("rotation_euler", 0, frame, R(x), interp, "root")
+        self.key("rotation_euler", 1, frame, R(y), interp, "root")
+
     @staticmethod
     def heading(dx, dy):
         """Угол turn (градусы), чтобы смотреть в направлении (dx, dy)."""
@@ -257,9 +282,9 @@ class Anim:
             self.bone_scale(b, frame + 2 + closed - 1, (1, 1, 1))
             self.bone_scale(b, frame + 2 + closed + 2, (1, 0.001, 1))
 
-    def lids(self, frame, amount, interp="BEZIER"):
-        """0 — глаза открыты, 1 — закрыты, 0.5 — прищур."""
-        for s in ("R", "L"):
+    def lids(self, frame, amount, interp="BEZIER", side=None):
+        """0 — глаза открыты, 1 — закрыты, 0.5 — прищур. side="R"/"L" — один глаз."""
+        for s in ((side,) if side else ("R", "L")):
             self.bone_scale(f"lid.{s}", frame, (1, max(amount, 0.001), 1), interp)
 
     def look(self, frame, side):
@@ -317,9 +342,10 @@ class Anim:
     # ---- трюки ---------------------------------------------------------------
 
     def jump(self, frame, height=1.2, dist=0.0, dur=None, land_pose="idle", spin=0.0,
-             tuck=False):
+             tuck=False, dz=0.0):
         """Прыжок от текущего place: вверх на height м, вперёд на dist м.
-        spin — сальто: градусы вокруг центра тела (360 = вперёд, -360 = назад)."""
+        spin — сальто: градусы вокруг центра тела (360 = вперёд, -360 = назад).
+        dz — приземлиться выше/ниже (спрыгнуть с сена, запрыгнуть на телегу)."""
         g = 9.81 * 1.6       # «киношная» гравитация: прыжки бодрее
         t_air = 2 * math.sqrt(2 * height / g) if dur is None else dur / FPS
         n_air = max(6, round(t_air * FPS))
@@ -332,7 +358,7 @@ class Anim:
         f_off = frame + 6
         for k in range(n_air + 1):
             t = k / n_air
-            z = z0 + 4 * height * t * (1 - t)
+            z = z0 + dz * t + 4 * height * t * (1 - t)
             self.place(f_off + k, (x0 + fx * dist * t, y0 + fy * dist * t, z), interp="LINEAR")
         if tuck or spin:
             self.pose(f_off + 2, "tuck", interp="BEZIER")
@@ -345,15 +371,15 @@ class Anim:
         f_land = f_off + n_air
         self.pose(f_land, "crouch", reset=True)
         self.pose(f_land + 6, land_pose)
-        self._loc = (x0 + fx * dist, y0 + fy * dist, z0)
+        self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
         return f_land + 6
 
-    def flip(self, frame, height=1.6, dist=1.5, back=False):
+    def flip(self, frame, height=1.6, dist=1.5, back=False, dz=0.0):
         return self.jump(frame, height=height, dist=dist, spin=-360 if back else 360,
-                         tuck=True)
+                         tuck=True, dz=dz)
 
-    def roll(self, frame, dist=2.5, dur=16):
-        """Кувырок вперёд по земле."""
+    def roll(self, frame, dist=2.5, dur=16, dz=0.0):
+        """Кувырок вперёд по земле (dz — скатиться ниже: с сена, с крыши)."""
         x0, y0, z0 = self._loc
         a = R(self._turn)
         fx, fy = math.sin(a), -math.cos(a)
@@ -365,18 +391,19 @@ class Anim:
         self.key(path, 0, frame + dur - 1, R(360), "BEZIER", "cog")
         self.key(path, 0, frame + dur, 0.0, "CONSTANT", "cog")
         self.place(frame + 2, (x0, y0, z0), interp="LINEAR")
-        self.place(frame + dur, (x0 + fx * dist, y0 + fy * dist, z0))
+        self.place(frame + dur, (x0 + fx * dist, y0 + fy * dist, z0 + dz))
         self.pose(frame + dur, "crouch")
         self.pose(frame + dur + 6, "idle")
-        self._loc = (x0 + fx * dist, y0 + fy * dist, z0)
+        self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
         return frame + dur + 6
 
     # ---- ходьба --------------------------------------------------------------
 
     def walk(self, frame, pts, speed=1.4, *, ease=0.35, arms=True, hold_item=False,
-             turn_rate=360.0, look_ahead=True):
+             turn_rate=360.0, look_ahead=True, extra=None):
         """Идёт (или бежит при speed > 3.5) по ломаной pts [(x, y, z), ...].
-        Возвращает кадр, в который остановился."""
+        Возвращает кадр, в который остановился.
+        extra — поза, которая прибавляется к каждому шагу (SNEAK — крадётся)."""
         pts = [tuple(p) for p in pts]
         segs = []
         total = 0.0
@@ -440,6 +467,8 @@ class Anim:
                 "head": (-lean * amp * 0.6, -5 * amp * sn, 0),
                 "drop": 0.45 * amp * (1 - math.cos(2 * ph)) / 2 * (2 if run else 1),
             }
+            if extra:
+                p = _add(p, extra)
             self.pose(f, p)
         self._turn = turn
         self._loc = pts[-1]

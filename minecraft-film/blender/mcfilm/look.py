@@ -196,6 +196,46 @@ def point(name, loc, color=(1.0, 0.7, 0.4), power=60.0, radius=0.2, scene=None):
     return ob
 
 
+def spot(name, loc, target, color=(1.0, 0.82, 0.6), power=800.0, angle=12.0, blend=0.35,
+         radius=0.05, shadow=True, scene=None):
+    """Прожектор: луч солнца сквозь щель, фонарь в руке и т. п. angle — градусы."""
+    s = scene or bpy.context.scene
+    ld = bpy.data.lights.new(name, "SPOT")
+    ld.energy, ld.color, ld.shadow_soft_size = power, color, radius
+    ld.spot_size, ld.spot_blend = math.radians(angle), blend
+    ld.use_shadow = shadow
+    ob = bpy.data.objects.new(name, ld)
+    ob.location = loc
+    s.collection.objects.link(ob)
+    look_at(ob, target)
+    return ob
+
+
+def dust(name, lo, hi, density=0.03, color=(1.0, 0.95, 0.85), anisotropy=0.4, scene=None):
+    """Коробка пыльного воздуха: в ней видны лучи света (сарай, комната яйца)."""
+    s = scene or bpy.context.scene
+    me = bpy.data.meshes.new(name)
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    vs = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+    fs = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    me.from_pydata(vs, [], fs)
+    ob = bpy.data.objects.new(name, me)
+    s.collection.objects.link(ob)
+    ob.visible_shadow = False
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+    vol.inputs["Density"].default_value = density
+    vol.inputs["Color"].default_value = (*color, 1.0)
+    vol.inputs["Anisotropy"].default_value = anisotropy
+    nt.links.new(vol.outputs[0], out.inputs["Volume"])
+    me.materials.append(mat)
+    return ob
+
+
 GRADES = {
     # тени (lift)          света (gain)          насыщенность
     "warm":    ((0.96, 0.98, 1.05), (1.07, 1.00, 0.92), 1.28),

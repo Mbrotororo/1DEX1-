@@ -94,7 +94,7 @@ def _strip_frames(img):
 
 def material(name, img, *, alpha="OPAQUE", emission=0.0, emission_color=None,
              roughness=0.92, specular=0.15, animate=None, double_sided=True,
-             uv_scale=None):
+             uv_scale=None, strip=True):
     """Пиксельный материал.
 
     alpha: OPAQUE | CLIP (листья, цветы, второй слой скина) | BLEND (вода, стекло)
@@ -120,7 +120,7 @@ def material(name, img, *, alpha="OPAQUE", emission=0.0, emission_color=None,
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Specular IOR Level"].default_value = specular
 
-    n = _strip_frames(img)
+    n = _strip_frames(img) if strip else 1      # strip=False: высокая картинка — не анимация
     if n > 1 or uv_scale:
         uv = nt.nodes.new("ShaderNodeUVMap")
         mp = nt.nodes.new("ShaderNodeMapping")

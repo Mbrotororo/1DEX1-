@@ -395,12 +395,7 @@ def build_castle(w, z0, rng):
     for z in range(z0, z0 + 7):                                      # цепи моста
         w.set((gx - 3, gy - 5 - (z - z0), z), "iron_chain")
         w.set((gx + 3, gy - 5 - (z - z0), z), "iron_chain")
-    # знамёна на воротах
-    for bx in (gx - 7, gx + 6):
-        for z in range(z0 + 6, z0 + 13):
-            w.set((bx, gy - 5, z), "red_wool")
-            w.set((bx + 1, gy - 5, z), "red_wool" if z != z0 + 10 else "yellow_wool")
-        w.set((bx, gy - 5, z0 + 5), "red_wool")
+    # знамёна на воротах — из ткани, см. cloth.castle_banners
     w.set((gx - 2, gy - 5, z0 + 4), "lantern")
     w.set((gx + 2, gy - 5, z0 + 4), "lantern")
 
@@ -438,6 +433,10 @@ def build_castle(w, z0, rng):
     chimney(w, kx0 + 2, ky0 + 2, z0 + 6, z0 + 15)
     w.set(((kx0 + kx1) // 2, ky0, z0 + 1), "furnace_on", "s")
     w.set(((kx0 + kx1) // 2 + 1, ky0, z0 + 1), "glass_pane", "x")
+    # окно раздачи: проём 3×2 без стекла, из него высовывается Шеф (s1_030, s1_150)
+    w.clear((kx1 - 5, ky0, z0 + 1), (kx1 - 3, ky0, z0 + 2))
+    for x in range(kx1 - 5, kx1 - 2):
+        w.set((x, ky0, z0), "spruce_planks")                             # подоконник
 
     # дровяной сарай: открытый навес на столбах, поленница, чурбан
     sx0, sy0, sx1, sy1 = L["woodshed"]
@@ -451,8 +450,10 @@ def build_castle(w, z0, rng):
         for z in range(z0, z0 + 3):
             w.set((x, sy1 - 1, z), "oak_log", "x")                  # поленница
     w.set((sx0 + 3, sy0 + 3, z0), "oak_log")                         # чурбан
-    w.fill((sx1 - 3, sy0 + 1, z0), (sx1 - 1, sy0 + 2, z0), "hay_block")
-    w.set((sx1 - 2, sy0 + 1, z0 + 1), "hay_block")
+    # сено: лежанка 1DEX1 (4×2) и стопка в углу
+    w.fill((sx1 - 4, sy0 + 1, z0), (sx1 - 1, sy0 + 2, z0), "hay_block")
+    w.fill((sx1 - 1, sy0 + 3, z0), (sx1 - 1, sy0 + 4, z0 + 1), "hay_block")
+    w.set((sx1 - 2, sy0 + 4, z0), "hay_block")
 
     # конюшня
     tx0, ty0, tx1, ty1 = L["stables"]
@@ -580,6 +581,16 @@ def details(w, z0, rng):
     wall_stairs(w, 12, 26, -33, z0, LAYOUT["wall_h"])                 # к южной стене
     wall_stairs(w, 12, 26, 36, z0, LAYOUT["wall_h"])                  # к северной стене
     cart(w, 8, -10, z0, along="y")
+    # трибуна Командора у тренировочного двора: 5×3, два блока, ступени с юга
+    for x in range(-11, -6):
+        for y in range(7, 9):
+            w.set((x, y, z0), "stone_bricks")
+            w.set((x, y, z0 + 1), "polished_andesite")
+        w.set((x, 6, z0), "stone_bricks")
+        w.set((x, 6, z0 + 1), "stone_brick_stairs", "n")
+        w.set((x, 5, z0), "stone_brick_stairs", "n")
+    for x in (-11, -7):
+        w.set((x, 8, z0 + 2), "lantern")
     cart(w, 22, 2, z0, along="x")
     # тропинки от главной дороги к постройкам
     for (xa, ya, xb, yb) in ((3, -26, 25, -26), (3, 6, 23, 6), (-3, 0, -32, 0),
