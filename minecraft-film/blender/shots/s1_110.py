@@ -46,7 +46,7 @@ def build():
     c = cast["commander"]
     c.pose(1, "hands_on_hips", extra={"head": (10, 25, 0)})
     raise_r = {"arm_up.R": (-172, 0, -8), "arm_lo.R": (-8, 0, 0),
-               "arm_up.L": (12, 0, 38), "arm_lo.L": (-95, 40, 0), "head": (-4, 10, 0)}
+               "arm_up.L": (15.5, 39, 47.9), "arm_lo.L": (-95, 0, 0), "head": (-4, 10, 0)}
     c.pose(8, "hands_on_hips", extra={"head": (6, 20, 0)})
     c.pose(15, raise_r, easing="EASE_OUT")
     c.pose(44, raise_r)

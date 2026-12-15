@@ -496,6 +496,11 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
 
     for pb in rig.pose.bones:
         pb.rotation_mode = "XYZ"
+    # предплечье: сначала поворот вокруг своей оси (Y — кисть с оружием
+    # поворачивается вместе с ним), потом сгиб локтя (X). Пока Y и Z нули,
+    # это то же самое, что XYZ, — все позы без поворота предплечья не меняются
+    for s in ("R", "L"):
+        rig.pose.bones[f"arm_lo.{s}"].rotation_mode = "YXZ"
     for s in ("R", "L"):
         for nm in (f"lid.{s}",):
             if nm in rig.pose.bones:

@@ -1,12 +1,17 @@
 """Автоматический хват: оружие в руке не проходит сквозь тела — ни своё, ни чужие.
 
 После того как шот расставил все ключи (позы, удары, fidget, regrip), settle()
-проходит кадры и для каждого предмета в кулаке ищет поворот вокруг оси кисти
-(та же ось, что у items.regrip — поперёк ладони), при котором ни одна точка
-предмета не входит в коробки частей тела (хитбоксы, см. hitbox). Поворот
-выбирается как можно меньше и меняется плавно (не быстрее max_rate °/кадр,
-динамическим программированием по всем кадрам сразу): если на кадре 60 рука
-с мечом чешет затылок, клинок начнёт отворачиваться заранее и вернётся после.
+проходит кадры и для каждого предмета в кулаке ищет, как его отвернуть, чтобы
+ни одна точка предмета не входила в коробки частей тела (хитбоксы, см.
+hitbox). Два движения, как у живой руки:
+  • поворот кисти — предплечье поворачивается вокруг своей оси (Y у arm_lo),
+    оружие вместе с ним: рука видимо ведёт клинок;
+  • наклон в кулаке — вокруг оси поперёк ладони (как items.regrip), как
+    сгибает запястье: до FREE_PITCH° дёшево, дальше дорого (переворот
+    клинка в неподвижной руке выглядит мёртво).
+Поворот выбирается как можно меньше и меняется плавно (не быстрее MAX_RATE
+°/кадр, динамическим программированием по всем кадрам сразу): если на кадре 60
+рука с мечом чешет затылок, клинок начнёт отворачиваться заранее и вернётся.
 
 Вызывается в render_shot.py и check_contacts.py сразу после build() шота —
 в самих шотах ничего делать не нужно. Отключить для предмета: ob["grip_free"] = 0.
@@ -23,9 +28,16 @@ from . import hitbox
 
 STEP_DEG = 5.0
 GRID = np.arange(-180.0, 180.0, STEP_DEG)      # кандидаты поворота, °
+# в кулаке с поворотом кисти: наклон шагом 10°, кисть −90…90° шагом 15°
+PITCH = np.arange(-180.0, 180.0, 10.0)
+ROLL = np.arange(-90.0, 90.1, 15.0)
 TOL = 0.02          # м: допустимый заход (проверка ругается с 0,035)
 MAX_RATE = 36.0     # °/кадр (на резком замахе хват успевает провернуться)
+MAX_ROLL_RATE = 30.0  # °/кадр — кисть
 W_ANGLE = 1.0       # цена градуса поворота
+FREE_PITCH = 50.0   # наклон в кулаке до стольких градусов — как запястье
+W_FLIP = 2.0        # цена градуса наклона сверх FREE_PITCH
+W_ROLL = 0.8        # цена градуса поворота кисти
 W_TURN = 0.6        # цена градуса изменения между кадрами
 PENALTY = 1e5       # цена метра захода сверх TOL
 
@@ -106,13 +118,38 @@ def _rz(deg):
     return m
 
 
-def _viterbi(cost, max_step):
-    """cost (F, C) → путь индексов по кругу C с шагом не больше max_step ячеек."""
+def _ry(deg):
+    """(C, 3, 3) поворотов вокруг Y."""
+    r = np.radians(deg)
+    c, s = np.cos(r), np.sin(r)
+    m = np.zeros((len(deg), 3, 3))
+    m[:, 1, 1] = 1
+    m[:, 0, 0], m[:, 0, 2] = c, s
+    m[:, 2, 0], m[:, 2, 2] = -s, c
+    return m
+
+
+def _wrap(a):
+    return (np.asarray(a) + 180.0) % 360.0 - 180.0
+
+
+def _trans(pitch, roll):
+    """Цена перехода между состояниями (наклон, кисть); inf — слишком быстро."""
+    dp = np.abs(_wrap(pitch[:, None] - pitch[None, :]))
+    dr = np.abs(roll[:, None] - roll[None, :])
+    ok = (dp <= MAX_RATE + 1e-6) & (dr <= MAX_ROLL_RATE + 1e-6)
+    return np.where(ok, (dp + dr) * W_TURN, np.inf)
+
+
+def _viterbi(cost, max_step=None, trans=None):
+    """cost (F, C) → путь индексов. trans (C, C) — цена перехода; без неё —
+    по кругу C с шагом не больше max_step ячеек."""
     F, C = cost.shape
     idx = np.arange(C)
-    dd = np.abs(idx[:, None] - idx[None, :])
-    dd = np.minimum(dd, C - dd)                       # круговая разница, ячейки
-    trans = np.where(dd <= max_step, dd * STEP_DEG * W_TURN, np.inf)
+    if trans is None:
+        dd = np.abs(idx[:, None] - idx[None, :])
+        dd = np.minimum(dd, C - dd)                   # круговая разница, ячейки
+        trans = np.where(dd <= max_step, dd * STEP_DEG * W_TURN, np.inf)
     acc = cost[0].copy()
     back = np.zeros((F, C), dtype=int)
     for f in range(1, F):
@@ -165,13 +202,32 @@ def _settle(frames=None, *, log=True):
     if not items:
         return {}
     boxes = hitbox.boxes(hitbox.bodies())
-    rots = {"hand": _rx(GRID), "fly": _rz(GRID), "back": _rz(GRID)}   # (C, 3, 3)
+    # в одной руке несколько предметов (пирог → надкушенный) — кисть у них
+    # общая, её не трогаем: только наклон в кулаке
+    per_hand = {}
+    for ob, mode in items:
+        if mode == "hand":
+            k = (ob.parent.name, ob.parent_bone)
+            per_hand[k] = per_hand.get(k, 0) + 1
     data = {}
     for ob, mode in items:
         pts = hitbox.item_points(ob)
         cen = pts.mean(axis=0)
         rad = float(np.linalg.norm(pts - cen, axis=1).max())
+        roll_ok = (mode == "hand" and ob.parent.type == "ARMATURE"
+                   and per_hand.get((ob.parent.name, ob.parent_bone), 0) == 1
+                   and f"arm_lo.{ob.parent_bone.split('.')[1]}" in ob.parent.pose.bones
+                   and float(np.linalg.norm(list(ob.get("grip_off", (0.0, 0.0, 0.0))))) < 1e-4)
+        if roll_ok:
+            pitch = np.repeat(PITCH, len(ROLL))
+            roll = np.tile(ROLL, len(PITCH))
+            rot = np.einsum("cij,cjk->cik", _ry(roll), _rx(pitch))    # Ry(кисть)·Rx(наклон)
+        else:
+            pitch, roll = GRID.copy(), np.zeros(len(GRID))
+            rot = _rx(GRID) if mode == "hand" else _rz(GRID)
         data[ob.name] = dict(ob=ob, mode=mode, pts=pts, rad=rad, skip=_skip(ob), cen=cen,
+                             reach=float(np.linalg.norm(pts, axis=1).max()),
+                             pitch=pitch, roll=roll, rot=rot, roll_ok=roll_ok,
                              cost=[], base=[], worst0=0.0,
                              pref=_pref_fn(ob) if mode == "hand" else (lambda f: 0.0))
     frames_list = list(range(f0, f1 + 1))
@@ -183,10 +239,14 @@ def _settle(frames=None, *, log=True):
             loc, q, s = ob.matrix_basis.decompose()
             d["base"].append((tuple(loc), tuple(q), tuple(s)))
             pref = d["pref"](f)
-            dev = np.abs((GRID - pref + 180.0) % 360.0 - 180.0) * W_ANGLE
+            dp = np.abs(_wrap(d["pitch"] - pref))
+            dev = (dp * W_ANGLE + np.maximum(dp - FREE_PITCH, 0.0) * W_FLIP
+                   + np.abs(d["roll"]) * W_ROLL)
+            if d["mode"] != "hand":
+                dev = dp * W_ANGLE
             if ob.hide_render or ob.hide_get():
                 d["cost"].append(dev)
-                d.setdefault("over", []).append(np.zeros(len(GRID)))
+                d.setdefault("over", []).append(np.zeros(len(dev)))
                 continue
             P = np.array(ob.matrix_world @ ob.matrix_basis.inverted())
             if d["mode"] == "hand":
@@ -198,47 +258,96 @@ def _settle(frames=None, *, log=True):
                 A = P @ np.array(Matrix.Translation(loc)) @ np.array(q.to_matrix().to_4x4())
                 B = np.diag(tuple(s))
             local = d["pts"] @ B.T                                   # (N, 3)
+            near = A[:3, 3]
+            reach = d["reach"] * float(np.abs(np.array(s)).max()) * \
+                float(np.linalg.norm(A[:3, 0]))
             if d["mode"] == "back":
                 c = B @ d["cen"]
-                cand = np.einsum("cij,nj->cni", rots["back"], local - c) + c
+                cand = np.einsum("cij,nj->cni", d["rot"], local - c) + c
+                reach = None
             else:
-                cand = np.einsum("cij,nj->cni", rots[d["mode"]], local)  # (C, N, 3)
+                cand = np.einsum("cij,nj->cni", d["rot"], local)        # (C, N, 3)
+                if d["mode"] == "fly":
+                    reach = None
             pw = cand @ A[:3, :3].T + A[:3, 3]
-            near = A[:3, 3]
-            fparts = hitbox.frame_parts(boxes, near=near, radius=d["rad"])
+            if os.environ.get("MCFILM_GRIP_NOCULL"):
+                reach = None
+            fparts = hitbox.frame_parts(boxes, near=near, radius=d["rad"] + d["reach"],
+                                        reach=reach and reach + 0.01)
             dep, _who = hitbox.depth(pw, fparts, d["skip"])
-            d["worst0"] = max(d["worst0"], float(dep[np.argmin(np.abs(GRID))]))
+            z0 = int(np.argmin(np.abs(d["pitch"]) + np.abs(d["roll"])))
+            d["worst0"] = max(d["worst0"], float(dep[z0]))
             over = np.maximum(dep - TOL, 0.0)
             d["cost"].append(dev + over * PENALTY)
             d.setdefault("over", []).append(over)
     sc.frame_set(keep)
 
     report = {}
-    max_step = int(math.ceil(MAX_RATE / STEP_DEG))
-    zero = int(np.argmin(np.abs(GRID)))
     for name, d in data.items():
         cost = np.array(d["cost"])
-        path = _viterbi(cost, max_step)
-        ang = GRID[path]
+        path = _viterbi(cost, trans=_trans(d["pitch"], d["roll"]))
+        ang = d["pitch"][path]
+        rl = d["roll"][path]
         over = d.get("over")
         bad = []
         if over:
             ov = np.array(over)
             bad = [frames_list[i] for i in range(len(path)) if ov[i, path[i]] > 1e-6]
-        if not np.any(path != zero):
+        moved = (np.abs(ang) > 1e-6) | (np.abs(rl) > 1e-6)
+        if not np.any(moved):
             report[name] = (0.0, d["worst0"], bad)
             continue
         _apply(d["ob"], frames_list, d["base"], ang, d["mode"], d["cen"])
+        if np.any(np.abs(rl) > 1e-6):
+            _apply_roll(d["ob"], frames_list, rl)
         report[name] = (float(np.abs(ang).max()), d["worst0"], bad)
         if os.environ.get("MCFILM_GRIP_DEBUG"):
             print(f"[grip] {name} углы: " + " ".join(
-                f"{frames_list[i]}:{ang[i]:.0f}" for i in range(0, len(path), 3)), flush=True)
+                f"{frames_list[i]}:{ang[i]:.0f}/{rl[i]:.0f}" for i in range(0, len(path), 3)),
+                flush=True)
         if log:
-            on = [frames_list[i] for i in range(len(path)) if path[i] != zero]
-            print(f"[grip] {name}: до {np.abs(ang).max():.0f}° на кадрах "
-                  f"{on[0]}–{on[-1]} (было до {d['worst0'] * 100:.1f} см)"
+            on = [frames_list[i] for i in range(len(path)) if moved[i]]
+            print(f"[grip] {name}: до {np.abs(ang).max():.0f}° в кулаке, кисть до "
+                  f"{np.abs(rl).max():.0f}° на кадрах {on[0]}–{on[-1]} "
+                  f"(было до {d['worst0'] * 100:.1f} см)"
                   + (f"; не убрать: {len(bad)} кадр." if bad else ""), flush=True)
     return report
+
+
+def _apply_roll(ob, frames, roll):
+    """Поворот кисти: прибавить roll (°) к Y предплечья (arm_lo, порядок YXZ —
+    поворот вокруг своей оси) на кадрах с поворотом и по кадру по краям."""
+    from . import tex
+    rig = ob.parent
+    bone = f"arm_lo.{ob.parent_bone.split('.')[1]}"
+    path = f'pose.bones["{bone}"].rotation_euler'
+
+    def curve():
+        return next((f for f in tex.fcurves(rig)
+                     if f.data_path == path and f.array_index == 1), None)
+
+    fc = curve()
+    F = len(frames)
+    base = rig.pose.bones[bone].rotation_euler[1]
+    # сначала все значения исходной кривой (без модификаторов шума — они
+    # останутся на кривой), потом ключи на каждом кадре (запекание)
+    mods = [m for m in (fc.modifiers if fc else []) if not m.mute]
+    for m in mods:
+        m.mute = True
+    vals = [(frames[i], (fc.evaluate(frames[i]) if fc else base) + math.radians(float(roll[i])),
+             True) for i in range(F)]
+    for m in mods:
+        m.mute = False
+    if fc is None:
+        rig.keyframe_insert(path, index=1, frame=vals[0][0], group=bone)
+        fc = curve()
+    for f, v, _inner in vals:
+        fc.keyframe_points.insert(f, v, options={"FAST"})
+    inner = {f for f, _v, i in vals if i}
+    for kp in fc.keyframe_points:
+        if int(round(kp.co[0])) in inner:
+            kp.interpolation = "LINEAR"
+    fc.update()
 
 
 def _pref_fn(ob):
@@ -261,13 +370,11 @@ def _pref_fn(ob):
 
 
 def _apply(ob, frames, base, ang, mode="hand", cen=None):
-    """Ключи поворота: на кадрах с поворотом ≠ 0 и по кадру по краям."""
+    """Ключи поворота на каждом кадре (запекание): между редкими ключами
+    кривая с новыми соседями изменила бы форму, и предмет на промежуточных
+    кадрах оказался бы не там, где его проверил перебор."""
     F = len(frames)
-    need = np.zeros(F, dtype=bool)
-    nz = np.abs(ang) > 1e-6
-    for i in range(F):
-        if nz[i] or (i > 0 and nz[i - 1]) or (i + 1 < F and nz[i + 1]):
-            need[i] = True
+    need = np.ones(F, dtype=bool)
     quat = ob.rotation_mode == "QUATERNION"
     if not quat:
         # Эйлер без ключей поворота — переводим в кватернион (как regrip)

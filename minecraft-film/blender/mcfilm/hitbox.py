@@ -93,9 +93,11 @@ def item_skip(ob):
     return skip
 
 
-def frame_parts(box_list, near=None, radius=None):
+def frame_parts(box_list, near=None, radius=None, reach=None):
     """Для текущего кадра: [(риг, часть, мир→кость 4×4, lo, hi)] видимых тел.
-    near/radius — отбросить ригов дальше radius от точки near."""
+    near/radius — отбросить ригов дальше radius от точки near; reach — ещё и
+    части, до коробки которых от near дальше reach (предмет не дотянется ни
+    при каком повороте вокруг near)."""
     out = []
     for rig, me_ob, parts in box_list:
         if rig.hide_render or me_ob.hide_render:
@@ -106,8 +108,13 @@ def frame_parts(box_list, near=None, radius=None):
             if np.linalg.norm(c - near) > radius + 1.6:
                 continue
         for part, (lo, hi) in parts.items():
-            pbm = np.array(rig.pose.bones[part].matrix)
-            out.append((rig.name, part, np.linalg.inv(rw @ pbm), lo, hi))
+            fwd = rw @ np.array(rig.pose.bones[part].matrix)
+            if reach is not None and near is not None:
+                c = fwd[:3, :3] @ ((lo + hi) * 0.5) + fwd[:3, 3]
+                r = float(np.linalg.norm(fwd[:3, :3] @ ((hi - lo) * 0.5)))
+                if np.linalg.norm(c - near) > reach + r:
+                    continue
+            out.append((rig.name, part, np.linalg.inv(fwd), lo, hi))
     return out
 
 
