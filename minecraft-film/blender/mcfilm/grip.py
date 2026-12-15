@@ -241,6 +241,7 @@ def _settle(frames=None, *, log=True):
             if hidden:
                 d["cost"].append(dev)
                 d.setdefault("over", []).append(np.zeros(len(dev)))
+                d.setdefault("who", []).append(None)
                 continue
             P = np.array(ob.matrix_world @ ob.matrix_basis.inverted())
             if d["mode"] == "hand":
@@ -268,12 +269,14 @@ def _settle(frames=None, *, log=True):
                 reach = None
             fparts = hitbox.frame_parts(boxes, near=near, radius=d["rad"] + d["reach"],
                                         reach=reach and reach + 0.01)
-            dep, _who = hitbox.depth(pw, fparts, d["skip"])
+            dep, who = hitbox.depth(pw, fparts, d["skip"])
             z0 = int(np.argmin(np.abs(d["pitch"]) + np.abs(d["roll"])))
             d["worst0"] = max(d["worst0"], float(dep[z0]))
             over = np.maximum(dep - TOL, 0.0)
             d["cost"].append(dev + over * PENALTY)
             d.setdefault("over", []).append(over)
+            names_f = [f"{r}:{pt}" for r, pt, *_ in fparts]
+            d.setdefault("who", []).append([names_f[k] if k >= 0 else "" for k in who])
     sc.frame_set(keep)
 
     for d in data.values():
@@ -319,6 +322,16 @@ def _settle(frames=None, *, log=True):
             vis = np.array(d.get("vis", [True] * len(path)))
             bad = [frames_list[i] for i in range(len(path))
                    if vis[i] and d["over"][i, path[i]] > 1e-6]
+            why = ""
+            if bad:
+                ib = [i for i in range(len(path)) if vis[i] and d["over"][i, path[i]] > 1e-6]
+                deep = max(float(d["over"][i, path[i]]) + TOL for i in ib)
+                hits = {}
+                for i in ib:
+                    w = d["who"][i][path[i]]
+                    hits[w] = hits.get(w, 0) + 1
+                top = sorted(hits.items(), key=lambda kv: -kv[1])[:2]
+                why = f" (до {deep * 100:.1f} см: " + ", ".join(f"{w}×{n}" for w, n in top) + ")"
             if not np.any(moved):
                 report[name] = (0.0, d["worst0"], bad)
                 continue
@@ -335,7 +348,7 @@ def _settle(frames=None, *, log=True):
                       f"(было до {d['worst0'] * 100:.1f} см)"
                       + (f"; кисть общая с {', '.join(n for n in names if n != name)}"
                          if len(names) > 1 else "")
-                      + (f"; не убрать: {len(bad)} кадр." if bad else ""), flush=True)
+                      + (f"; не убрать: {len(bad)} кадр.{why}" if bad else ""), flush=True)
     return report
 
 
