@@ -155,6 +155,7 @@ def egg_teleport(egg, frame, to, *, camera=None, seed=0, frm=None):
     sfx.at(frame, "mob/endermen/portal", pos=(p0.x, p0.y, p0.z + h), vol=0.7, var=0.04)
     sfx.at(frame + 1, "mob/endermen/portal2", pos=(to[0], to[1], to[2] + h), vol=0.55,
            pitch=1.1, var=0.04)
+    particles.burst(f"{egg.name}_pop{frame}a", (p0.x, p0.y, p0.z + h), frame, kind="portal",
                     count=22, speed=(0.6, 2.2), life=(12, 26), size=(0.12, 0.05), gravity=0.4,
                     camera=camera, seed=seed, radius=0.35)
     particles.burst(f"{egg.name}_pop{frame}b", (to[0], to[1], to[2] + h), frame + 1,
