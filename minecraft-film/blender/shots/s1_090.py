@@ -318,8 +318,9 @@ def build():
     for k in range(nfly + 1):
         u = k / nfly
         q = Quaternion((0, 0, 1), -2 * math.pi * 2 * (1 - u)) @ q0.slerp(q1, u)
-        # дуга повыше: вращающийся меч проходит над прогнувшимся Греем, не задевая
-        cen = cen0.lerp(cen1, u) + Vector((0, 0, 0.65 * 4 * u * (1 - u)))
+        # дуга повыше (1,1 м): над прогнувшимся Греем макушка ~0,5 м над шеей —
+        # вращающийся меч проходит выше, не задевая
+        cen = cen0.lerp(cen1, u) + Vector((0, 0, 1.1 * 4 * u * (1 - u)))
         r = q.to_matrix().to_4x4()
         grip = cen - r.to_3x3() @ c_loc
         _key_matrix(fly, t_rel + k, Matrix.Translation(grip) @ r)
