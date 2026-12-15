@@ -18,7 +18,7 @@ def build():
     a = anim.Anim(dex)
     feet = (32.15, -28.0, bed + 0.12)
     a.place(1, feet, turn=-90)
-    a.tilt(1, x=-90)
+    a.tilt(1, x=anim.LIE)              # плечи чуть выше: голова-куб толще тела
     lying = {"head": (14, 0, 0), "chest": (6, 0, 0),
              "arm_up.R": (-28, 0, 14), "arm_lo.R": (-78, 0, 0),
              "arm_up.L": (-8, 0, 7), "arm_lo.L": (-14, 0, 0)}
@@ -40,7 +40,7 @@ def build():
     a.face(33, lids=0.0, brows="up", mouth=0.6)
     a.pose(36, lying)
     # вскакивает «доской»: вокруг пяток, с подпрыгиванием
-    a.tilt(37, x=-90)
+    a.tilt(37, x=anim.LIE)
     a.place(37, feet)
     a.tilt(43, x=8)
     a.place(43, (feet[0], feet[1], bed + 0.45))

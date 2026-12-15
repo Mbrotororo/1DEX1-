@@ -25,7 +25,7 @@ def build():
     a = anim.Anim(dex)
     feet = (32.15, -28.0, bed + 0.12)
     a.place(1, feet, turn=-90)
-    a.tilt(1, x=-90)
+    a.tilt(1, x=anim.LIE)              # плечи чуть выше: голова-куб толще тела
     sleep = {"head": (-4, 14, 0),
              "arm_up.R": (-28, 0, 14), "arm_lo.R": (-78, 0, 0),       # топор на груди
              "arm_up.L": (-8, 0, 7), "arm_lo.L": (-14, 0, 0),         # рука вдоль тела
