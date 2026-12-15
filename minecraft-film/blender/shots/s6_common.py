@@ -179,7 +179,19 @@ def villain(key, *, frame=1, loc=(0, 0, 0), turn=0.0, **kw):
 
 
 def dex(*, frame=1, loc=(0, 0, 0), turn=0.0, axe=True):
+    """axe=True — топор в правой руке; False — за спиной (когда несёт яйцо:
+    яйцо — двумя руками, EGG_HUG)."""
     return S5.dex(axe_in_hand=axe, frame=frame, loc=loc, turn=turn)
+
+
+def dex_sheathe_ready(a, frame):
+    """1DEX1 с топором в руке (dex(axe=True)) сможет убрать его за спину:
+    S5.sheathe_axe(a, f). Топор на спине спрятан до этого."""
+    a.axe_hand = a.weapon
+    a.axe_back = items.build("diamond_axe", obj_name="Axe_back")
+    items.on_back(a.ch, a.axe_back, "axe")
+    S5.key_visible(a.axe_back, frame, False)
+    return a
 
 
 # посох поперёк (обе руки перед грудью): правая держит, левая лежит на древке
@@ -195,10 +207,13 @@ STAFF_DOWN = {"chest": (14, 0, 0), "head": (6, 0, 0),
               "arm_up.R": (-40, 0, 10), "arm_lo.R": (-30, 0, 0),
               "arm_up.L": (-20, 0, -10), "arm_lo.L": (-40, 0, 0),
               "leg_up.R": (-20, 0, 0), "leg_lo.R": (24, 0, 0), "drop": 0.6}
-# держит яйцо двумя руками у груди
+# держит яйцо двумя руками у груди (так 1DEX1 несёт яйцо; топор — за спиной)
 EGG_HUG = {"arm_up.R": (-48, 0, 28), "arm_lo.R": (-62, 0, 0),
            "arm_up.L": (-48, 0, -28), "arm_lo.L": (-62, 0, 0)}
 # яйцо одной левой (правая с топором свободна)
+# крепко прижал двумя руками (кувырок, падение, лёжа на крыше)
+EGG_TIGHT = {"arm_up.R": (-40, 0, 40), "arm_lo.R": (-80, 0, 0),
+             "arm_up.L": (-40, 0, -40), "arm_lo.L": (-80, 0, 0)}
 EGG_LEFT = {"arm_up.L": (-46, 0, -30), "arm_lo.L": (-70, 0, 0)}
 # ладонь вверх: «отдай»
 # ладонь вверх — левой рукой (в правой у Херобрина меч)

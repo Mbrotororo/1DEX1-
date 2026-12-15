@@ -152,7 +152,9 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
 
     if fog:
         valley_fog(coll, density=fog_density)
-    if clouds:
+    # облака теперь на небе (look.world, мягкие, как в шейдерах); кубические
+    # облака из игры — только по просьбе: clouds="blocks"
+    if clouds == "blocks":
         look.clouds(frames=frames)
     return dict(castle_z=CASTLE_Z, world=w, heights=H, castle_obj=ob)
 

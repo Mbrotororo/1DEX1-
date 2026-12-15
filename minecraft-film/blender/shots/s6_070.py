@@ -24,7 +24,7 @@ from shots.s6_050 import HANG, LANCE_LAND, RAIL_EGG, TAKEOFF
 F0, F1 = 1, 192
 T_B, T_C = 71, 131
 U0 = 38.3
-EGG_ARM = (0.06, -0.40, 0.80)
+EGG_ARM = (0.0, -0.40, 0.80)
 DX_PATH = [(-1.4, 27.0), S6.DX_END]
 
 
@@ -49,29 +49,28 @@ def build():
     S6.lying_item("crimson_lance", (*LANCE_LAND, G + 0.05), -60.0, obj_name="CrimsonLance_floor")
 
     # ================= 1DEX1 =================
-    a = S6.dex(frame=F0, loc=sets.keep_point(U0, Z), turn=_tangent(U0), axe=True)
-    a.pose(F0, "hold", extra=S6.EGG_LEFT)
+    a = S6.dex(frame=F0, loc=sets.keep_point(U0, Z), turn=_tangent(U0), axe=False)  # топор за спиной
+    a.pose(F0, "hold", extra=S6.EGG_HUG)
     a.face(F0, brows="down", mouth=0.0)
-    f = sets.keep_climb(a, F0 + 2, U0, 39.3, Z, speed=2.2, extra=S6.EGG_LEFT)
-    f = a.hop_to(f + 1, (*S2.ARRIVE, G), height=0.35, n_air=8, crouch=3, extra=S6.EGG_LEFT)
+    f = sets.keep_climb(a, F0 + 2, U0, 39.3, Z, speed=2.2, extra=S6.EGG_HUG)
+    f = a.hop_to(f + 1, (*S2.ARRIVE, G), height=0.35, n_air=8, crouch=3, extra=S6.EGG_HUG)
     T_UP = f
     # видит всех — брови вверх, глаза бегают
-    a.pose(T_UP + 2, "hold", extra={**S6.EGG_LEFT, "head": (-4, 30, 0)}, easing="EASE_IN_OUT")
+    a.pose(T_UP + 2, "hold", extra={**S6.EGG_HUG, "head": (-4, 30, 0)}, easing="EASE_IN_OUT")
     a.face(T_UP + 2, brows="up", mouth=0.1, lids=0.0)
     a.look(T_UP + 4, 1)
-    a.pose(T_UP + 10, "hold", extra={**S6.EGG_LEFT, "head": (-2, -26, 0)}, easing="EASE_IN_OUT")
+    a.pose(T_UP + 10, "hold", extra={**S6.EGG_HUG, "head": (-2, -26, 0)}, easing="EASE_IN_OUT")
     a.look(T_UP + 11, -1)
     a.look(T_UP + 16, 0)
     f_end = a.walk(T_UP + 14, [(*S2.ARRIVE, G), (*DX_PATH[0], G), (*DX_PATH[1], G)],
-                   speed=1.5, extra=S6.EGG_LEFT, override={"arm_up.L": (-46, 0, -30),
-                                                          "arm_lo.L": (-70, 0, 0)})
+                   speed=1.5, extra=S6.EGG_HUG, override=dict(S6.EGG_HUG))
     to_all = S6.near(a._turn, S6.hd(S6.DX_END, (1.2, 25.0)))
     a.place(f_end + 2, turn=a._turn)
     a.place(f_end + 12, turn=to_all)
-    a.pose(f_end + 12, "hold", extra={**S6.EGG_LEFT, "head": (6, 0, 0)}, easing="EASE_IN_OUT")
+    a.pose(f_end + 12, "hold", extra={**S6.EGG_HUG, "head": (6, 0, 0)}, easing="EASE_IN_OUT")
     a.face(f_end + 8, brows="up", mouth=0.05, lids=0.0)
     a.blink(f_end + 20)
-    a.pose(F1 - 20, "hold", extra={**S6.EGG_LEFT, "head": (14, 0, 0)}, easing="EASE_IN_OUT")
+    a.pose(F1 - 20, "hold", extra={**S6.EGG_HUG, "head": (14, 0, 0)}, easing="EASE_IN_OUT")
     a.face(F1 - 20, brows="up", mouth=0.0, lids=0.1)
     a.life(F0, F1, seed=6070, amount=0.3, gaze=False)
     a.finish()

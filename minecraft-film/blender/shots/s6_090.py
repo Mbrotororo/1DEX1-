@@ -20,12 +20,12 @@ from shots.s6_080 import N_FLIP, EGG_ARM, flip_path
 F0, F1 = 1, 120
 T_B, T_C = 29, 58
 K0 = 39                      # кадр f этого шота = кадр полёта k (от отрыва в s6_080) − K0
-HUG = {"arm_up.L": (-40, 0, -40), "arm_lo.L": (-80, 0, 0)}
-# лежит на спине на скате (с tilt −45): ноги прямо, правая рука с топором в сторону
+HUG = S6.EGG_TIGHT           # яйцо — двумя руками, топор за спиной
+# лежит на спине на скате (с tilt −45): ноги прямо, яйцо прижато к груди
 LIE = {"chest": (0, 0, 0), "head": (20, 0, 0),
        "leg_up.R": (-4, 0, -6), "leg_lo.R": (6, 0, 0),
        "leg_up.L": (-8, 0, 6), "leg_lo.L": (10, 0, 0),
-       **HUG, "arm_up.R": (6, 0, -62), "arm_lo.R": (-10, 0, 0)}
+       **HUG}
 SLOPE = -45.0                # наклон тела, лежащего вдоль ската (голова — вверх по скату)
 LIFT = 0.18                  # спина над скатом (полтолщины тела по нормали)
 
@@ -67,7 +67,7 @@ def build():
     T_STOP = T_LAND + 15
 
     # ================= 1DEX1 =================
-    a = S6.dex(frame=F0, loc=fall_at(Z, G, K0 + F0), turn=t_se, axe=True)
+    a = S6.dex(frame=F0, loc=fall_at(Z, G, K0 + F0), turn=t_se, axe=False)  # топор за спиной
     a.pose(F0, "tuck", extra=HUG)
     a.face(F0, brows="up", mouth=0.5, lids=0.0)
     a.free(F0, F1)

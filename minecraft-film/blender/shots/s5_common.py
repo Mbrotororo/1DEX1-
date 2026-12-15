@@ -711,6 +711,23 @@ def draw_axe(d, frame, *, settle=14):
     return frame + settle
 
 
+def sheathe_axe(d, frame, *, settle=12, base="hold", extra=None):
+    """1DEX1 убирает топор за спину (обратное draw_axe): рука с топором — за
+    плечо (frame + 5), топор из руки исчезает и появляется на спине, рука
+    возвращается (frame + settle). Нужны d.axe_hand (в руке) и d.axe_back
+    (на спине, спрятан до этого кадра). Возвращает кадр, когда руки свободны."""
+    extra = dict(extra or {})
+    reach = {"arm_up.R": (-168, 0, -16), "arm_lo.R": (-74, 0, 0), "head": (-4, 10, 0),
+             "chest": (-4, -10, 0)}
+    d.pose(frame, base, extra=extra)
+    d.pose(frame + 5, base, extra={**extra, **reach}, easing="EASE_OUT")
+    key_visible(d.axe_hand, frame + 5, False)
+    key_visible(d.axe_back, frame + 5, True)
+    sfx.at(frame + 5, "item/armor/equip_iron", obj=d.rig, vol=0.6, pitch=1.15)
+    d.pose(frame + settle, base, extra=extra, easing="EASE_IN_OUT")
+    return frame + settle
+
+
 def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
            spin=0.35, light=900.0, sound=True, seed=0, f_end=None, pitch=0.0):
     """Портал-воронка Херобрина: закрученная дыра в воздухе из текстуры портала

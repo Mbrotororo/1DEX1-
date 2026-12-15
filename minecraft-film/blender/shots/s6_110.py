@@ -98,7 +98,7 @@ def build():
     k.finish()
 
     # ================= 1DEX1 =================
-    a = S6.dex(frame=F0, loc=STOP, turn=t_slide, axe=True)
+    a = S6.dex(frame=F0, loc=STOP, turn=t_slide, axe=False)  # топор за спиной
     a.free(F0, F1)
     a.tilt(F0, SLOPE, 0)
     a.pose(F0, {**LIE, "head": (-34, 10, 0)})
@@ -107,7 +107,7 @@ def build():
     a.pose(T_KL + 3, {**LIE, "head": (10, -34, 0)}, easing="EASE_IN_OUT")
     a.face(T_KL + 3, brows="up", mouth=0.3, lids=0.0)
     a.face(T_KL + 16, brows="sad", mouth=0.25, lids=0.2)      # уф, своя
-    # тянет руку с топором к ней — она дёргает — встал
+    # тянет к ней свободную руку — она дёргает — встал
     a.pose(T_HAND + 2, {**LIE, "head": (16, -30, 0), "arm_up.R": (-100, 0, -28),
                         "arm_lo.R": (-14, 0, 0)}, easing="EASE_IN_OUT")
     a.tilt(T_PULL, SLOPE, 0)

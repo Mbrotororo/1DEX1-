@@ -18,6 +18,7 @@ from mathutils import Vector
 from mcfilm import anim, look, props3d, sets, sfx, tex
 
 from shots import s2_common as S2
+from shots import s5_common as S5
 from shots import s6_common as S6
 
 F0, F1 = 1, 192
@@ -26,7 +27,7 @@ U_DEX0, U_DEX1 = 21.5, 26.9           # 1DEX1 бежит со ступени н�
 T_RUN = 36
 T_LEAP = 142                          # яйцо отталкивается от ступени 29
 N_FLY = 13
-EGG_ARM = (0.06, -0.40, 0.80)         # низ яйца у груди (оси арматуры в покое)
+EGG_ARM = (0.0, -0.40, 0.80)          # низ яйца у груди, по центру (держит двумя руками)
 
 
 def _tangent(u):
@@ -52,6 +53,7 @@ def build():
 
     # ================= 1DEX1 =================
     a = S6.dex(frame=F0, loc=sets.keep_point(U_DEX0, Z), turn=_tangent(U_DEX0), axe=True)
+    S6.dex_sheathe_ready(a, F0)
     a.pose(F0, "hold")
     a.face(F0, brows="angry", mouth=0.15)
     f_top = sets.keep_climb(a, T_RUN, U_DEX0, U_DEX1, Z, speed=4.2, hop=0.32, hop_air=6,
@@ -63,12 +65,17 @@ def build():
            easing="EASE_OUT")
     a.face(f_top + 2, brows="up", mouth=0.2, lids=0.0)
     a.look(f_top + 2, 0)
-    # ловит: левая рука под яйцо, корпус назад
+    # яйцо присело на ступени — топор за спину: ловить надо двумя руками
+    T_SH = T_LEAP - 20
+    S5.sheathe_axe(a, T_SH, settle=12, base="hold",
+                   extra={"head": (-12, 6, 0), "chest": (-4, 0, 0)})
+    # ловит: обе руки вперёд под яйцо, корпус назад
     T_CATCH = T_LEAP + 3 + N_FLY
-    a.pose(T_CATCH - 5, "hold", extra={**S6.EGG_LEFT, "arm_up.L": (-70, 0, -20),
-                                       "arm_lo.L": (-30, 0, 0), "head": (-6, 0, 0)},
+    a.pose(T_CATCH - 5, "hold", extra={"arm_up.R": (-72, 0, 22), "arm_lo.R": (-28, 0, 0),
+                                       "arm_up.L": (-72, 0, -22), "arm_lo.L": (-28, 0, 0),
+                                       "head": (-6, 0, 0)},
            easing="EASE_OUT")
-    CATCH = {**S6.EGG_LEFT, "chest": (-14, 0, 0), "head": (8, 0, 0)}
+    CATCH = {**S6.EGG_HUG, "chest": (-14, 0, 0), "head": (8, 0, 0)}
     a.pose(T_CATCH + 2, "hold", extra=CATCH, easing="EASE_OUT")
     a.tilt(T_CATCH, 0, 0)
     a.tilt(T_CATCH + 3, -6, 0)
@@ -77,12 +84,12 @@ def build():
     sfx.mark(a.rig, T_CATCH + 4, "step", amp=0.5)
     a.face(T_CATCH, brows="up", mouth=0.35, lids=0.0)
     a.blink(T_CATCH + 9)
-    a.pose(T_CATCH + 14, "hold", extra={**S6.EGG_LEFT, "head": (26, 4, 0), "chest": (4, 0, 0)},
+    a.pose(T_CATCH + 14, "hold", extra={**S6.EGG_HUG, "head": (26, 4, 0), "chest": (4, 0, 0)},
            easing="EASE_IN_OUT")
     a.face(T_CATCH + 14, brows="up", mouth=0.1, lids=0.0)
     a.blink(T_CATCH + 24)
     # вверх, на лестницу — туда, откуда оно прискакало
-    a.pose(F1 - 8, "hold", extra={**S6.EGG_LEFT, "head": (-22, -8, 0)}, easing="EASE_IN_OUT")
+    a.pose(F1 - 8, "hold", extra={**S6.EGG_HUG, "head": (-22, -8, 0)}, easing="EASE_IN_OUT")
     a.face(F1 - 10, brows="down", mouth=0.0)
     a.life(F0, F1, seed=6061, amount=0.3, gaze=False)
     a.finish()

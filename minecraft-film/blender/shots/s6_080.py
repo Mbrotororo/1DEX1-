@@ -23,7 +23,7 @@ from shots.s6_050 import LANCE_LAND, RAIL_EGG, TAKEOFF
 
 F0, F1 = 1, 288
 T_B, T_C, T_D, T_E = 61, 131, 201, 251
-EGG_ARM = (0.06, -0.40, 0.80)
+EGG_ARM = (0.0, -0.40, 0.80)
 F_FLIP = T_D + 4          # отрыв от пола
 N_FLIP = 30               # кадров в воздухе в этом шоте (дальше — s6_090)
 
@@ -54,32 +54,32 @@ def build():
 
     # ================= 1DEX1 =================
     t0 = S6.hd(S6.DX_END, (1.2, 25.0))
-    a = S6.dex(frame=F0, loc=(*S6.DX_END, G), turn=t0, axe=True)
-    a.pose(F0, "hold", extra={**S6.EGG_LEFT, "head": (14, 0, 0)})
+    a = S6.dex(frame=F0, loc=(*S6.DX_END, G), turn=t0, axe=False)  # топор за спиной
+    a.pose(F0, "hold", extra={**S6.EGG_HUG, "head": (14, 0, 0)})
     a.face(F0, brows="up", mouth=0.0, lids=0.1)
-    a.pose(T_B - 10, "hold", extra={**S6.EGG_LEFT, "head": (2, 0, 0)}, easing="EASE_IN_OUT")
+    a.pose(T_B - 10, "hold", extra={**S6.EGG_HUG, "head": (2, 0, 0)}, easing="EASE_IN_OUT")
     # глаза: яйцо → Херобрин → окно → яйцо
-    a.pose(T_B + 4, "hold", extra={**S6.EGG_LEFT, "head": (22, 0, 0)}, easing="EASE_IN_OUT")
+    a.pose(T_B + 4, "hold", extra={**S6.EGG_HUG, "head": (22, 0, 0)}, easing="EASE_IN_OUT")
     a.look(T_B + 6, 0)
-    a.pose(T_B + 18, "hold", extra={**S6.EGG_LEFT, "head": (0, -4, 0)}, easing="EASE_IN_OUT")
+    a.pose(T_B + 18, "hold", extra={**S6.EGG_HUG, "head": (0, -4, 0)}, easing="EASE_IN_OUT")
     a.look(T_B + 18, -1)
     a.look(T_B + 24, 0)
-    a.pose(T_B + 32, "hold", extra={**S6.EGG_LEFT, "head": (-4, 34, 0)}, easing="EASE_IN_OUT")
+    a.pose(T_B + 32, "hold", extra={**S6.EGG_HUG, "head": (-4, 34, 0)}, easing="EASE_IN_OUT")
     a.look(T_B + 31, 1)
-    a.pose(T_B + 44, "hold", extra={**S6.EGG_LEFT, "head": (18, 0, 0)}, easing="EASE_IN_OUT")
+    a.pose(T_B + 44, "hold", extra={**S6.EGG_HUG, "head": (18, 0, 0)}, easing="EASE_IN_OUT")
     a.look(T_B + 43, 0)
     a.blink(T_B + 47)
     # виноватая улыбка
-    a.pose(T_B + 54, "hold", extra={**S6.EGG_LEFT, "head": (4, 0, 8)}, easing="EASE_IN_OUT")
+    a.pose(T_B + 54, "hold", extra={**S6.EGG_HUG, "head": (4, 0, 8)}, easing="EASE_IN_OUT")
     a.face(T_B + 52, brows="sad", mouth=0.15, lids=0.15)
     # спиной к окну, лицом к юго-востоку
     t_se = S6.near(t0, S6.hd((0, 0), (-NW[0], -NW[1])))
     a.place(T_C + 2, turn=t0)
     a.place(T_C + 14, turn=t_se)
-    a.pose(T_C + 14, "hold", extra={**S6.EGG_LEFT, "chest": (-4, 0, 0), "head": (0, 0, 6)},
+    a.pose(T_C + 14, "hold", extra={**S6.EGG_HUG, "chest": (-4, 0, 0), "head": (0, 0, 6)},
            easing="EASE_IN_OUT")
     sfx.mark(a.rig, T_C + 8, "step", amp=0.4)
-    # прижал яйцо, честь — рукой с топором
+    # прижал яйцо левой, честь — свободной правой (топор за спиной)
     HUG = {"arm_up.L": (-40, 0, -40), "arm_lo.L": (-80, 0, 0)}
     a.pose(T_C + 26, "salute", extra={**HUG, "chest": (-6, 0, 0)}, easing="EASE_IN_OUT")
     a.face(T_C + 26, brows="up", mouth=0.2, lids=0.0)
@@ -90,8 +90,8 @@ def build():
     a.pose(T_D - 6, "crouch", extra={**HUG, "arm_up.R": (20, 0, -12), "arm_lo.R": (-20, 0, 0)},
            easing="EASE_IN")
     a.face(T_D - 6, brows="angry", mouth=0.3, lids=0.0)
-    a.pose(F_FLIP + 2, "tuck", extra=HUG)
-    a.pose(F_FLIP + N_FLIP, "tuck", extra=HUG)
+    a.pose(F_FLIP + 2, "tuck", extra=S6.EGG_TIGHT)
+    a.pose(F_FLIP + N_FLIP, "tuck", extra=S6.EGG_TIGHT)
     # после окна — дальше падает по той же параболе (до крыши зала — в s6_090)
     for k in range(F1 - F_FLIP + 1):
         t = k / N_FLIP
