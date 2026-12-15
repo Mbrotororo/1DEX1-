@@ -22,7 +22,7 @@ import os
 import bpy
 from mathutils import Matrix, Vector
 
-from mcfilm import anim, character, items, look, paths, particles, sets, world
+from mcfilm import anim, character, items, look, paths, particles, sets, sfx, world
 from mcfilm.character import PX
 
 F0, F1 = 1, 300
@@ -134,6 +134,8 @@ def build():
     c.face(F0, brows=0, mouth=0.1)
     T_PUT = 14
     c.pose(T_PUT, PUT, easing="EASE_IN_OUT")
+    sfx.at(T_PUT, "random/wood_click", obj=c.rig, vol=0.4, pitch=0.8)   # пирог на доски
+    sfx.at(T_PUT + 15, "synth/whoosh", obj=c.rig, vol=0.12, pitch=0.6)  # вдыхает аромат
     # отпустил: кисть вверх и к себе, потом рука вниз — мимо подоконника, не сквозь
     c.pose(T_PUT + 6, dict(PUT, **{"arm_up.L": (-76, 0, 10), "arm_lo.L": (-50, 0, 0),
                                    "chest": (14, 0, 0)}))
@@ -160,6 +162,8 @@ def build():
     for i, fb in enumerate(beats):
         c.pose(fb - 6, BEAT_UP, easing="EASE_OUT")
         c.pose(fb, BEAT_DN, easing="EASE_IN")
+        sfx.at(fb, "synth/thud", obj=c.rig, vol=0.55, pitch=0.9 + 0.08 * i)   # окорок о стол
+        sfx.at(fb, "dig/wood", obj=c.rig, vol=0.35, pitch=0.8)
     c.pose(beats[-1] + 6, "idle", extra={"arm_up.R": (-20, 0, -6), "arm_lo.R": (-40, 0, 0),
                                           "head": (14, 0, 0)})
     c.face(beats[0], brows="angry", mouth=0.3)
@@ -190,6 +194,7 @@ def build():
         fs += 5
         k += 1
     c.face(T_SLIDE + 20, brows="angry", mouth=0.8)
+    sfx.at(T_SLIDE + 14, "random/door_close", obj=c.rig, vol=0.25, pitch=1.6)  # кулак о раму
     c.face(T_SLIDE + 30, mouth=0.3)
     c.face(T_SLIDE + 36, mouth=0.95)
     c.life(1, F1, seed=150, amount=0.45, blinks=False)
@@ -230,12 +235,15 @@ def build():
     a.pose(T_REACH, REACH_IN, easing="EASE_OUT")
     a.face(T_REACH, brows="up", mouth=0.1)
     a.pose(T_GRAB, REACH_IN, extra={"arm_up.R": (6, 0, 0), "chest": (4, 0, 0)})
+    sfx.at(T_GRAB, "random/pop", obj=a.rig, vol=0.3, pitch=0.9)
     a.pose(T_GRAB + 7, "idle", extra={"arm_up.R": (-50, 0, 10), "arm_lo.R": (-60, 0, 0)},
            easing="EASE_IN_OUT")
     T_BITE = T_GRAB + 16
     a.pose(T_BITE - 3, EAT, easing="EASE_OUT")
     a.face(T_BITE - 4, brows=0, mouth=0.6)
     a.face(T_BITE, mouth=0.0)
+    for k, fr in enumerate((T_BITE, T_BITE + 5, T_BITE + 10)):          # хрум-хрум
+        sfx.at(fr, "random/eat", obj=a.rig, vol=0.7 - 0.15 * k)
     a.pose(T_BITE + 3, EAT, extra={"arm_up.R": (6, 0, 0), "arm_lo.R": (10, 0, 0)})
     # жуёт
     for i, fr in enumerate(range(T_BITE + 4, T_C + 12, 5)):

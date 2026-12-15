@@ -22,7 +22,7 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 
-from . import blocks, paths, particles, tex
+from . import blocks, paths, particles, sfx, tex
 
 # ---------------------------------------------------------------------------
 # Яйцо дракона
@@ -127,6 +127,8 @@ def egg_heartbeat(egg, light, beats, *, base=2.2, peak=8.0, light_base=None, lig
         key(b + 4, base * 1.4, lb * 1.2)
         key(b + 6, peak * 0.8, lp * 0.85)
         key(b + dec, base, lb)
+        # «тук-тук» — в такт вспышкам (второй толчок через 0,24 с ≈ 6 кадров)
+        sfx.at(b, "synth/heartbeat", obj=egg, vol=0.9, var=0.0, reach=2.5)
 
 
 def _vis_keys(ob, keys):
@@ -149,7 +151,10 @@ def egg_teleport(egg, frame, to, *, camera=None, seed=0, frm=None):
             for kp in fc.keyframe_points:
                 kp.interpolation = "CONSTANT"
     h = 0.5 * egg.scale[2]
-    particles.burst(f"{egg.name}_pop{frame}a", (p0.x, p0.y, p0.z + h), frame, kind="portal",
+    # ХЛОП: телепорт эндермена (как у яйца дракона в игре)
+    sfx.at(frame, "mob/endermen/portal", pos=(p0.x, p0.y, p0.z + h), vol=0.7, var=0.04)
+    sfx.at(frame + 1, "mob/endermen/portal2", pos=(to[0], to[1], to[2] + h), vol=0.55,
+           pitch=1.1, var=0.04)
                     count=22, speed=(0.6, 2.2), life=(12, 26), size=(0.12, 0.05), gravity=0.4,
                     camera=camera, seed=seed, radius=0.35)
     particles.burst(f"{egg.name}_pop{frame}b", (to[0], to[1], to[2] + h), frame + 1,
@@ -378,6 +383,11 @@ def lantern_rest(ob, loc, *, until=None, since=None):
     since — кадр, с которого его поставили обратно (связь выключается)."""
     c = next((c for c in ob.constraints if c.type == "COPY_LOCATION"), None)
     ob.location = loc
+    # взял / поставил: звук фонаря из игры
+    if until is not None:
+        sfx.at(until, "block/lantern/break", pos=loc, vol=0.35, pitch=1.2)
+    if since is not None:
+        sfx.at(since, "block/lantern/place", pos=loc, vol=0.5)
     if c is None:
         return
     # только since — с начала в руке; иначе с начала стоит сам по себе

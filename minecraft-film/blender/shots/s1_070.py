@@ -7,7 +7,7 @@
 1DEX1 встаёт на восточный край (x = 3.8): оттуда он и прибежал из сарая.
 """
 
-from mcfilm import anim, character, fidget, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, sfx, world
 
 F0, F1 = 1, 240
 
@@ -58,6 +58,8 @@ def build():
     point = dict(sets.GREY_CARRY, **{"arm_up.R": (-85, 0, -55), "arm_lo.R": (-5, 0, 0),
                                      "head": (0, 8, 0)})
     g.pose(t_point, point, easing="EASE_OUT")
+    sfx.rustle(t_point - 4, g.rig, vol=1.4)
+    sfx.rustle(t_sun, g.rig, vol=1.4)
     g.pose(t_point + 26, point)
     g.pose(t_point + 34, sets.GREY_CARRY)
     # рука со щитом вверх: «солнце уже высоко»
@@ -77,6 +79,7 @@ def build():
         t = t_point + 3 + 3 * d
         k.pose(t, "hold")
         k.pose(t + 6, "hold", extra={"head": (0, 55 - 2 * d, 0), "chest": (0, 12, 0)})
+        sfx.rustle(t + 2, k.rig)
         k.pose(t_sun + 40 + 2 * d, "hold", extra={"head": (0, 45, 0), "chest": (0, 8, 0)})
 
     c = cast["commander"]

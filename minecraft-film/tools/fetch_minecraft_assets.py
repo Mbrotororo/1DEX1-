@@ -92,6 +92,12 @@ SOUND_PREFIXES = (
     "step/", "dig/", "block/respawn_anchor/", "block/beacon/", "block/bell/",
     "block/end_portal/", "block/chain/", "block/amethyst/", "note/bell",
     "note/pling", "note/chime", "note/icechime", "event/", "ui/toast/",
+    # быт замка (Часть 1): куры, еда, двери, бочки, фонарь, лестница, предметы
+    "mob/chicken/", "mob/villager/", "random/eat", "random/burp", "random/pop",
+    "random/door_", "random/wood_click", "random/click", "random/chest",
+    "block/lantern/", "block/barrel/", "block/wood/", "block/ladder/",
+    "block/hay/", "block/note_block/", "item/bucket/", "random/swim", "random/splash",
+    "entity/item/", "ambient/weather/",
 )
 
 
@@ -340,6 +346,8 @@ def parse_args():
     p.add_argument("--version", default=None, help="версия игры, например 1.21.4 (по умолчанию последняя)")
     p.add_argument("--no-sounds", action="store_true", help="не качать звуки")
     p.add_argument("--no-big", action="store_true", help="не делать увеличенные копии")
+    p.add_argument("--sounds-only", action="store_true",
+                   help="только докачать звуки (текстуры не трогать)")
     return p.parse_args(argv)
 
 
@@ -349,6 +357,10 @@ def main():
     log("Папка: " + out)
 
     version, vjson = get_version(args.version)
+    if args.sounds_only:
+        log("Версия Minecraft: %s. Докачиваю звуки..." % version)
+        download_sounds(vjson, out)
+        return
     client = vjson["downloads"]["client"]
     log("Версия Minecraft: %s. Качаю client.jar (%.0f МБ) с серверов Mojang..."
         % (version, client["size"] / 1e6))

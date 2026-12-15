@@ -3,7 +3,7 @@
 бежит к тренировочному двору. 5 с (120 кадров). Продолжение s1_040.
 """
 
-from mcfilm import anim, character, items, look, world
+from mcfilm import anim, character, items, look, sfx, world
 
 F0, F1 = 1, 120
 
@@ -38,6 +38,7 @@ def build():
     a.pose(27, slap, easing="EASE_IN")
     a.face(27, lids=1.0, brows="sad", mouth=0.2)
     a.pose(31, slap, extra={"head": (6, 0, 0)})
+    sfx.at(31, "synth/clap", obj="1DEX1", vol=0.7, pitch=0.9)   # шлёп по лбу
     a.face(33, lids=0.0, brows="up", mouth=0.6)
     a.pose(36, lying)
     # вскакивает «доской»: вокруг пяток, с подпрыгиванием
@@ -47,6 +48,8 @@ def build():
     a.place(43, (feet[0], feet[1], bed + 0.45))
     a.tilt(47, x=0)
     a.place(47, (feet[0], feet[1], bed))
+    sfx.mark(a.rig, 37, "jump", amp=0.6)
+    sfx.mark(a.rig, 47, "land", amp=0.7)
     a.pose(37, lying)
     a.pose(43, "arms_wide")
     a.pose(48, "crouch")

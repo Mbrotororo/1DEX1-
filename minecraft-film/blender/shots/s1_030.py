@@ -8,7 +8,7 @@
 
 import bpy
 
-from mcfilm import anim, character, items, look, mobs, particles, world
+from mcfilm import anim, character, items, look, mobs, particles, sfx, world
 
 F0, F1 = 1, 144
 
@@ -91,6 +91,16 @@ def build():
             mobs.walk(h, 70 + 4 * i, [(x, y, Z), (x + dx, y + dy, Z)], speed=3.0, flap=True)
         elif n == "Hen4":
             mobs.walk(h, 95, [(x, y, Z), (x - 1.0, y + 1.6, Z)], speed=2.4, flap=True)
+
+    # --- звуки: куры кудахчут, воришка спрыгивает, двор шарахается ---
+    sfx.at(14, "mob/chicken/say", obj="Hen3", vol=0.6)
+    sfx.at(29, "mob/chicken/say", obj="Thief", vol=0.9, pitch=1.15)
+    sfx.mark(thief.rig, 40, "land", amp=0.4)
+    sfx.at(56, "mob/chicken/say", obj="Thief", vol=0.8, pitch=1.25)
+    sfx.at(72, "mob/chicken/hurt", obj="Hen1", vol=0.8)
+    sfx.at(77, "mob/chicken/hurt", obj="Hen2", vol=0.7)
+    sfx.at(96, "mob/chicken/hurt", obj="Hen4", vol=0.6)
+    sfx.at(120, "mob/chicken/say", obj="Hen3", vol=0.5)
 
     # --- свет: утро; в кухне тёплый свет очага ---
     sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))

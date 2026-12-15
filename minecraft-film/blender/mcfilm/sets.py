@@ -9,7 +9,7 @@
 import os
 import random
 
-from . import anim, character, cloth, items, paths
+from . import anim, character, cloth, items, paths, sfx
 
 IRON = {"helmet": "iron", "chest": "iron", "legs": "iron", "boots": "iron"}
 NETHERITE = {"chest": "netherite", "legs": "netherite", "boots": "netherite"}
@@ -47,6 +47,7 @@ def spar(a, b, f0, f1, seed):
         atk, dfn = (a, b) if turn % 2 == 0 else (b, a)
         kind = rnd.choice(["slash", "slash", "chop", "thrust"])
         end = atk.swing(f, kind, base="guard", speed=rnd.uniform(0.9, 1.2))
+        sfx.clash(f + round((end - f) * 0.55), obj=dfn.rig, vol=0.8)
         dfn.pose(f + 3, "guard", extra={"chest": (-8, 0, 0), "arm_up.R": (-30, 0, 0),
                                           "arm_lo.R": (-25, 0, 0)})
         dfn.pose(end + 2, "guard")
@@ -163,6 +164,37 @@ def _lay(ob, x, y, z, yaw=0.0, px=None):
     return ob
 
 
+def _settle(obs, table_z, cell=0.01, gap=0.0005):
+    """Плоские предметы на столе по порядку: если картинка предмета ложится на уже
+    лежащий, он ложится сверху. Иначе их пиксели в одной плоскости мерцают
+    (z-fighting), а сами предметы проходят друг сквозь друга."""
+    import math
+    from mathutils import Matrix, Vector
+    top = {}
+    for ob in obs:
+        me = ob.data
+        zs = [v.co.z * ob.scale.z for v in me.vertices]
+        z_lo, z_hi = min(zs), max(zs)
+        M = Matrix.LocRotScale(Vector((ob.location.x, ob.location.y, 0.0)),
+                               ob.rotation_euler, ob.scale)
+        cells = set()
+        for p in me.polygons:
+            if p.normal.z < 0.9 or len(p.vertices) != 4:
+                continue
+            a, b, c, d = (M @ me.vertices[i].co for i in p.vertices)
+            n = max(2, math.ceil(max((b - a).length, (d - a).length) / (cell / 2)))
+            for i in range(n):
+                for j in range(n):
+                    s, t = (i + 0.5) / n, (j + 0.5) / n
+                    q = a.lerp(b, s).lerp(d.lerp(c, s), t)
+                    cells.add((math.floor(q.x / cell), math.floor(q.y / cell)))
+        base = max([table_z] + [top[k] for k in cells if k in top])
+        ob.location.z = base - z_lo
+        for k in cells:
+            top[k] = base + (z_hi - z_lo) + gap
+    return obs
+
+
 def kitchen_props(Z, seed=5):
     """Еда на столах и окорока на крюках. Возвращает {"hams": [...], "food": [...]}."""
     import math
@@ -170,10 +202,12 @@ def kitchen_props(Z, seed=5):
     rng = random.Random(seed)
     food = []
     table_z = Z + 1.0                                   # стол — верхние полублоки
+    # морковь не заходит под торт: её край ложился бы в его бок
     for name, (x, y), yaw in (("bread", (29.4, 14.55), 20), ("apple", (29.85, 14.3), -10),
                               ("apple", (30.05, 14.65), 35), ("cooked_chicken", (30.6, 14.45), 75),
-                              ("carrot", (30.85, 14.15), -40)):
+                              ("carrot", (30.6, 14.02), -40)):
         food.append(_lay(items.build(name, grip=(8, 8), obj_name=f"K_{name}"), x, y, table_z, yaw))
+    _settle(food, table_z)
     # торт — на восточном краю стола: в крупном плане Шефа (из окна) он не «сидит» на плече
     cake = blocks.prop("K_cake", "cake", (1, 1, 0), (15, 15, 8))
     cake.location = (31.55, 14.55, table_z + 0.25)
@@ -183,6 +217,7 @@ def kitchen_props(Z, seed=5):
                               ("potato", (34.45, 19.6), -20), ("carrot", (35.3, 19.45), 100),
                               ("bowl", (35.7, 19.6), 0)):
         food.append(_lay(items.build(name, grip=(8, 8), obj_name=f"K_{name}"), x, y, table_z, yaw))
+    _settle(food[-5:], table_z)
     hams = []
     for i, (x, y) in enumerate(KITCHEN_HOOKS):
         h = items.build("cooked_porkchop", grip=(8, 3), px=items.ITEM_PX * 1.25,
@@ -262,6 +297,9 @@ def egg_room(Z, frames, *, camera=None, egg=True, aura_rate=5.0, beats=(), moon=
                                       color=(0.62, 0.25, 1.0), power=90.0, radius=0.35)
         if beats:
             props3d.egg_heartbeat(e, out["egg_light"], list(beats))
+        # яйцо тихо гудит (портал Края тоном ниже), волны внахлёст
+        for fr in range(frames[0], frames[1], 110):
+            sfx.at(fr, "portal/portal", obj=e, vol=0.12, pitch=0.7, var=0.03, reach=1.5)
         if aura_rate:
             props3d.egg_aura(e, frames, camera=camera, rate=aura_rate, beats=beats)
     if moon:

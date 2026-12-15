@@ -26,7 +26,7 @@ import os
 import bpy
 from mathutils import Vector
 
-from mcfilm import anim, character, items, look, particles, paths, sets, world
+from mcfilm import anim, character, items, look, particles, paths, sets, sfx, world
 from mcfilm.character import PX
 
 F0, F1 = 1, 336                      # монтаж: T_B, T_C, T_D считаем от действия
@@ -128,6 +128,8 @@ def build():
     a.pose(T_HOP + 6, _with_pie("tuck"))
     T_LAND = T_HOP + 11
     a.pose(T_LAND, _with_pie("crouch"))
+    sfx.mark(a.rig, T_HOP + 2, "jump", amp=0.7)
+    sfx.mark(a.rig, T_LAND, "land", amp=0.6)
     a.face(T_HOP, brows="angry", mouth=0.1)
     # вверх по лестнице: разворот на восток прямо на ступени
     east = _near(south, 90.0)
@@ -157,6 +159,7 @@ def build():
     T_C = T_TOAST + 22                                # монтаж: Шеф в окне
     T_D = T_C + 46                                    # монтаж: 1DEX1 спереди
     a.pose(T_TOAST, TOAST, easing="EASE_OUT")
+    sfx.at(T_TOAST + 2, "random/levelup", vol=0.3, flat=True)      # «за здоровье повара!»
     a.pose(T_TOAST + 6, TOAST, extra={"arm_up.R": (-6, 0, 0), "chest": (-3, 0, 0)})
     a.pose(T_TOAST + 12, TOAST)
     a.face(T_TOAST, brows="up", mouth=0.45)
@@ -170,6 +173,8 @@ def build():
     a.pose(T_BITE - 4, EAT, easing="EASE_OUT")
     a.face(T_BITE - 5, brows="one_up", mouth=0.6)
     a.face(T_BITE, mouth=0.0)
+    for k, fr in enumerate((T_BITE, T_BITE + 6, T_BITE + 12, T_BITE + 18)):
+        sfx.at(fr, "random/eat", obj=a.rig, vol=0.65 - 0.1 * k)
     a.pose(T_BITE + 3, EAT, extra={"arm_up.R": (6, 0, 0), "arm_lo.R": (10, 0, 0)})
     a.face(T_BITE + 6, brows="up")
     a.lids(T_BITE + 6, 0.55)                          # вкусно
@@ -186,6 +191,8 @@ def build():
     # театральный поклон
     T_BOW = T_WAVE + 30
     a.pose(T_BOW, BOW, easing="EASE_IN_OUT")
+    sfx.at(T_BOW - 6, "random/burp", obj=a.rig, vol=0.45)
+    sfx.at(T_BOW + 2, "synth/whoosh", obj=a.rig, vol=0.12, pitch=0.8)
     a.pose(T_BOW + 12, BOW, extra={"chest": (4, 0, 0)})
     a.pose(T_BOW + 20, "idle", extra=HOLD_PIE, easing="EASE_IN_OUT")
     a.face(T_BOW + 2, brows="up", mouth=0.2)

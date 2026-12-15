@@ -15,7 +15,7 @@ C — роспись «избранный» при фонаре; D — 1DEX1: «
 F — он сдувается (D); G — язык яйцу.
 """
 
-from mcfilm import anim, character, look, props3d, sets
+from mcfilm import anim, character, look, props3d, sets, sfx
 
 from shots import s2_common as S2
 
@@ -143,11 +143,14 @@ def build():
     a.pose(T_ME + 8, ME, easing="EASE_OUT")
     a.face(T_ME + 6, brows="up", lids=0.0, mouth=0.22)
     a.pose(T_ME + 12, {**ME, "arm_lo.R": (-106, 0, 0)})
+    for fr in (T_ME + 8, T_ME + 16):                       # тычет себя в грудь: я?
+        sfx.at(fr, "synth/thud", obj=a.rig, vol=0.15, pitch=1.3)
     a.pose(T_ME + 16, ME)
     a.pose(T_ME + 20, {**ME, "arm_lo.R": (-106, 0, 0)})
     a.pose(T_SHAKE - 2, {**ME, "head": (-4, 0, 10)})
     # сдувается
     T_SAD = T_SHAKE + 16
+    sfx.at(T_SAD + 2, "synth/whoosh", obj=a.rig, vol=0.16, pitch=0.45)   # сдулся
     a.pose(T_SAD, ME)
     a.pose(T_SAD + 14, "sad", easing="EASE_IN_OUT")
     a.face(T_SAD + 6, brows="sad", lids=0.35, mouth=0.0)

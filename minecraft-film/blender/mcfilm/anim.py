@@ -29,6 +29,7 @@ import random
 
 import bpy
 
+from . import sfx
 from .character import PX
 
 FPS = 24
@@ -236,7 +237,9 @@ def _deg3(v):
 
 
 class Anim:
-    """Ключи для одного персонажа (character.Character)."""
+    """Ключи для одного персонажа (character.Character).
+
+    Движения сами отмечают звуки (шаги, прыжки, падения, взмахи): sfx.mark."""
 
     def __init__(self, ch):
         self.ch = ch
@@ -565,6 +568,8 @@ class Anim:
             for t, ang in [(0.0, 0.0)] + SWING_GRIP[kind] + [(1.0, 0.0)]:
                 pref += [float(frame + round(t * n)), float(ang)]
             self.rig["grip_pref_R"] = pref
+        # свист взмаха (во время замаха — как в игре)
+        sfx.mark(self.rig, frame + round(0.25 * n), "swing", amp=0.35 if kind == "mc" else 1.0)
         for t, d in keys:
             f = frame + round(t * n)
             if f == last and t > 0:
@@ -613,6 +618,8 @@ class Anim:
             self.key(path, 0, f_off + n_air + 1, 0.0, "CONSTANT", "cog")
         f_land = f_off + n_air
         self._free.append((f_off + 1, f_land - 1))
+        sfx.mark(self.rig, f_off, "jump")
+        sfx.mark(self.rig, f_land, "land", amp=min(1.0, 0.5 + height * 0.4 - min(dz, 0) * 0.3))
         self.pose(f_land, "crouch", reset=True)
         self.pose(f_land + 6, land_pose)
         self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
@@ -650,6 +657,8 @@ class Anim:
         self.pose(f_off + n_air - 4, ov({"arm_up.R": (-40, 0, -25), "arm_up.L": (-40, 0, 25)}))
         f_land = f_off + n_air
         self._free.append((f_off + 1, f_land - 1))
+        sfx.mark(self.rig, f_off, "jump", amp=0.6)
+        sfx.mark(self.rig, f_land, "land", amp=min(1.0, 0.5 - dz * 0.4))
         self.pose(f_land, ov("crouch"), reset=True)
         self.pose(f_land + 6, ov(land_pose))
         self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
@@ -685,6 +694,8 @@ class Anim:
         self.pose(f_off + n_air - 2, tuck)
         f_land = f_off + n_air
         self._free.append((f_off + 1, f_land - 1))
+        sfx.mark(self.rig, f_off, "jump", amp=0.5)
+        sfx.mark(self.rig, f_land, "land", amp=0.45)
         self.pose(f_land, crouch_p)
         self._turn = turn
         self._loc = (x1, y1, z1)
@@ -700,6 +711,8 @@ class Anim:
         a = R(self._turn)
         fx, fy = math.sin(a), -math.cos(a)
         self.pose(frame, "crouch")
+        sfx.mark(self.rig, frame + 4, "roll")
+        sfx.mark(self.rig, frame + dur, "step", amp=0.8)
         path = 'pose.bones["cog"].rotation_euler'
         self.key(path, 0, frame + 2, 0.0, "BEZIER", "cog")
         self.pose(frame + 3, "tuck", extra={"drop": 6})
@@ -732,6 +745,7 @@ class Anim:
             self.place(frame + k, (x0 - fx * dist * t, y0 - fy * dist * t, z), interp="LINEAR")
             self.tilt(frame + k, x=-8 * min(1, 4 * t) + (LIE + 8) * t * t, interp="LINEAR")
         f = frame + dur
+        sfx.mark(self.rig, f, "fall")
         self.pose(f, land_pose)
         self.tilt(f + 3, x=LIE + 8)                           # отскок о землю
         self.place(f + 3, (x0 - fx * dist, y0 - fy * dist, z0 + 0.16))
@@ -747,6 +761,7 @@ class Anim:
         self.pose(frame, "knocked", easing="EASE_OUT")
         self.place(frame, (x0, y0, z0))
         self.place(frame + dur, (x0 - fx * dist, y0 - fy * dist, z0), interp="BEZIER")
+        sfx.mark(self.rig, frame + dur, "sit")
         self.pose(frame + dur, "sit_ground", extra={"chest": (-4, 0, 0), "head": (-12, 0, 0)})
         self.pose(frame + dur + 4, "sit_ground", extra={"chest": (6, 0, 0), "head": (8, 0, 0)})
         self.pose(frame + dur + 8, "sit_ground")
@@ -776,6 +791,8 @@ class Anim:
         f_c = f + round(dur * 0.3)
         self.pose(f_c, "crouch", extra={"arm_up.R": (-40, 0, 0), "arm_up.L": (-40, 0, 0)})
         f_e = max(f_c + 6, frame + dur)
+        sfx.mark(self.rig, f_c, "step", amp=0.5)
+        sfx.mark(self.rig, f_e, "step", amp=0.6)
         self.pose(f_e, end_pose)
         self._loc = (x0, y0, z0)
         return f_e
@@ -872,6 +889,10 @@ class Anim:
                     return tuple(p[i] + (q[i] - p[i]) * u for i in range(3)), (q[0] - p[0], q[1] - p[1])
             return pts[-1], (0, -1)
 
+        def falls(sv):        # номер последнего шага (стопа на земле) к пути sv
+            return math.floor((sv / stride - 0.25) * 2) if sv >= 0.25 * stride else -1
+
+        last_fall = -1
         turn = self._turn
         for k in range(n + 1):
             t = k / FPS
@@ -883,6 +904,13 @@ class Anim:
             f = frame + k
             self.place(f, pos, turn, interp="LINEAR")
             amp = min(1.0, (s_of(min(t + 1 / FPS, T)) - s) * FPS / v) if k < n else 0.0
+            j = falls(s)
+            if j > last_fall:     # стопа встала: шаг (на максимуме размаха ноги)
+                sfx.mark(self.rig, f, "run" if run else "step", side="RL"[j % 2],
+                         amp=max(0.35, amp) * (0.25 if extra is SNEAK else 1.0))
+                last_fall = j
+            if k == n and n > 4:  # остановился: приставил ногу
+                sfx.mark(self.rig, f, "step", amp=0.45)
             ph = 2 * math.pi * s / stride
             sn, cs = math.sin(ph), math.cos(ph)
             p = {
@@ -985,6 +1013,13 @@ class Anim:
             fl = first_frame(lambda f: S[f] >= st - ahead, f1)
             fo = first_frame(lambda f: S[f] >= st + behind, f1 + 1)
             cont[side].append((t - bk, fl, max(fo, fl + 1)))
+        # шаги — на ступенях, а не по ритму walk
+        sfx.unmark(self.rig, f0 + blend, f1 - blend)
+        for j, t in enumerate(steps):
+            side = first if j % 2 == 0 else other
+            fl = cont[side][j // 2 + 1][1]
+            if f0 + blend <= fl <= f1 - blend:
+                sfx.mark(self.rig, fl, "run", side=side)
 
         def prof(x, y, ztop):
             z = solid.surface_below(x, y, ztop + 0.6, max_drop=3.0)

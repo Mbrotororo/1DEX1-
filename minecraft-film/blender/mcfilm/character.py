@@ -115,18 +115,30 @@ def _face_uvs(rect, tw, th, flip_u=False):
 
 def _box(acc, m, lo, hi, tex_uv, size, bone, *, inflate=0.0, rows=None, tw=64, th=64,
          mirror=False, faces=("front", "back", "right", "left", "top", "bottom"),
-         seam=None, scale=None):
+         seam=None, scale=None, cut=None, inset=(0.0, 0.0)):
     """Коробка Minecraft с развёрткой как в игре.
 
     lo, hi  — углы коробки в px (x, y, z) до раздувания;
     tex_uv  — (u, v) угол развёртки в скине; size — (w, h, d) в px;
     rows    — (r0, r1): какие ряды боковых граней брать (для половин сгиба);
-    seam    — (низ, кость_низа) для шарнирных граней под этой половиной.
+    seam    — (низ, кость_низа) для шарнирных граней под этой половиной;
+    cut     — "bottom"/"top": этот край — разрез сгиба, по высоте не раздувать.
+              Иначе у раздутых слоёв (второй слой, броня) половины руки и ноги
+              заходят друг на друга полосой 2×inflate, и их боковины лежат в одной
+              плоскости — на локте и колене мерцает (z-fighting);
+    inset   — (по X, по Y[, по Z: низ и верх]) px: насколько грани этой части утоплены
+              внутрь (INSET).
     """
     u, v = tex_uv
     w, h, d = size
-    x0, y0, z0 = (c - inflate for c in lo)
-    x1, y1, z1 = (c + inflate for c in hi)
+    ix, iy = inflate - inset[0], inflate - inset[1]
+    iz = inflate - (inset[2] if len(inset) > 2 else 0.0)
+    x0, y0, z0 = lo[0] - ix, lo[1] - iy, lo[2] - iz
+    x1, y1, z1 = hi[0] + ix, hi[1] + iy, hi[2] + iz
+    if cut == "bottom":
+        z0 = lo[2]
+    elif cut == "top":
+        z1 = hi[2]
     r0, r1 = rows if rows else (0, h)
     S = scale or PX
     P = lambda x, y, z: (x * S, y * S, z * S)  # noqa: E731
@@ -192,9 +204,29 @@ SPLIT = {  # сгиб: (ряд, кость верхней половины, ко
 }
 
 
+# Утопленные грани (px, по X и по Y) верхней и нижней половины каждой части.
+# Части, которые сгибаются друг относительно друга, при сгибе заходят друг на
+# друга, а их грани, перпендикулярные оси сгиба, остаются в одной плоскости —
+# мерцают (z-fighting): кивок головы — боковины головы и груди; наклон — грудь
+# и живот; шаг — боковины ноги и живота; колено, локоть — половины ноги и руки;
+# руки в стороны и ноги врозь — передние грани. Здесь у каждой такой пары грани
+# разнесены на 1–2 мм (на глаз не видно), так что одна всегда впереди.
+# Ноги стоят вплотную, и их раздутые слои (второй слой, ботинки, поножи)
+# заходят друг на друга посередине: подошва и верх левой ноги утоплены на 1 мм.
+INSET = {
+    "head": ((0.0, 0.0), (0.0, 0.0)),
+    "body": ((0.02, 0.0), (0.04, 0.0)),        # грудь, живот
+    "arm.R": ((0.0, 0.03), (0.02, 0.03)),
+    "arm.L": ((0.0, 0.03), (0.02, 0.03)),
+    "leg.R": ((0.0, 0.02), (0.02, 0.02)),
+    "leg.L": ((0.0, 0.03, 0.02), (0.02, 0.03, 0.02)),
+}
+
+
 def _add_part(acc, m, part, lo, hi, tex_uv, size, inflate, *, tw=64, th=64, mirror=False):
     name = part[0]
     w, h, d = size
+    ins_up, ins_lo = INSET.get(part[1], ((0.0, 0.0), (0.0, 0.0)))
     if name in SPLIT or part[1] in SPLIT:
         key = part[1]
         split, up_bone, lo_bone = SPLIT[key]
@@ -202,11 +234,12 @@ def _add_part(acc, m, part, lo, hi, tex_uv, size, inflate, *, tw=64, th=64, mirr
         # верхняя половина: ряды 0..split, без низа; под ней шарнир
         _box(acc, m, (lo[0], lo[1], zs), hi, tex_uv, size, up_bone, inflate=inflate,
              rows=(0, split), tw=tw, th=th, mirror=mirror,
-             faces=("front", "back", "right", "left", "top"), seam=lo_bone)
+             faces=("front", "back", "right", "left", "top"), seam=lo_bone, cut="bottom",
+             inset=ins_up)
         # нижняя половина
         _box(acc, m, lo, (hi[0], hi[1], zs), tex_uv, size, lo_bone, inflate=inflate,
              rows=(split, h), tw=tw, th=th, mirror=mirror,
-             faces=("front", "back", "right", "left", "bottom"))
+             faces=("front", "back", "right", "left", "bottom"), cut="top", inset=ins_lo)
         if inflate:
             # у раздутых половин крышки на стыке не нужны, у базовых тоже
             pass
@@ -418,7 +451,7 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
                  inflate=1.0, tw=64, th=32)
         if slot == "chest":
             _add_part(acc, m_arm, ("chest", "body"), P["body"][1], P["body"][2], (16, 16),
-                      (8, 12, 4), 1.01, tw=64, th=32)
+                      (8, 12, 4), 1.0, tw=64, th=32)
             for k, mir in (("arm.R", False), ("arm.L", True)):
                 lo, hi = P[k][1], P[k][2]
                 _add_part(acc, m_arm, (P[k][0], k), lo, hi, (40, 16), (4, 12, 4), 1.0,

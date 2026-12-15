@@ -17,7 +17,7 @@ import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from mcfilm import anim, blocks, character, items, look, particles, sets, world
+from mcfilm import anim, blocks, character, items, look, particles, sets, sfx, world
 
 F0, F1 = 1, 264
 DEX0 = (30.9, -26.5)        # за чурбаном (блок 29,-27), лицом на запад
@@ -157,6 +157,9 @@ def _box_sim(keyer, f0, f1, pos, vel, q, w, ext, Z, sub=4):
                 pos.z = gz + low
                 if vel.z < 0:
                     landed += 1
+                    if landed <= 2:                  # стук половинки о землю
+                        sfx.at(f, "dig/wood" if landed == 1 else "step/wood",
+                               pos=tuple(pos), vol=0.55 if landed == 1 else 0.3)
                     vel.z = -vel.z * (0.32 if landed == 1 else 0.15)
                     vel.x *= 0.55
                     vel.y *= 0.55
@@ -481,6 +484,23 @@ def build():
                     speed=(0.4, 1.4), life=(14, 24), size=(0.25, 0.4), gravity=0.4,
                     camera=camE, seed=133, radius=0.3)
     sc.frame_set(F0)
+
+    # --- звуки: подброс, разруб, кручение, бросок, топор в пне, рывок, юз ---
+    sfx.at(T_TOSS, "synth/whoosh", obj=a.rig, vol=0.2, pitch=1.4)
+    sfx.at(T_CUT - 2, "entity/player/attack/sweep", obj=a.rig, vol=0.6)
+    sfx.at(T_CUT, "item/axe/strip", obj=a.rig, vol=0.9)
+    sfx.at(T_CUT, "dig/wood", obj=a.rig, vol=0.9, pitch=0.9)
+    for k in (0, 9, 18, 27):
+        sfx.at(T_TW + k, "entity/player/attack/sweep", obj=a.rig, vol=0.22, pitch=1.45)
+    sfx.at(T_TW + 40, "dig/wood", obj=a.rig, vol=0.2, pitch=1.5)       # поймал рукоять
+    sfx.at(T_REL - 2, "entity/player/attack/sweep", obj=a.rig, vol=0.6, pitch=0.9)
+    sfx.at(T_REL + 3, "synth/whoosh", obj=a.rig, vol=0.4)
+    stump = ((STUMP[0] + STUMP[2]) / 2, (STUMP[1] + STUMP[3]) / 2, Z + 1.0)
+    sfx.at(T_STICK, "item/trident/pierce", pos=stump, vol=0.9)
+    sfx.at(T_STICK, "dig/wood", pos=stump, vol=0.9, pitch=0.85)
+    sfx.at(t_g + 1, "item/axe/strip", pos=stump, vol=0.6, pitch=1.2)    # выдернул на бегу
+    sfx.mark(a.rig, f_end - 7, "roll", amp=0.9)                       # тормозит юзом
+    sfx.mark(a.rig, f_end - 3, "roll", amp=0.6)
 
     # --- свет ---
     sc2 = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))

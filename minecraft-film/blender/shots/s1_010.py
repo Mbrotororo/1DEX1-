@@ -1,13 +1,16 @@
 """s1_010 · Рассвет: замок на скале над морем тумана. Дрон летит к замку.
 7 с (168 кадров). Музыка: «Heroic Age» (начало сцены 1)."""
 
-from mcfilm import look, world
+from mcfilm import look, sfx, world
 
 F0, F1 = 1, 168
 
 
 def build():
     info = world.build(seed=7, frames=(F0, F1))
+    # дрон над туманом: ветер сильнее; далеко внизу — куры и колокол
+    sfx.at(F0, "synth/wind", vol=0.16, flat=True, var=0.0, dur=(F1 - F0 + 1) / 24 + 0.5)
+    sfx.at(F1 - 60, "mob/chicken/say", vol=0.06, flat=True)
     Z = info["castle_z"]
     sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
     sc.eevee.volumetric_end = 900

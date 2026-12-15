@@ -19,7 +19,7 @@ import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from mcfilm import anim, blood, character, fidget, items, look, particles, sets, world
+from mcfilm import anim, blood, character, fidget, items, look, particles, sets, sfx, world
 
 F0, F1 = 1, 480
 DEX0 = (2.0, -17.4)
@@ -162,6 +162,14 @@ def build():
     g.place(hit1 + 9, gside)
     g.place(hit1 + 13, gpush)
     g.pose(hit1 + 13, sets.GREY_BASH, easing="EASE_OUT")
+    # меч — в землю (Грей отшагнул), толчок щитом
+    sfx.at(hit1 - 2, "entity/player/attack/sweep", obj=a.rig, vol=0.5, pitch=0.9)
+    sfx.at(hit1, "dig/gravel", obj=a.rig, vol=0.9, pitch=0.9)
+    sfx.at(hit1, "synth/thud", obj=a.rig, vol=0.35)
+    for fr in (hit1 - 4, hit1 - 1):
+        sfx.mark(g.rig, fr, "step", amp=0.6)
+    sfx.shield(hit1 + 12, obj=g.rig)
+    sfx.at(hit1 + 12, "synth/thud", obj=a.rig, vol=0.45)
     face_g = anim.Anim.heading(gpush[0] - run1[0], gpush[1] - run1[1])
     a.place(hit1 + 10, turn=-90)
     a.place(hit1 + 12, turn=_near(face_g, -90))
@@ -216,6 +224,13 @@ def build():
     g.place(hit2 + 6, (*GREY0, Z))
     g.place(hit2 + 10, (-0.9, -17.4, Z))
     g.pose(hit2 + 10, sets.GREY_BASH, easing="EASE_OUT")
+    # удар в щит (искры), отдача; второй толчок
+    sfx.at(hit2 - 2, "entity/player/attack/sweep", obj=a.rig, vol=0.5)
+    sfx.shield(hit2, obj=g.rig, vol=1.1)
+    sfx.clash(hit2, obj=g.rig, vol=0.7)
+    sfx.mark(g.rig, hit2 + 8, "step", amp=0.6)
+    sfx.shield(hit2 + 9, obj=g.rig, vol=0.9)
+    sfx.at(hit2 + 9, "synth/thud", obj=a.rig, vol=0.4)
     a._loc = (0.6, -17.4, Z)
     fs = a.fall_sit(hit2 + 10, dist=0.9, dur=8)
     a.face(fs - 4, brows="sad", mouth=0.2, lids=0.3)
@@ -248,6 +263,11 @@ def build():
     a.pose(t_sp + n_sp + 2, EMPTY, easing="EASE_OUT")
     a._turn = turn0 - 360
     a.face(t_rel, brows="up", mouth=0.5)
+    # разворот: свист, меч улетает, Грей прогибается, меч втыкается в бочку
+    sfx.at(t_sp + 3, "entity/player/attack/sweep", obj=a.rig, vol=0.6, pitch=0.85)
+    sfx.at(t_rel + 1, "synth/whoosh", obj=a.rig, vol=0.45)
+    sfx.rustle(t_rel + 1, g.rig, vol=1.5)
+    sfx.mark(a.rig, t_sp + n_sp, "land", amp=0.4)
     T_STICK = t_rel + 9
     # Грей прогибается назад, меч проносится над ним
     g.pose(t_rel - 4, sets.GREY_DUEL)
@@ -335,6 +355,9 @@ def build():
             Matrix.Translation(-hit_pt)
         _key_matrix(fly, T_STICK + k, w @ m_stuck)
     _key_matrix(fly, T_STICK + 26, m_stuck)
+    sfx.at(T_STICK, "item/trident/pierce", pos=(HIT[0], HIT[1], Z + 1.5), vol=0.9)
+    sfx.at(T_STICK, "dig/wood", pos=(HIT[0], HIT[1], Z + 1.5), vol=0.8, pitch=0.9)
+    sfx.at(T_STICK + 2, "random/bowhit", pos=(HIT[0], HIT[1], Z + 1.5), vol=0.35, pitch=0.7)
     particles.burst("BarrelChips", (HIT[0] + 0.05, HIT[1], Z + 1.5), T_STICK, kind="poof",
                     count=8, speed=(0.6, 1.6), size=(0.12, 0.06), camera=camD, seed=93,
                     radius=0.05)

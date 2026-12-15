@@ -15,7 +15,7 @@ C — оба поворачиваются к окну; D — наезд чере
 
 import bpy
 
-from mcfilm import anim, character, look, props3d, sets
+from mcfilm import anim, character, look, props3d, sets, sfx
 
 from shots import s2_common as S2
 
@@ -90,6 +90,7 @@ def build():
     # к окну: медленно, глаза круглые
     to_win = _near(to_ped, _hd(S2.DEX_UP, S2.SW_WINDOW))
     a.place(T_C + 4, turn=to_ped)
+    sfx.at(T_C - 6, "ambient/cave/cave13", vol=0.55, flat=True)       # луна краснеет
     a.place(T_C + 24, turn=to_win)
     a.pose(T_C + 24, "idle", extra={"head": (-6, 0, 0), "chest": (-2, 0, 0)},
            easing="EASE_IN_OUT")

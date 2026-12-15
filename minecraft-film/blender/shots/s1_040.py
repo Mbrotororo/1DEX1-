@@ -9,7 +9,7 @@
 
 import bpy
 
-from mcfilm import anim, character, items, look, world
+from mcfilm import anim, character, items, look, sfx, world
 
 F0, F1 = 1, 288
 
@@ -72,6 +72,14 @@ def build():
     # = лёжа в s1_050: грудь 24°, голова 12°
     a.pose(F1, sleep, extra={"head": (8, -10, 0), "chest": (-8, 0, 0)})
     a.finish()
+
+    # --- звуки: где-то далеко бьёт колокол (он не слышит), куры во дворе ---
+    for f, v in ((50, 0.55), (68, 0.5), (86, 0.42), (104, 0.32)):
+        sfx.at(f, "block/bell/bell_use", vol=v, pitch=0.8, var=0.0)
+    sfx.at(150, "mob/chicken/say", vol=0.12)
+    sfx.at(236, "mob/chicken/say", vol=0.1, pitch=1.1)
+    sfx.at(126, "step/grass", obj="1DEX1", vol=0.12)        # шевельнулся на сене
+    sfx.at(222, "step/grass", obj="1DEX1", vol=0.18)
 
     # --- свет: утро в тени стены, луч сквозь щель в крыше ---
     sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))

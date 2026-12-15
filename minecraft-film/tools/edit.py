@@ -16,6 +16,9 @@
 }
 at — когда трек начинается в фильме (с), from — с какой секунды трека,
 until — когда трек кончается в фильме (с).
+"sfx_volume" (по умолчанию 1.0) — громкость звуков шотов: renders/<шот>/sfx.wav
+(blender/export_sfx.py) ложится под кадры шота с учётом in/out.
+"music_gain" (по умолчанию 1.0) — общий множитель музыки.
 
 Кадры берутся из renders/<shot>/<качество>/NNNN.png. В превью рендерится
 каждый второй кадр: недостающие кадры повторяются, длительность не меняется.
@@ -27,6 +30,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
+
+import numpy as np
 
 FILM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RENDERS = os.environ.get("MCFILM_RENDERS", os.path.join(FILM, "renders"))
@@ -42,6 +48,38 @@ def frames_of(shot, q):
     return out
 
 
+def sfx_bus(edl, fps, out):
+    """Звуки всех шотов в одну дорожку по монтажу. None — если звуков нет."""
+    sr = 48000
+    parts, total, have = [], 0, False
+    for s in edl["shots"]:
+        a, b = s["_in"], s["_out"]
+        n = round((b - a + 1) / fps * sr)
+        js = os.path.join(RENDERS, s["shot"], "sfx.json")
+        wv = os.path.join(RENDERS, s["shot"], "sfx.wav")
+        if os.path.exists(wv) and os.path.exists(js):
+            f0 = json.load(open(js))["f0"]
+            with wave.open(wv) as w:
+                x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").reshape(-1, 2)
+            i = round((a - f0) / fps * sr)
+            seg = x[max(i, 0):max(i, 0) + n]
+            buf = np.zeros((n, 2), dtype=np.int16)
+            buf[:len(seg)] = seg
+            parts.append(buf)
+            have = True
+        else:
+            parts.append(np.zeros((n, 2), dtype=np.int16))
+        total += n
+    if not have:
+        return None
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(np.concatenate(parts).tobytes())
+    return out
+
+
 def main(edl_path, q="preview"):
     edl = json.load(open(edl_path))
     fps = edl.get("fps", 24)
@@ -54,6 +92,7 @@ def main(edl_path, q="preview"):
             raise SystemExit(f"нет кадров для {s['shot']} ({q})")
         a = s.get("in", min(fr))
         b = s.get("out", max(fr))
+        s["_in"], s["_out"] = a, b
         last = None
         for f in range(a, b + 1):
             src = fr.get(f) or last
@@ -68,18 +107,25 @@ def main(edl_path, q="preview"):
            "-i", os.path.join(tmp, "%06d.png")]
     filters = []
     labels = []
+    gain = edl.get("music_gain", 1.0)
     for i, m in enumerate(edl.get("music", [])):
         cmd += ["-ss", str(m.get("from", 0.0)), "-i", os.path.join(TRACKS, m["track"])]
         at = m.get("at", 0.0)
         until = min(m.get("until", dur), dur)
         length = max(until - at, 0.1)
         fi, fo = m.get("fade_in", 0.5), m.get("fade_out", 1.5)
-        vol = m.get("volume", 0.9)
+        vol = m.get("volume", 0.9) * gain
         filters.append(
             f"[{i + 1}:a]atrim=0:{length:.3f},asetpts=PTS-STARTPTS,"
             f"afade=t=in:st=0:d={fi},afade=t=out:st={max(length - fo, 0):.3f}:d={fo},"
             f"volume={vol},adelay={int(at * 1000)}:all=1[m{i}]")
         labels.append(f"[m{i}]")
+    bus = sfx_bus(edl, fps, os.path.join(tmp, "sfx.wav"))
+    if bus:
+        k = len(edl.get("music", [])) + 1
+        cmd += ["-i", bus]
+        filters.append(f"[{k}:a]volume={edl.get('sfx_volume', 1.0)}[sfx]")
+        labels.append("[sfx]")
     if labels:
         filters.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0,"
                        f"atrim=0:{dur:.3f}[aout]")

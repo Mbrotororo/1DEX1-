@@ -13,7 +13,7 @@ D (270–336): уходит; плащ развевается.
 import bpy
 from mathutils import Vector
 
-from mcfilm import anim, character, cloth, fidget, items, look, particles, sets, world
+from mcfilm import anim, character, cloth, fidget, items, look, particles, sets, sfx, world
 from shots.s1_090 import HIT, sword_in_barrel
 
 F0, F1 = 1, 336
@@ -63,6 +63,8 @@ def build():
         k.place(tf + 6, turn=0)
         k.place(tf + 12, turn=180)
         k.pose(tf + 12, "hold", extra={"chest": (-3, 0, 0), "head": (-4, 0, 0)})
+        sfx.rustle(tf + 6, k.rig, vol=1.3)                # кругом: броня, каблуки
+        sfx.mark(k.rig, tf + 12, "step", amp=0.7)
 
     g = cast["grey"]
     bpy.data.objects["Grey_spear"].hide_render = True
@@ -102,6 +104,9 @@ def build():
     c.pose(t_pull + 3, {"arm_up.R": (-40, 0, -6), "arm_lo.R": (-50, 0, 0), "chest": (-12, 0, 0),
                         "head": (-4, 0, 0), "leg_up.L": (12, 0, 0)}, easing="EASE_OUT")
     c.pose(t_pull + 12, "hold")
+    sfx.at(t_pull, "item/axe/strip", obj=c.rig, vol=0.8, pitch=0.9)     # меч из бочки
+    sfx.at(t_pull, "dig/wood", obj=c.rig, vol=0.5, pitch=1.1)
+    sfx.rustle(15, c.rig, metal="netherite", vol=1.6)                 # поднял руку
 
     # 1DEX1 плетётся к бочке
     a.place(CUT_B, (-0.6, -18.0, Z), turn=-90)
@@ -122,6 +127,7 @@ def build():
     t_take = t_give + 10
     a.pose(t_take - 4, "idle", extra={"arm_up.R": (-50, 0, 10), "arm_up.L": (-50, 0, -14)})
     a.pose(t_take, "two_hand", easing="EASE_OUT")       # схватил, как полено
+    sfx.at(t_take, "dig/wood", obj=a.rig, vol=0.3, pitch=1.4)
     a.face(t_take, brows="up", mouth=0.2)
     c.pose(t_take + 4, "idle", extra={"head": (8, 0, 0)})
     # Командор разжимает ему пальцы: обе руки к его рукам

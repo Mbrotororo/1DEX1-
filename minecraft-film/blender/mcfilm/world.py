@@ -14,7 +14,7 @@ import random
 import bpy
 import numpy as np
 
-from . import blocks, castle, cloth, look, terrain, tex
+from . import blocks, castle, cloth, look, sfx, terrain, tex
 
 CASTLE_Z = 92       # высота двора (первый ряд блоков замка)
 NEAR = 160          # полуразмер ближней зоны в блоках
@@ -85,6 +85,9 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
     extra(w) — дописать свои блоки в тот же мир до сборки меша."""
     rng = random.Random(seed)
     coll = collection or bpy.context.scene.collection
+    # фон: ветер над горой (тихо, под музыкой)
+    sfx.at(frames[0], "synth/wind", vol=0.1, flat=True, var=0.0,
+           dur=min((frames[1] - frames[0] + 1) / 24 + 0.5, 60.0))
 
     # --- ближняя зона ---
     xs = np.arange(-NEAR, NEAR)
@@ -95,8 +98,6 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
     cls = terrain.classify(H, slope, 128, noise)
     cls[road & (np.abs(X) <= 2)] = terrain.PATH
     cls[road & (np.abs(X) > 2)] = terrain.GRAVEL
-    terrain.build(H, cls, x0=-NEAR, y0=-NEAR, cell=1, name="Terrain_Near",
-                  collection=coll, floor=0)
 
     # --- дальние горы ---
     if far:
@@ -137,6 +138,11 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
             placed += 1
     if extra is not None:
         extra(w)
+    # рельеф строится после замка: где блок замка стоит в той же клетке, что и
+    # блок рельефа, остаётся один (иначе две грани в одной плоскости — мерцают)
+    H_mesh = _merge_with_terrain(H, w)
+    terrain.build(H_mesh, cls, x0=-NEAR, y0=-NEAR, cell=1, name="Terrain_Near",
+                  collection=coll, floor=0)
     ob = w.build("Castle", collection=coll, frames=frames)
     if banners and castle_on:
         cloth.castle_banners(CASTLE_Z, castle.LAYOUT, frames=frames, collection=coll)
@@ -149,6 +155,36 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
     if clouds:
         look.clouds(frames=frames)
     return dict(castle_z=CASTLE_Z, world=w, heights=H, castle_obj=ob)
+
+
+def _merge_with_terrain(H, w):
+    """Убирает двойные блоки там, где замок (дорожки двора, фундаменты башен,
+    мост) стоит в клетках, которые уже занял рельеф.
+
+    Столбец рельефа сплошной от дна до H. Если сверху столбца стоят полные блоки
+    замка — рельеф опускается под них (замок перекрывает текстуру: дорожка
+    видна, трава под ней — нет). Полные блоки замка ниже верха столбца целиком
+    в рельефе — их убираем: снаружи не видно, а на открытом склоне их грань
+    совпала бы с гранью рельефа. Возвращает высоты для меша рельефа."""
+    Hm = H.copy()
+    ny, nx = H.shape
+    cols = {}
+    for (x, y, z), (nm, _meta) in w.blocks.items():
+        d = blocks.DEFS[nm]
+        if d["kind"] != "cube" or not d["solid"]:
+            continue
+        i, j = x + NEAR, y + NEAR
+        if 0 <= i < nx and 0 <= j < ny and z <= H[j, i]:
+            cols.setdefault((j, i), set()).add(z)
+    for (j, i), zs in cols.items():
+        h = int(Hm[j, i])
+        while h in zs:
+            h -= 1
+        Hm[j, i] = h
+        for z in zs:
+            if z <= h:
+                w.set((i - NEAR, j - NEAR, z), None)
+    return Hm
 
 
 def _water_plane(coll, frames):

@@ -22,7 +22,7 @@ import os
 
 import bpy
 
-from mcfilm import anim, character, items, look, mobs, particles, paths, sets, world
+from mcfilm import anim, character, items, look, mobs, particles, paths, sets, sfx, world
 from mcfilm.character import PX
 
 F0, F1 = 1, 190
@@ -107,6 +107,11 @@ def build():
     # дуга круче, чтобы колени прошли над его верхом (Z+1)
     _arc(a, T_HOP + 2, 8, (CART_X, HOP_Y, Z), (CART_X, 3.45, Z + 1.5), 0.7, turn=south)
     a.pose(T_HOP + 6, _with_pie("tuck"))
+    # на телегу, сальто, приземление (_arc — свой полёт, отметки ставим сами)
+    sfx.mark(a.rig, T_HOP + 2, "jump", amp=0.7)
+    sfx.mark(a.rig, T_HOP + 10, "land", amp=0.6)
+    sfx.mark(a.rig, T_HOP + 11, "jump", amp=0.8)
+    sfx.at(T_HOP + 16, "synth/whoosh", obj=a.rig, vol=0.35)
     a.pose(T_HOP + 10, _with_pie("crouch"))
     # с кузова — сальто вперёд, приземление за колесом
     T_FLIP = T_HOP + 11
@@ -115,6 +120,7 @@ def build():
     a.pose(T_FLIP + 14, _with_pie("tuck"))
     T_LAND = T_FLIP + 17
     a.pose(T_LAND, _with_pie("crouch"))
+    sfx.mark(a.rig, T_LAND, "land", amp=1.0)
     a.face(T_FLIP, brows="up", mouth=0.35)
     a.face(T_LAND + 2, brows="angry", mouth=0.1)
     particles.burst("LandDust", (CART_X, -0.1, Z + 0.05), T_LAND, kind="poof", count=8,
@@ -134,6 +140,8 @@ def build():
         a.place(T_SLIDE + k, (SLIDE_X, y, Z + 0.16 * min(1.0, k / 3)), interp="LINEAR")
     a.tilt(T_SLIDE, x=0)
     a.tilt(T_SLIDE + 3, x=-62)
+    for k in range(3, n_sl - 4, 4):                     # едет на спине по земле
+        sfx.mark(a.rig, T_SLIDE + k, "roll", amp=1.0 - k / n_sl)
     a.tilt(T_SLIDE + n_sl - 4, x=-58)
     a.pose(T_SLIDE, _with_pie("crouch"))
     a.pose(T_SLIDE + 3, SLIDE)
@@ -163,6 +171,8 @@ def build():
     h.bone_rot("neck", F0, graze)
     h.bone_rot("neck", T_SLIDE - 6, graze)
     h.bone_rot("neck", T_SLIDE + 4, (-14, 0, 12))       # вскинула голову
+    sfx.at(T_SLIDE + 4, "mob/horse/angry", obj=horse.rig, vol=0.7)
+    sfx.at(T_UP + 24, "mob/horse/breathe", obj=horse.rig, vol=0.5)
     h.bone_rot("neck", T_SLIDE + 14, (-18, 0, -10))     # смотрит вслед
     h.bone_rot("neck", T_UP + 30, (-10, 0, -16))
     h.bone_rot("neck", F1, (30, 0, -6))
@@ -207,6 +217,9 @@ def build():
     T_STUCK = T_DIVE + 2 + n_dv
     c.pose(T_DIVE + 4, DIVE)
     c.face(T_DIVE + 3, brows="angry", mouth=1.0)
+    sfx.mark(c.rig, T_DIVE, "jump", amp=0.8)
+    sfx.at(T_STUCK + 1, "synth/thud", obj=c.rig, vol=0.7, pitch=0.85)    # живот о подоконник
+    sfx.at(T_STUCK + 1, "dig/wood", obj=c.rig, vol=0.6, pitch=0.8)
     # застрял: животом на подоконнике, ноги болтаются в кухне, окорок машет
     c.tilt(T_STUCK + 2, x=84)
     c.place(T_STUCK + 2, (CHEF_STUCK[0], CHEF_STUCK[1], Z + 1.16))

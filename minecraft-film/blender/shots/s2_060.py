@@ -18,7 +18,7 @@ D прыжок сбоку (с запада, низко); E с пола у его
 F через плечо — яйцо на подоконнике и луна; G его сердитое лицо.
 """
 
-from mcfilm import anim, look, particles, props3d, sets
+from mcfilm import anim, look, particles, props3d, sets, sfx
 
 from shots import s2_common as S2
 
@@ -173,6 +173,11 @@ def build():
     a.tilt(T_LAND + 5, 90, 0)
     PRONE = {**DIVE, "head": (-66, 0, 0)}
     a.pose(T_LAND, {**DIVE, "head": (-62, 0, 0)})
+    # «рыбкой»: толчок, свист, плюх животом о камень
+    sfx.mark(a.rig, F_JUMP, "jump", amp=0.9)
+    sfx.at(F_JUMP + 4, "synth/whoosh", obj=a.rig, vol=0.3, pitch=0.9)
+    sfx.mark(a.rig, T_LAND + 1, "fall")
+    sfx.at(T_LAND + 1, "synth/thud", obj=a.rig, vol=0.7, pitch=0.8)
     a.face(T_LAND, brows="up", lids=0.6, mouth=0.3)
     a.pose(T_LAND + 12, PRONE, easing="EASE_OUT")
     a.face(T_LAND + 12, brows="up", lids=0.0, mouth=0.1)
@@ -191,6 +196,7 @@ def build():
     a.pose(T_SPR + 6, dict(anim.POSES["crouch"], **{"arm_up.R": (-150, 0, 8), "arm_up.L": (-150, 0, -8),
                                                   "arm_lo.R": (0, 0, 0), "arm_lo.L": (0, 0, 0)}))
     a.tilt(T_SPR + 12, 0, 0)
+    sfx.mark(a.rig, T_SPR + 12, "land", amp=0.6)
     a.place(T_SPR + 12, (*UP_AT, G))
     a.pose(T_SPR + 12, "crouch")
     a.pose(T_SPR + 18, "idle", extra={"head": (20, 0, 0)}, easing="EASE_OUT")

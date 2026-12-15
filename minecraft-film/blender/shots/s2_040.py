@@ -15,7 +15,7 @@ B — Хранительница крупно (яйцо → ухо); D — 1DEX1
 
 import math
 
-from mcfilm import anim, look, particles, sets
+from mcfilm import anim, look, particles, sets, sfx
 
 from shots import s2_common as S2
 
@@ -53,6 +53,8 @@ def _stomps(a, f, p0, p1, n, dur, arm, *, camera, stop_lift=False):
         a.place(f0 + 2, q0, turn)
         a.place(f0 + dur - 2, q1, turn)
         hits.append(f0 + dur - 2)
+        sfx.mark(a.rig, f0 + dur - 2, "land", amp=1.0)          # ТОП пяткой
+        sfx.at(f0 + dur - 2, "synth/thud", obj=a.rig, vol=0.45, var=0.06)
         foot = _lerp(q0, q1, 1.0)
         particles.burst(f"Stomp{i}", (foot[0], foot[1], foot[2] + 0.05), f0 + dur - 2,
                         kind="poof", count=6, speed=(0.4, 1.0), life=(8, 14),
@@ -117,6 +119,7 @@ def build():
                          **ARM, "chest": (6, 0, 0), "head": (4, 0, 0)},
            easing="EASE_IN_OUT")
     a.face(T_DOWN + 10, mouth=0.05)
+    sfx.mark(a.rig, T_DOWN + 16, "step", amp=0.15)              # на носочек, тихо
     a.pose(T_DOWN + 26, "idle", extra={**ARM, "head": (8, 0, 0)})
     a.face(T_DOWN + 22, brows=0, mouth=0.0)
 
@@ -126,6 +129,7 @@ def build():
     T_HUSH = hits[2] - 4
     k.pose(T_HUSH, S2.KNEEL)
     k.pose(T_HUSH + 10, S2.HUSH, easing="EASE_OUT")
+    sfx.at(T_HUSH + 9, "synth/shh", obj=k.rig, vol=0.4, var=0.0)
     k.pose(T_HUSH + 44, S2.HUSH)
     T_POINT = T_HUSH + 44
     k.pose(T_POINT + 10, S2.POINT_EGG, easing="EASE_IN_OUT")

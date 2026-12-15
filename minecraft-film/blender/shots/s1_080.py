@@ -9,7 +9,7 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-from mcfilm import anim, character, fidget, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, sfx, world
 
 F0, F1 = 1, 120
 T_REL, T_HIT, T_CATCH = 20, 38, 58          # бросок, удар о ладонь, поймал
@@ -60,6 +60,8 @@ def build():
     g.pose(10, sets.GREY_CARRY)
     g.pose(16, wind, easing="EASE_OUT")
     g.pose(T_REL, throw, easing="EASE_IN")
+    sfx.at(T_REL - 1, "entity/player/attack/sweep", obj=g.rig, vol=0.35, pitch=1.2)
+    sfx.at(T_REL + 4, "synth/whoosh", obj=g.rig, vol=0.3, pitch=1.3)
     g.pose(T_REL + 10, sets.GREY_CARRY)
     g.life(1, F1, seed=81, amount=0.4, blinks=False)
 
@@ -83,6 +85,11 @@ def build():
                                     "head": (-20, 0, 0)})
     a.place(T_HIT + 4, (spot[0] + 0.15, spot[1] + 0.2, Z))
     a.place(T_HIT + 14, (spot[0] - 0.2, spot[1] + 0.1, Z))
+    # деревяшка бьёт по ладони, отскок, поймал; топчется
+    sfx.at(T_HIT, "dig/wood", obj=a.rig, vol=0.45, pitch=1.35)
+    sfx.at(T_CATCH, "dig/wood", obj=a.rig, vol=0.4, pitch=1.2)
+    for fr in (T_HIT + 6, T_HIT + 12, T_HIT + 18):
+        sfx.mark(a.rig, fr, "step", amp=0.5)
     a.pose(T_CATCH - 4, reach, extra={"arm_up.L": (-30, 0, 0), "head": (-12, 0, 0)})
     a.pose(T_CATCH, reach, extra={"arm_up.L": (10, 0, 0)})
     a.face(T_CATCH, brows="up", mouth=0.0)

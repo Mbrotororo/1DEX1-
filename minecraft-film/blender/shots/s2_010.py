@@ -21,7 +21,7 @@ import os
 
 import bpy
 
-from mcfilm import anim, character, cloth, items, look, paths, props3d, sets, world
+from mcfilm import anim, character, cloth, items, look, paths, props3d, sets, sfx, world
 
 F0, F1 = 1, 228
 
@@ -92,6 +92,8 @@ def build():
     # --- Командор поднимает трезубец ---
     T_UP = T_STOP + 2
     c.pose(T_UP, CMD_STAFF)
+    sfx.rustle(T_UP + 4, c.rig, metal="netherite", vol=1.5)
+    sfx.at(T_UP + 10, "item/trident/return", obj=c.rig, vol=0.25, pitch=1.2)   # трезубец звенит
     items.regrip(tri, T_UP, 0)
     c.pose(T_UP + 8, {**CMD_POINT, "arm_up.R": (-110, 0, -6), "arm_lo.R": (-10, 0, 0)})
     items.regrip(tri, T_UP + 8, 80)
@@ -116,6 +118,7 @@ def build():
                                   "arm_up.R": (-6, 0, -12), "arm_up.L": (-6, 0, 12),
                                   "drop": -0.6}, easing="EASE_IN_OUT")
     a.face(T_SIGH, brows="sad", mouth=0.05, lids=0.2)
+    sfx.at(T_SIGH + 4, "synth/whoosh", obj=a.rig, vol=0.18, pitch=0.45)       # вздох
     a.pose(T_SIGH + 14, "idle", extra={"chest": (10, 0, 0), "head": (-2, 0, 0),
                                        "arm_up.R": (6, 0, 4), "arm_up.L": (6, 0, -4),
                                        "drop": 0.4}, easing="EASE_OUT")

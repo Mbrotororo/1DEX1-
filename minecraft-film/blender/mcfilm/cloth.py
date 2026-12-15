@@ -194,7 +194,25 @@ def banner(name, loc, facing=(0, -1), *, design=ORDER, scale=1.0, nx=10, ny=20,
         p.rotation_euler = (0, 0, math.atan2(fx, -fy))
         p.location = (loc[0], loc[1], loc[2] + 1 / 16 * scale)
         p.data.materials.append(pm)
+        _pole_uv(p, scale)
     return ob
+
+
+def _pole_uv(ob, scale):
+    """Развёртка перекладины как у блока: 16 пикселей доски на блок (scale),
+    квадратные пиксели на всех гранях. У куба по умолчанию каждая грань — вся
+    текстура, и на длинной тонкой перекладине доски растянуты в 11 раз."""
+    me = ob.data
+    sx, sy, sz = ob.scale
+    uv = me.uv_layers.active or me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        n = poly.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        a, b = [(1, 2), (0, 2), (0, 1)][ax]
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            dims = (co.x * sx, co.y * sy, co.z * sz)
+            uv.data[li].uv = (dims[a] / scale + 0.5, dims[b] / scale + 0.5)
 
 
 def _fcurves(idb):

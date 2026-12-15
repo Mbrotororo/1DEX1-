@@ -25,7 +25,7 @@ import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from mcfilm import anim, character, fidget, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, sfx, world
 
 F0, F1 = 1, 476
 DEX = (14.0, -27.3)                  # где 1DEX1 остановился в s1_130
@@ -113,6 +113,8 @@ def build():
     b.pose(18, CLAP_OPEN)
     b.pose(26, CLAP, easing="EASE_IN")
     b.pose(34, CLAP, extra={"head": (8, 0, 6)})
+    for fr in (12, 26):
+        sfx.at(fr, "synth/clap", obj=b.rig, vol=0.75, var=0.03)
     b.face(30, brows="one_up", mouth=0.16)
     b.pose(48, "idle", extra={"head": (10, 0, 8)})
     # тычет пальцем: «а это что?»
@@ -152,6 +154,8 @@ def build():
     b.pose(T_TAP_AXE + 3, POKE)
     b.pose(T_TAP_AXE + 6, dict(POKE, **{"arm_up.R": (-68, 0, 6)}), easing="EASE_IN")
     b.pose(T_TAP_AXE + 10, "idle", extra={"head": (24, 0, 0)})
+    for fr in (T_TAP_AXE, T_TAP_AXE + 6):                # «дзынь» по алмазу
+        sfx.at(fr, "block/amethyst/step", obj=b.rig, vol=0.55, pitch=1.3)
     b.pose(T_TAP_AXE + 15, "idle", extra={"head": (4, 0, 0)})
     b.face(T_TAP_AXE + 8, brows="up", mouth=0.22)
     # к стойке: меч с перекладины
@@ -169,6 +173,7 @@ def build():
     # смотрит на меч: держит перед собой, равнодушно
     look_sw = {"arm_up.R": (-62, 0, -4), "arm_lo.R": (-48, 0, 0), "head": (12, -8, 0)}
     b.pose(T_TAKE + 8, look_sw)
+    sfx.at(T_TAKE, "dig/wood", obj=b.rig, vol=0.3, pitch=1.35)
     b.face(T_TAKE + 8, brows="down", mouth=0.04)
     b.pose(T_TAKE + 18, look_sw, extra={"head": (14, 6, 4)})
     # отбрасывает в траву (на запад) кистью, не глядя
@@ -178,6 +183,8 @@ def build():
     b.pose(T_TOSS + 2, {"arm_up.R": (-40, 0, -50), "arm_lo.R": (-8, 0, 0),
                         "head": (4, 10, 0)}, easing="EASE_OUT")
     b.pose(T_TOSS + 8, "idle", extra={"head": (8, 0, 0)})
+    sfx.at(T_TOSS + 1, "synth/whoosh", obj=b.rig, vol=0.2, pitch=1.4)
+    sfx.at(T_TOSS + 9, "dig/wood", pos=(rx, sets.RACK_Y, Z + 1.0), vol=0.35, pitch=1.25)
     # к 1DEX1 вплотную: два стука пальцем по груди
     f = b.walk(T_TOSS + 4, [take_at + (Z,), BELIY2 + (Z,)], speed=1.7)
     turn_dex2 = anim.Anim.heading(DEX[0] - BELIY2[0], DEX[1] - BELIY2[1])
@@ -186,6 +193,8 @@ def build():
     T_CHEST = f + 6
     b.pose(T_CHEST - 4, dict(TAP_CHEST, **{"arm_up.R": (-70, 0, 8)}))
     b.pose(T_CHEST, TAP_CHEST, easing="EASE_IN")
+    for fr in (T_CHEST, T_CHEST + 8):
+        sfx.at(fr, "synth/thud", obj=b.rig, vol=0.18, pitch=1.3)
     b.pose(T_CHEST + 4, dict(TAP_CHEST, **{"arm_up.R": (-72, 0, 8)}))
     b.pose(T_CHEST + 8, TAP_CHEST, easing="EASE_IN")
     b.pose(T_CHEST + 14, "idle", extra={"head": (6, 0, 0)})

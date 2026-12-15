@@ -16,7 +16,7 @@ import os
 import bpy
 from mathutils import Matrix, Vector
 
-from . import anim, paths, tex
+from . import anim, paths, sfx, tex
 from .character import _Acc, _box
 
 MPX = 1.0 / 16.0
@@ -26,7 +26,7 @@ MPX = 1.0 / 16.0
 CHICKEN = [
     ("head", (0, 15, -4), (-2, -6, -2), (4, 6, 3), (0, 0), (0, 0, 0), False),
     ("head", (0, 15, -4), (-2, -4, -4), (4, 2, 2), (14, 0), (0, 0, 0), False),   # клюв
-    ("head", (0, 15, -4), (-1, -2, -3), (2, 2, 2), (14, 4), (0, 0, 0), False),   # бородка
+    ("head", (0, 15, -4), (-1, -1.99, -3), (2, 2, 2), (14, 4), (0, 0, 0), False),  # бородка ниже головы на 0,01 px: дно не в одной плоскости
     ("body", (0, 16, 0), (-3, -4, -3), (6, 8, 6), (0, 9), (90, 0, 0), False),
     ("leg.R", (-2, 19, 1), (-1, 0, -3), (3, 5, 3), (26, 0), (0, 0, 0), False),
     ("leg.L", (1, 19, 1), (-1, 0, -3), (3, 5, 3), (26, 0), (0, 0, 0), False),
@@ -46,8 +46,9 @@ HORSE = [
     ("neck", _HP, (-3, -11, -2), (6, 5, 7), (0, 13), (30, 0, 0), False),          # голова
     ("neck", _HP, (-1, -11, 5.01), (2, 16, 2), (56, 36), (30, 0, 0), False),      # грива
     ("neck", _HP, (-2, -11, -7), (4, 5, 5), (0, 25), (30, 0, 0), False),          # морда
-    ("neck", _HP, (0.55, -13, 4), (2, 3, 1), (19, 16), (30, 0, 0), False),        # ухо Л
-    ("neck", _HP, (-2.55, -13, 4), (2, 3, 1), (19, 16), (30, 0, 0), False),       # ухо П
+    # уши на 0,01 px вперёд: их задняя грань не в одной плоскости с затылком
+    ("neck", _HP, (0.55, -13, 3.99), (2, 3, 1), (19, 16), (30, 0, 0), False),     # ухо Л
+    ("neck", _HP, (-2.55, -13, 3.99), (2, 3, 1), (19, 16), (30, 0, 0), False),    # ухо П
     ("tail", (0, 6, 7), (-1.5, 0, 0), (3, 14, 4), (42, 36), (30, 0, 0), False),
     ("leg.BL", (4, 14, 7), (-3, -1.01, -1), (4, 11, 4), (48, 21), (0, 0, 0), True),
     ("leg.BR", (-4, 14, 7), (-1, -1.01, -1), (4, 11, 4), (48, 21), (0, 0, 0), False),
@@ -158,6 +159,7 @@ def walk(mob, frame, pts, speed=1.0, *, peck=False, flap=False):
     seg = list(zip(pts, pts[1:]))
     lens = [math.dist(p[:2], q[:2]) for p, q in seg]
     turn = math.degrees(mob.rig.rotation_euler[2])
+    last_fall = 0
     for k in range(n + 1):
         s = total * k / n
         acc = 0.0
@@ -174,6 +176,10 @@ def walk(mob, frame, pts, speed=1.0, *, peck=False, flap=False):
         a.place(f, pos, turn, interp="LINEAR")
         limb = s / (1.0 / 16 * 4)            # шаг ноги ~ 4 px
         amt = min(1.0, k / 4, (n - k) / 4)
+        j = math.floor(limb * 0.6662 / math.pi)
+        if j > last_fall:                    # лапа встала
+            sfx.mark(mob.rig, f, "step", sound="mob/chicken/step", vol=0.16)
+            last_fall = j
         sw = math.degrees(math.cos(limb * 0.6662) * 1.4 * amt * 0.6)
         a.bone_rot("leg.R", f, (sw, 0, 0))
         a.bone_rot("leg.L", f, (-sw, 0, 0))
@@ -207,6 +213,7 @@ def horse_walk(mob, frame, pts, speed=1.2, *, turn_rate=90.0):
     n = max(2, round(total / speed * anim.FPS))
     turn = math.degrees(mob.rig.rotation_euler[2])
     gallop = speed > 4.0
+    last_fall = 0
     for k in range(n + 1):
         s = total * k / n
         acc = 0.0
@@ -223,6 +230,11 @@ def horse_walk(mob, frame, pts, speed=1.2, *, turn_rate=90.0):
         a.place(f, pos, turn, interp="LINEAR")
         limb = s / (MPX * 9)                  # шаг ноги ~ 9 px
         amt = min(1.0, k / 5, (n - k) / 5)
+        j = math.floor(limb * 0.6662 / math.pi)
+        if j > last_fall:                     # пара копыт встала
+            sfx.mark(mob.rig, f, "step", sound="mob/horse/gallop" if gallop else
+                     "mob/horse/soft", vol=0.5 if gallop else 0.3)
+            last_fall = j
         sw = math.degrees(math.cos(limb * 0.6662) * (1.1 if gallop else 0.8) * amt * 0.6)
         a.bone_rot("leg.FR", f, (sw, 0, 0))
         a.bone_rot("leg.BL", f, (sw, 0, 0))
