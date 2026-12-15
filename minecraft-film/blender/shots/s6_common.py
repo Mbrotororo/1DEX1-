@@ -436,3 +436,31 @@ def egg_hops(egg, f0, hops, *, scale=EGG_SCALE, sound=True, camera=None, seed=0)
                 if int(round(kp.co[0])) in mine:
                     kp.interpolation = "LINEAR"
     return f - 3
+
+
+def light_to_held(light, held, frame, *, up=0.55):
+    """Свет яйца переезжает к яйцу в руках: с кадра frame он над ним (дочерний)."""
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    bb = [held.matrix_world @ Vector(c) for c in held.bound_box]
+    top = Vector((sum(v.x for v in bb) / 8, sum(v.y for v in bb) / 8, max(v.z for v in bb)))
+    light.parent = None
+    light.location = top + Vector((0.0, 0.0, up))
+    sc.view_layer.update()
+    mw = light.matrix_world.copy()
+    light.parent = held
+    light.matrix_parent_inverse = held.matrix_world.inverted()
+    light.matrix_world = mw
+
+
+def lying_item(name, center, yaw, *, obj_name=None):
+    """Предмет лежит на полу: центр (x, y, z), поворот yaw (градусы)."""
+    ob = items.build(name, obj_name=obj_name)
+    ob.rotation_mode = "XYZ"
+    ob.rotation_euler = (0.0, 0.0, math.radians(yaw))
+    bpy.context.view_layer.update()
+    bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    c = sum(bb, Vector()) / 8.0
+    ob.location = ob.location + (Vector(center) - c)
+    ob["grip_free"] = 0
+    return ob
