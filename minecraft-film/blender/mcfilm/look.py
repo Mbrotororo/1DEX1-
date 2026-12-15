@@ -64,8 +64,9 @@ def setup_render(scene=None, res=(1280, 720), fps=24, samples=32, motion_blur=Tr
     e = s.eevee
     e.taa_render_samples = samples
     e.use_shadows = True
-    e.shadow_ray_count = 2
-    e.shadow_step_count = 6
+    # 2 луча на тень давали «песок» в полутенях; 4×12 — чистые тени, кадр +10 %
+    e.shadow_ray_count = 4
+    e.shadow_step_count = 12
     e.use_raytracing = True
     e.ray_tracing_method = "SCREEN"
     e.use_fast_gi = True

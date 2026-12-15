@@ -1,7 +1,7 @@
 """Собрать и отрендерить шот.
 
 blender -b --factory-startup -P blender/render_shot.py -- ШОТ [preview|draft|final]
-        [--blend] [--frames 1-48] [--still 30] [--still 10,60,120]
+        [--blend] [--frames 1-48] [--still 30] [--still 10,60,120] [--fps 60]
 
 Кадры: renders/<ШОТ>/<качество>/0001.png …
 --blend  сохранить blend/<ШОТ>.blend (открыть в Blender и поправить руками)
@@ -45,9 +45,16 @@ grip.settle(info.get("frames", (sc.frame_start, sc.frame_end)))
 f0, f1 = frames or info.get("frames", (sc.frame_start, sc.frame_end))
 sc.frame_start, sc.frame_end = f0, f1
 shot.apply_quality(q)
+fps = int(argv[argv.index("--fps") + 1]) if "--fps" in argv else 24
+if fps != 24:
+    # анимация собрана в 24 кадрах/с; 60 — Blender досчитывает промежуточные
+    f0, f1 = shot.retime(fps, f0, f1)
+    if still is not None:
+        still = [round(v * fps / 24) for v in still]
 print(f"BUILD {name}: {round(time.time() - t, 1)} s, кадры {f0}-{f1}")
 
-out_dir = os.path.join(paths.RENDERS, name, q)
+qd = q if fps == 24 else f"{q}{fps}"
+out_dir = os.path.join(paths.RENDERS, name, qd)
 os.makedirs(out_dir, exist_ok=True)
 if save_blend:
     bd = os.path.join(paths.FILM, "blend")
@@ -58,7 +65,7 @@ t = time.time()
 if still is not None:
     for fr in still:
         sc.frame_set(fr)
-        sc.render.filepath = os.path.join(paths.RENDERS, name, f"{q}_still_{fr:04d}.png")
+        sc.render.filepath = os.path.join(paths.RENDERS, name, f"{qd}_still_{fr:04d}.png")
         bpy.ops.render.render(write_still=True)
         print(f"STILL {fr}: {round(time.time() - t, 1)} s")
 else:
