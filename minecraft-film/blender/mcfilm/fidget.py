@@ -37,20 +37,23 @@ MOVES = {
         (0.62, {"arm_up.R": (-30, 0, 16), "arm_lo.R": (-64, 0, 0), "head": (8, -15, -3)}, 70, None, 0),
         (0.80, {"arm_up.R": (-26, 0, 12), "arm_lo.R": (-56, 0, 0), "head": (5, -8, 0)}, 48, None, 0),
     ]),
-    # крутануть в кисти два раза: рука чуть в сторону, топор вращается сбоку от неё
-    # (в 20 см наружу от кулака: клинок крутится в плоскости руки и иначе
-    # проходит сквозь плечо)
+    # крутануть «пропеллером» два раза: предплечье вперёд и чуть наружу, оружие
+    # вращается вокруг оси предплечья (MOVE_AXIS), рукоять всё время в кулаке;
+    # клинок наклонён от локтя (MOVE_PRE) — круг раскрыт конусом вперёд, от тела.
+    # Поза подобрана перебором (fidgetscan): у рыцаря в броне с железным мечом,
+    # деревянным мечом и алмазным топором клинок не входит ни в голову, ни в
+    # грудь, ни в ноги, ни в плечо на всех кадрах (запас ±10° по хвату)
     "twirl": (36, [
-        (0.14, {"arm_up.R": (-26, 0, -12), "arm_lo.R": (-30, 0, 0)}, 0, (0, 0.11, 0.04), None),
-        (0.22, {"arm_up.R": (-28, 0, -12), "arm_lo.R": (-34, 0, 0)}, 90, (0, 0.20, 0.06), None),
-        (0.30, {}, 180, (0, 0.20, 0.06), None),
-        (0.38, {}, 270, (0, 0.20, 0.06), None),
-        (0.46, {"arm_lo.R": (-28, 0, 0)}, 360, (0, 0.20, 0.06), None),
-        (0.54, {}, 450, (0, 0.20, 0.06), None),
-        (0.62, {}, 540, (0, 0.20, 0.06), None),
-        (0.70, {}, 630, (0, 0.20, 0.06), None),
-        (0.80, {"arm_up.R": (-22, 0, -10), "arm_lo.R": (-28, 0, 0)}, 720, (0, 0.16, 0.04), None),
-        (0.90, {"arm_up.R": (-12, 0, -8), "arm_lo.R": (-16, 0, 0)}, 720, (0, 0.08, 0.02), None),
+        (0.14, {"arm_up.R": (-32, 0, -20), "arm_lo.R": (-30, 0, 0)}, 0, None, None),
+        (0.22, {"arm_up.R": (-34, 0, -20), "arm_lo.R": (-32, 0, 0)}, 90, None, None),
+        (0.30, {}, 180, None, None),
+        (0.38, {}, 270, None, None),
+        (0.46, {"arm_lo.R": (-28, 0, 0)}, 360, None, None),
+        (0.54, {}, 450, None, None),
+        (0.62, {}, 540, None, None),
+        (0.70, {}, 630, None, None),
+        (0.80, {"arm_up.R": (-30, 0, -19), "arm_lo.R": (-24, 0, 0)}, 720, None, None),
+        (0.90, {"arm_up.R": (-14, 0, -12), "arm_lo.R": (-14, 0, 0)}, 720, None, None),
     ]),
     # подбросить и поймать (два оборота в воздухе) — вверх и чуть вперёд, голова следит
     "toss": (40, [
@@ -96,7 +99,18 @@ MOVES = {
     ]),
 }
 
-DEFAULT = {"axe": ("inspect", "twirl", "toss", "swish"),
+# ось поворота предмета в кулаке (кость кисти: X — вбок, Y — вдоль предплечья);
+# по умолчанию X. Движения с полной амплитудой (amount их не ослабляет):
+# у «пропеллера» рука должна стоять предплечьем вперёд, иначе круг заденет тело
+MOVE_AXIS = {"twirl": (0.0, 1.0, 0.0)}
+MOVE_FULL = {"twirl"}
+# Перед вращением вокруг оси предплечья клинок наклоняется от локтя на столько
+# градусов (сверх наклона хвата): круг раскрывается конусом ВПЕРЁД, от тела.
+# Без этого конус смотрит назад, к локтю, и клинок проходит по груди и голове.
+MOVE_PRE = {"twirl": 30.0}
+
+# «toss» (подбросить) по умолчанию не ставится: оружие всегда в кулаке
+DEFAULT = {"axe": ("inspect", "twirl", "swish"),
            "sword": ("inspect", "twirl", "swish"),
            "bow": ("inspect", "pluck", "twirl"),
            "spear": ("inspect", "twirl"),
@@ -177,9 +191,9 @@ def _item_q0(ob):
     return Quaternion(ob["_grip_q"])
 
 
-def _key_item(ob, frame, angle, loc=None):
+def _key_item(ob, frame, angle, loc=None, axis=(1.0, 0.0, 0.0), pre=0.0):
     q0 = _item_q0(ob)
-    q = Quaternion((1.0, 0.0, 0.0), R(angle)) @ q0
+    q = Quaternion(axis, R(angle)) @ Quaternion((1.0, 0.0, 0.0), R(pre)) @ q0
     prev = ob.get("_fid_prev")
     if prev is not None and Quaternion(prev).dot(q) < 0:
         q = -q
@@ -379,6 +393,12 @@ def _apply(a, ob, name, s, e, keys, side, amount, rnd):
         sc.frame_set(keep)
         ob.location = base_loc
         ob.keyframe_insert("location", frame=s)
+    axis = MOVE_AXIS.get(name, (1.0, 0.0, 0.0))
+    pre = 0.0
+    if name in MOVE_PRE:
+        pre = float(ob.get("grip_tilt", 15.0)) + MOVE_PRE[name]
+    if name in MOVE_FULL:
+        amount = 1.0
     for t, d, ang, lift, eyes in keys:
         fr = s + max(1, round(t * dur))
         k = 1.0
@@ -399,12 +419,12 @@ def _apply(a, ob, name, s, e, keys, side, amount, rnd):
                 # вбок — не ослаблять: клинок крутится в плоскости руки и
                 # должен пройти снаружи плеча, а не сквозь него
                 loc = base_loc + (basis[0] * lu + basis[2] * lf) * amount + basis[1] * lo_
-            _key_item(ob, fr, q_ang, loc)
+            _key_item(ob, fr, q_ang, loc, axis, pre)
         if eyes is not None and hasattr(a, "look"):
             a.look(fr, eyes if side == "R" else -eyes)
     # конец: хват как был (кратный 720 — тот же кватернион, знак держим)
     end_ang = round(q_ang / 720.0) * 720.0 if abs(q_ang) >= 300 else 0.0
-    _key_item(ob, e, end_ang, base_loc if toss else None)
+    _key_item(ob, e, end_ang, base_loc if toss else None, axis)
     if hasattr(a, "look"):
         a.look(e, 0)
 

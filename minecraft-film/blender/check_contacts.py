@@ -15,6 +15,10 @@
 (голова, туловище, руки, ноги по костям), точка предмета внутри коробки глубже
 ITEM_TOL — пересечение. Не считается только кулак, который держит предмет.
 Строки «ITEM shot: предмет → риг часть до N см (кадр f) кадры …».
+
+Третья — «в кулаке»: у предмета в руке (items.hold) рукоять на каждом кадре
+должна быть там, куда её вложили (центр кисти), а не висеть рядом с рукой.
+Строки «GRIP shot: предмет не в кулаке до N см (кадр f) кадры …».
 """
 
 import importlib
@@ -29,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 TOL = 0.03          # м: 1,5 см второго слоя скина + запас
 MAXD = 0.6          # дальше не ищем выход из блока
 ITEM_TOL = 0.035    # м: второй слой скина (0,5 px) + полсантиметра
+GRIP_TOL = 0.03     # м: рукоять дальше от своего места в кулаке — «левитирует»
 PARTS = ("leg_lo.R", "leg_lo.L", "leg_up.R", "leg_up.L", "arm_lo.R", "arm_lo.L",
          "arm_up.R", "arm_up.L", "head", "chest", "hips")
 
@@ -108,6 +113,13 @@ class ItemCheck:
             for t in ob.get("grip_skip", []):         # рука, что бросает/ловит
                 skip.add(tuple(str(t).split(":")))
             self.items.append((ob, co, skip))
+        # предметы в кулаке: (предмет, риг, кость, где рукоять в осях кисти)
+        self.grips = []
+        for ob, _co, _skip in self.items:
+            if ob.parent_type == "BONE" and ob.parent_bone.startswith("hand.") \
+                    and ob.parent is not None and ob.parent.type == "ARMATURE":
+                ref = np.array(list(ob.get("grip_off", (0.0, 0.0, 0.0))) + [1.0])
+                self.grips.append((ob, ob.parent, ob.parent_bone, ref))
         self.boxes = []       # (риг, меш, {часть: (min, max) в осях кости покоя})
         for me_ob, rig, groups in bodies:
             vco = np.empty(len(me_ob.data.vertices) * 3)
@@ -122,6 +134,20 @@ class ItemCheck:
                 q = va[ids] @ bl[:3, :3].T + bl[:3, 3]
                 parts[part] = (q.min(axis=0), q.max(axis=0))
             self.boxes.append((rig, me_ob, parts))
+
+    def grip_frame(self, f, worst):
+        """Рукоять на своём месте в кулаке (мир, м)."""
+        for ob, rig, bone, ref in self.grips:
+            if ob.hide_render or ob.hide_get() or rig.hide_render:
+                continue
+            want = np.array(rig.matrix_world) @ np.array(rig.pose.bones[bone].matrix) @ ref
+            d = float(np.linalg.norm(np.array(ob.matrix_world)[:3, 3] - want[:3]))
+            if d <= GRIP_TOL:
+                continue
+            rec = worst.setdefault(ob.name, [0.0, f, []])
+            rec[2].append(f)
+            if d > rec[0]:
+                rec[0], rec[1] = d, f
 
     def frame(self, f, worst):
         for ob, co, skip in self.items:
@@ -178,6 +204,7 @@ def check(shot, step=1):
                 bodies.append((ob, _rig_of(ob), g))
 
     items = ItemCheck(bodies)
+    gworst = {}   # предмет -> [насколько рукоять вне кулака, кадр, кадры]
     iworst = {}   # (предмет, риг, часть) -> [глубина, кадр, кадры]
     worst = {}    # (персонаж, часть) -> [глубина, кадр, список кадров, что]
     if ITEMS_ONLY:
@@ -186,10 +213,12 @@ def check(shot, step=1):
             for f in range(f0, f1 + 1, step):
                 sc.frame_set(f)
                 items.frame(f, iworst)
-        return worst, iworst
+                items.grip_frame(f, gworst)
+        return worst, iworst, gworst
     for f in range(f0, f1 + 1, step):
         sc.frame_set(f)
         items.frame(f, iworst)
+        items.grip_frame(f, gworst)
         dg = bpy.context.evaluated_depsgraph_get()
         for ob, rig, groups in bodies:
             if ob.hide_render or rig.hide_render:
@@ -220,7 +249,7 @@ def check(shot, step=1):
                     rec[2].append(f)
                     if pen > rec[0]:
                         rec[0], rec[1], rec[3] = pen, f, what
-    return worst, iworst
+    return worst, iworst, gworst
 
 
 def _ranges(fr):
@@ -238,7 +267,12 @@ def _ranges(fr):
 def main():
     shots, step = _args()
     for shot in shots:
-        worst, iworst = check(shot, step)
+        worst, iworst, gworst = check(shot, step)
+        if not gworst:
+            print(f"GRIP {shot}: OK", flush=True)
+        for it, (d, fw, frames) in sorted(gworst.items(), key=lambda kv: -kv[1][0]):
+            print(f"GRIP {shot}: {it:16s} не в кулаке до {d * 100:5.1f} см "
+                  f"(кадр {fw}) кадры {_ranges(frames)}", flush=True)
         if not iworst:
             print(f"ITEM {shot}: OK", flush=True)
         for (it, rig, part), (pen, fw, frames) in sorted(iworst.items(),

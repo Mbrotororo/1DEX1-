@@ -165,6 +165,9 @@ def hold(ch, ob, side="R", *, tilt=None, twist=0.0, offset=(0.0, 0.0, 0.0), mirr
     bpy.context.view_layer.update()
     ob.matrix_world = want
     ob["grip_tilt"] = float(tilt)          # fidget: те же положения для меча и топора
+    # где рукоять в осях кисти: проверка «в кулаке» (check_contacts) следит,
+    # чтобы она оттуда не уходила — оружие не «левитирует» рядом с рукой
+    ob["grip_off"] = [float(c) * PX for c in offset]
     return ob
 
 
