@@ -438,13 +438,91 @@ class Anim:
         self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
         return frame + dur + 6
 
+    # ---- падения -------------------------------------------------------------
+
+    def _fwd(self):
+        a = R(self._turn)
+        return math.sin(a), -math.cos(a)
+
+    def fall_back(self, frame, dist=1.2, dur=10, land_pose="sprawl"):
+        """Сбит с ног: отлетает назад на dist м и падает навзничь (на спину).
+        Ось наклона — у ног, поэтому тело ложится головой назад. Возвращает
+        кадр, когда лёг (с небольшим отскоком после)."""
+        x0, y0, z0 = self._loc
+        fx, fy = self._fwd()
+        self.pose(frame, "knocked", easing="EASE_OUT")
+        for k in range(dur + 1):
+            t = k / dur
+            z = z0 + 0.3 * 4 * t * (1 - t) + 0.12 * t        # подлёт + полтолщины тела
+            self.place(frame + k, (x0 - fx * dist * t, y0 - fy * dist * t, z), interp="LINEAR")
+            self.tilt(frame + k, x=-8 * min(1, 4 * t) - 82 * t * t, interp="LINEAR")
+        f = frame + dur
+        self.pose(f, land_pose)
+        self.tilt(f + 3, x=-82)                               # отскок о землю
+        self.place(f + 3, (x0 - fx * dist, y0 - fy * dist, z0 + 0.16))
+        self.tilt(f + 6, x=-90)
+        self.place(f + 6, (x0 - fx * dist, y0 - fy * dist, z0 + 0.12))
+        self._loc = (x0 - fx * dist, y0 - fy * dist, z0)
+        return f + 6
+
+    def fall_sit(self, frame, dist=0.6, dur=8):
+        """Отброшен и сел на землю (на пятую точку). Возвращает кадр, когда сел."""
+        x0, y0, z0 = self._loc
+        fx, fy = self._fwd()
+        self.pose(frame, "knocked", easing="EASE_OUT")
+        self.place(frame, (x0, y0, z0))
+        self.place(frame + dur, (x0 - fx * dist, y0 - fy * dist, z0), interp="BEZIER")
+        self.pose(frame + dur, "sit_ground", extra={"chest": (-10, 0, 0), "head": (-12, 0, 0)})
+        self.pose(frame + dur + 4, "sit_ground", extra={"chest": (6, 0, 0), "head": (8, 0, 0)})
+        self.pose(frame + dur + 8, "sit_ground")
+        self._loc = (x0 - fx * dist, y0 - fy * dist, z0)
+        return frame + dur + 8
+
+    def get_up(self, frame, dur=30, *, lying=True, end_pose="idle"):
+        """Встаёт с земли. lying=True — лежит на спине (после fall_back):
+        садится, подтягивает ноги, встаёт. lying=False — уже сидит (fall_sit).
+        Таз при этом остаётся на месте: ноги (точка опоры) сдвигаются."""
+        x0, y0, z0 = self._loc
+        fx, fy = self._fwd()
+        L = 12 * PX
+        f = frame
+        if lying:
+            fs = frame + round(dur * 0.4)
+            self.tilt(frame, -90)
+            self.place(frame, (x0, y0, z0 + 0.12))
+            self.pose(frame, "sprawl")
+            # садится: таз неподвижен, значит «ноги» корня уходят назад на длину ноги
+            sx, sy = x0 - fx * L, y0 - fy * L
+            self.tilt(fs, 0)
+            self.place(fs, (sx, sy, z0))
+            self.pose(fs, "sit_ground", extra={"chest": (10, 0, 0)})
+            x0, y0 = sx, sy
+            f = fs
+        f_c = f + round(dur * 0.3)
+        self.pose(f_c, "crouch", extra={"arm_up.R": (-40, 0, 0), "arm_up.L": (-40, 0, 0)})
+        f_e = max(f_c + 6, frame + dur)
+        self.pose(f_e, end_pose)
+        self._loc = (x0, y0, z0)
+        return f_e
+
+    def shake_head(self, frame, times=3, amp=18, period=8, base=None):
+        """Медленно качает головой «нет» (поверх позы base, если она дана)."""
+        base = dict(base or {})
+        hy = base.get("head", (0, 0, 0))
+        for k in range(times * 2 + 1):
+            yaw = 0 if k in (0, times * 2) else (amp if k % 2 else -amp)
+            p = dict(base, head=(hy[0], hy[1] + yaw, hy[2]))
+            self.pose(frame + k * period // 2, p)
+        return frame + times * period
+
     # ---- ходьба --------------------------------------------------------------
 
     def walk(self, frame, pts, speed=1.4, *, ease=0.35, arms=True, hold_item=False,
-             turn_rate=360.0, look_ahead=True, extra=None):
+             turn_rate=360.0, look_ahead=True, extra=None, override=None):
         """Идёт (или бежит при speed > 3.5) по ломаной pts [(x, y, z), ...].
         Возвращает кадр, в который остановился.
-        extra — поза, которая прибавляется к каждому шагу (SNEAK — крадётся)."""
+        extra — поза, которая прибавляется к каждому шагу (SNEAK — крадётся);
+        override — кости, которые не качаются, а держат позу (бежит с мечом над головой)."""
         pts = [tuple(p) for p in pts]
         segs = []
         total = 0.0
@@ -510,6 +588,8 @@ class Anim:
             }
             if extra:
                 p = _add(p, extra)
+            if override:
+                p.update(override)
             self.pose(f, p)
         self._turn = turn
         self._loc = pts[-1]

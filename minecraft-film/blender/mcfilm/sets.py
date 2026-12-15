@@ -97,3 +97,18 @@ def training_yard(Z, mode="spar", frames=(1, 240), seed=0):
 # Грей носит копьё вертикально, щит на левой руке
 GREY_CARRY = {"arm_up.R": (-14, 0, -4), "arm_lo.R": (-40, 0, 0),
               "arm_up.L": (-10, 0, 6), "arm_lo.L": (-30, 0, 0)}
+
+# Поединок (s1_090): правая рука свободна — Грею хватает одного щита
+GREY_DUEL = {"chest": (4, -6, 0), "head": (-2, 6, 0),
+             "arm_up.R": (4, 0, -6), "arm_lo.R": (-10, 0, 0),
+             "arm_up.L": (-45, 0, -12), "arm_lo.L": (-105, 0, 0),
+             "leg_up.R": (-10, 0, -4), "leg_lo.R": (14, 0, 0),
+             "leg_up.L": (8, 0, 4), "leg_lo.L": (10, 0, 0), "drop": 0.6}
+GREY_BLOCK = {"arm_up.L": (-78, 0, -14), "arm_lo.L": (-98, 0, 0), "head": (6, 6, 0)}
+GREY_BASH = dict(GREY_DUEL, **{"chest": (16, -22, 0), "head": (-10, 20, 0),
+                               "arm_up.L": (-72, 0, -16), "arm_lo.L": (-92, 0, 0),
+                               "leg_up.R": (18, 0, 0), "leg_lo.R": (8, 0, 0),
+                               "leg_up.L": (-34, 0, 0), "leg_lo.L": (30, 0, 0), "drop": 1.4})
+GREY_LIMBO = dict(GREY_DUEL, **{"chest": (-38, 0, 0), "head": (-20, 0, 0),
+                                "leg_up.R": (-20, 0, 0), "leg_lo.R": (50, 0, 0),
+                                "leg_up.L": (-20, 0, 0), "leg_lo.L": (50, 0, 0), "drop": 3.0})

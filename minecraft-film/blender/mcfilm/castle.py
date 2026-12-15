@@ -479,6 +479,9 @@ def build_castle(w, z0, rng):
     for x in range(yx0, yx1 + 1, 2):                                  # бочки по краю
         if rng.random() < 0.4 and abs(x) > 3:
             w.set((x, yy0 - 1, z0), "barrel")
+    # бочки у западного края площадки: в верхнюю втыкается меч (s1_090)
+    for (x, y, dz) in ((-8, -18, 0), (-8, -18, 1), (-8, -17, 0), (-9, -18, 0)):
+        w.set((x, y, z0 + dz), "barrel")
 
     # колодец
     wx, wy = 12, 10
