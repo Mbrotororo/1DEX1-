@@ -42,9 +42,9 @@ EGG_PED = (C[0], C[1], 42.0)         # z — над Z
 # --- вход (s6_020 … s6_050)
 H_IN = (0.35, 25.6)
 K_IN = (0.45, 24.3)
-R_IN = (1.6, 25.2)
+R_IN = (2.2, 23.6)
 D_IN = (-0.75, 26.4)
-C_IN = (-0.2, 27.4)
+C_IN = (-1.9, 27.1)
 # --- финал (s6_070 … s6_090)
 DX_END = (C[0] + NW_DIR[0] * 3.4, C[1] + NW_DIR[1] * 3.4)      # (-1.9, 24.9)
 H_END = (0.35, 25.2)
@@ -53,8 +53,6 @@ R_END = (-1.6, 20.4)
 C_END = (3.0, 23.4)
 K_END = (-2.7, 22.1)
 
-# стена лоз поперёк лестницы (между ступенями 38 и 39) и у проёма в s6_090
-WALL_A = 67.0                        # угол (0 — восток, 90 — север) от середины башни
 STAFF = "keeper_staff"
 
 
@@ -286,16 +284,17 @@ def vine_wall(name, p0, p1, z0, z1, f_grow, dur=18, *, sound=True, seed=0):
     return ob
 
 
-def vine_cut(wall, frame, *, fall_to=(0.0, 0.0), drop=4.0, slope=0.55, camera=None,
+def vine_cut(wall, frame, *, fall_to=(0.0, 0.0), drop=1.2, slope=0.55, camera=None,
              seed=0):
-    """Коса прорубает стену по диагонали: верх соскальзывает и падает в
-    сторону fall_to (м по x, y) и вниз на drop, низ оседает. Листья летят."""
+    """Коса прорубает стену по диагонали: верх валится в сторону fall_to
+    (x, y — куда и на сколько м) и пропадает, низ оседает. Летят листья."""
+    from mathutils import Quaternion
     p0, p1, z0, z1 = wall["wall"]
     L = math.dist(p0, p1)
     H = z1 - z0
 
     def cut_h(s):                       # высота разреза над z0 на отметке s
-        return H * 0.25 + slope * (L - s) * 0.6
+        return H * 0.3 + slope * (L - s) * 0.5
 
     top = _wall_mesh(wall.name + "_top", p0, p1, z0, z1, keep=lambda s, h: h > cut_h(s),
                      seed=seed + 1)
@@ -305,47 +304,58 @@ def vine_cut(wall, frame, *, fall_to=(0.0, 0.0), drop=4.0, slope=0.55, camera=No
     for ob in (top, low):
         S5.key_visible(ob, bpy.context.scene.frame_start, False)
         S5.key_visible(ob, frame, True)
-    # верх: соскальзывает вдоль разреза, валится и падает
-    mid = Vector(((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, z0))
+    u = Vector((p1[0] - p0[0], p1[1] - p0[1], 0.0)).normalized()
+    side = Vector((u.y, -u.x, 0.0))
+    sgn = 1.0 if side.dot(Vector((*fall_to, 0.0))) >= 0 else -1.0
+    hz = z0 + cut_h(L / 2)
+    mid = Vector(((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, hz))
     piv = bpy.data.objects.new(wall.name + "_piv", None)
     bpy.context.scene.collection.objects.link(piv)
+    piv.rotation_mode = "QUATERNION"
     piv.location = mid
     top.parent = piv
     top.matrix_parent_inverse = Matrix.Translation(-mid)
-    u = Vector((p1[0] - p0[0], p1[1] - p0[1], 0.0)).normalized()
-    n = 18
+    n = 16
     for k in range(n + 1):
         t = k / n
-        piv.location = mid + Vector((fall_to[0] * t, fall_to[1] * t, 0.0)) \
-            + u * (0.35 * min(1.0, t * 3)) + Vector((0, 0, -drop * t * t))
-        piv.rotation_euler = (math.radians(70 * t * t) * (1 if fall_to[0] >= 0 else -1),
-                              math.radians(25 * t), 0.0)
+        piv.location = mid + Vector((fall_to[0] * t, fall_to[1] * t, -drop * t * t)) \
+            + u * (0.3 * min(1.0, t * 3))
+        piv.rotation_quaternion = Quaternion(u, sgn * math.radians(85.0) * t * t)
         piv.keyframe_insert("location", frame=frame + k)
-        piv.keyframe_insert("rotation_euler", frame=frame + k)
-    S5.key_visible(top, frame + n, False)
+        piv.keyframe_insert("rotation_quaternion", frame=frame + k)
+    S5.key_visible(top, frame + n + 2, False)
     # низ: оседает к полу
+    base = Vector((mid.x, mid.y, z0))
     low_piv = bpy.data.objects.new(wall.name + "_lowpiv", None)
     bpy.context.scene.collection.objects.link(low_piv)
-    low_piv.location = mid
+    low_piv.location = base
     low.parent = low_piv
-    low.matrix_parent_inverse = Matrix.Translation(-mid)
+    low.matrix_parent_inverse = Matrix.Translation(-base)
     low_piv.keyframe_insert("scale", frame=frame + 2)
-    low_piv.scale = (1.0, 1.0, 0.15)
-    low_piv.keyframe_insert("scale", frame=frame + 16)
-    # листья
-    c = (mid.x, mid.y, z0 + H * 0.55)
+    low_piv.scale = (1.0, 1.0, 0.1)
+    low_piv.keyframe_insert("scale", frame=frame + 18)
+    S5.key_visible(low, frame + 19, False)
+    # листья и ошмётки лоз
+    c = (mid.x, mid.y, hz)
     debris.blast(wall.name + "_leaves", c, frame, textures=("azalea_leaves", "moss_block"),
-                 count=26, speed=(1.5, 4.0), up=0.4, size=(0.05, 0.12), life=2.0, seed=seed,
-                 floor=z0 - 6.0)
+                 count=30, speed=(1.5, 4.5), up=0.4, size=(0.05, 0.12), life=2.0, seed=seed,
+                 floor=z0 + 1.4)
     sfx.at(frame, "dig/grass2", pos=c, vol=1.0, pitch=0.7)
     sfx.at(frame + 1, "dig/grass4", pos=c, vol=0.9, pitch=0.9)
+    sfx.at(frame + n, "dig/grass1", pos=c, vol=0.8, pitch=0.6)
     return top, low
 
 
-def stair_wall(f_grow, Z, dur=18, *, name="VineWall", seed=0):
-    """Стена лоз поперёк лестницы над ступенью 38 (поперёк винта, r 4…6,2)."""
-    a, b = polar(WALL_A, 3.9), polar(WALL_A, 6.25)
-    return vine_wall(name, a, b, Z + 38.95, Z + 45.5, f_grow, dur, seed=seed)
+# стена поперёк северо-восточной части комнаты: отрезает лестницу и выход с неё
+WALL_P0 = polar(105.0, 6.05)
+WALL_P1 = polar(-25.0, 6.05)
+WALL_N = (math.cos(math.radians(40.0)), math.sin(math.radians(40.0)))    # от середины к лестнице
+
+
+def stair_wall(f_grow, Z, dur=30, *, name="VineWall", seed=0):
+    """Стена лоз по хорде от северной стены до восточной (r 2,5 от середины):
+    закрывает проём лестницы и выход с неё (Z+39,5 … потолок)."""
+    return vine_wall(name, WALL_P0, WALL_P1, Z + 39.5, Z + 48.0, f_grow, dur, seed=seed)
 
 
 # ------------------------------------------------------------------ стекло

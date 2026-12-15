@@ -146,8 +146,9 @@ def build():
     ], shake=0.012, seed=560)
     camB = S5.camera("CamB", 30)
     S5.look.camera_move(camB, [
-        (T_CUT_B, (6.2, WALL_Y + 1.2, Z + 1.7), (-2.0, WALL_Y - 0.6, Z + 1.1), 30),
-        (T_CUT_C - 1, (6.0, WALL_Y + 1.0, Z + 1.75), (-2.0, WALL_Y - 0.8, Z + 1.0), 33),
+        # с западного края строя, чуть сверху: щиты в профиль, орда — справа
+        (T_CUT_B, (-5.4, -27.0, Z + 2.2), (1.0, -28.6, Z + 1.1), 28),
+        (T_CUT_C - 1, (-5.3, -27.1, Z + 2.15), (1.2, -28.9, Z + 1.0), 30),
     ], shake=0.015, seed=561)
     camC = S5.camera("CamC", 24)
     S5.look.camera_move(camC, [
