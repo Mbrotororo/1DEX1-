@@ -103,6 +103,8 @@ def build():
     c.life(1, F1, seed=82, amount=0.6)
     # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
     fidget.crowd(cast["knights"], F0, F1, seed=80)
+    # 1DEX1 до броска деревяшки: топор в руке меняет положение
+    fidget.weapon_idle(a, fidget.held(a), F0, F1, seed=81)
     for x in cast["knights"] + [a, g, c]:
         x.finish()
 

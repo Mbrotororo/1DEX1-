@@ -164,6 +164,7 @@ def hold(ch, ob, side="R", *, tilt=None, twist=0.0, offset=(0.0, 0.0, 0.0), mirr
     ob.parent_bone = bone
     bpy.context.view_layer.update()
     ob.matrix_world = want
+    ob["grip_tilt"] = float(tilt)          # fidget: те же положения для меча и топора
     return ob
 
 

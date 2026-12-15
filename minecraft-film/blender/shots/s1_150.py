@@ -43,7 +43,7 @@ CARRY = {"arm_up.L": (-40, 0, 8), "arm_lo.L": (-50, 0, 0),
 SNIFF = {"head": (-16, 0, 0), "chest": (-6, 0, 0),
          "arm_up.R": (-10, 0, -6), "arm_lo.R": (-30, 0, 0)}
 # отбивает окорок о стол
-BEAT_UP = {"arm_up.R": (-150, 0, -10), "arm_lo.R": (-40, 0, 0), "chest": (-4, 0, 0),
+BEAT_UP = {"arm_up.R": (-150, 0, 16), "arm_lo.R": (-40, 0, 0), "chest": (-4, 0, 0),
            "arm_up.L": (-40, 0, 10), "arm_lo.L": (-30, 0, 0), "head": (14, 0, 0)}
 BEAT_DN = {"arm_up.R": (-62, 0, -6), "arm_lo.R": (-24, 0, 0), "chest": (18, 0, 0),
            "arm_up.L": (-44, 0, 10), "arm_lo.L": (-28, 0, 0), "head": (22, 0, 0)}
@@ -169,9 +169,9 @@ def build():
     # крупный: очки сползают, брови съезжаются, трясёт окороком
     T_SLIDE = T_D + 8
     c.face(T_SLIDE + 6, brows="angry", mouth=0.0)
-    shake_up = {"arm_up.R": (-160, 0, -18), "arm_lo.R": (-30, 0, 0), "head": (-3, 0, 0),
+    shake_up = {"arm_up.R": (-160, 0, 18), "arm_lo.R": (-30, 0, 0), "head": (-3, 0, 0),
                 "arm_up.L": (-20, 0, 10), "arm_lo.L": (-40, 0, 0)}
-    shake_dn = dict(shake_up, **{"arm_up.R": (-138, 0, -12), "arm_lo.R": (-65, 0, 0)})
+    shake_dn = dict(shake_up, **{"arm_up.R": (-138, 0, 12), "arm_lo.R": (-65, 0, 0)})
     c.pose(T_SLIDE + 14, shake_dn, easing="EASE_OUT")
     fs = T_SLIDE + 18
     k = 0

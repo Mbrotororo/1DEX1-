@@ -38,17 +38,19 @@ MOVES = {
         (0.80, {"arm_up.R": (-26, 0, 12), "arm_lo.R": (-56, 0, 0), "head": (5, -8, 0)}, 48, None, 0),
     ]),
     # крутануть в кисти два раза: рука чуть в сторону, топор вращается сбоку от неё
+    # (в 20 см наружу от кулака: клинок крутится в плоскости руки и иначе
+    # проходит сквозь плечо)
     "twirl": (36, [
-        (0.14, {"arm_up.R": (-26, 0, -12), "arm_lo.R": (-30, 0, 0)}, 0, (0, 0.08, 0.04), None),
-        (0.22, {"arm_up.R": (-28, 0, -12), "arm_lo.R": (-34, 0, 0)}, 90, (0, 0.15, 0.06), None),
-        (0.30, {}, 180, (0, 0.15, 0.06), None),
-        (0.38, {}, 270, (0, 0.15, 0.06), None),
-        (0.46, {"arm_lo.R": (-28, 0, 0)}, 360, (0, 0.15, 0.06), None),
-        (0.54, {}, 450, (0, 0.15, 0.06), None),
-        (0.62, {}, 540, (0, 0.15, 0.06), None),
-        (0.70, {}, 630, (0, 0.15, 0.06), None),
-        (0.80, {"arm_up.R": (-22, 0, -10), "arm_lo.R": (-28, 0, 0)}, 720, (0, 0.12, 0.04), None),
-        (0.90, {"arm_up.R": (-12, 0, -8), "arm_lo.R": (-16, 0, 0)}, 720, (0, 0.06, 0.02), None),
+        (0.14, {"arm_up.R": (-26, 0, -12), "arm_lo.R": (-30, 0, 0)}, 0, (0, 0.11, 0.04), None),
+        (0.22, {"arm_up.R": (-28, 0, -12), "arm_lo.R": (-34, 0, 0)}, 90, (0, 0.20, 0.06), None),
+        (0.30, {}, 180, (0, 0.20, 0.06), None),
+        (0.38, {}, 270, (0, 0.20, 0.06), None),
+        (0.46, {"arm_lo.R": (-28, 0, 0)}, 360, (0, 0.20, 0.06), None),
+        (0.54, {}, 450, (0, 0.20, 0.06), None),
+        (0.62, {}, 540, (0, 0.20, 0.06), None),
+        (0.70, {}, 630, (0, 0.20, 0.06), None),
+        (0.80, {"arm_up.R": (-22, 0, -10), "arm_lo.R": (-28, 0, 0)}, 720, (0, 0.16, 0.04), None),
+        (0.90, {"arm_up.R": (-12, 0, -8), "arm_lo.R": (-16, 0, 0)}, 720, (0, 0.08, 0.02), None),
     ]),
     # подбросить и поймать (два оборота в воздухе) — вверх и чуть вперёд, голова следит
     "toss": (40, [
@@ -100,6 +102,39 @@ DEFAULT = {"axe": ("inspect", "twirl", "toss", "swish"),
            "spear": ("inspect", "twirl"),
            "trident": ("inspect", "twirl")}
 
+# ---------------------------------------------------------------------------
+# Положения ношения: оружие не висит всё время в одном хвате — персонаж то
+# опускает его остриём к земле, то держит опущенным вперёд, то поднимает
+# клинок перед собой и смотрит на него, то выставляет вперёд. Положение
+# держится долго (с лёгким покачиванием кисти), вход и выход — плавные.
+# Рука оружия — абсолютные углы (подобраны перебором поз и хвата по хитбоксам:
+# у рыцаря в железной броне и у 1DEX1, с мечом, топором и деревянным мечом
+# у каждого положения свободно больше ±40° хвата — клинок не входит ни в
+# голову, ни в руку, ни в ноги); прочие кости — прибавка к позе шота.
+# Хват — для наклона 15° (меч); у предметов с другим наклоном поправляется.
+# (кости руки оружия, хват°, прибавки, взгляд глаз)
+# ---------------------------------------------------------------------------
+
+CARRIES = {
+    # остриём к земле, кончик у самой земли, рука свободно опущена
+    "rest_down": ({"arm_up.R": (-12, 0, -18), "arm_lo.R": (-6, 0, 0)}, 104,
+                  {"chest": (2, 0, 0), "head": (5, 0, 0)}, None),
+    # опущен вперёд, остриё смотрит в землю перед собой
+    "low": ({"arm_up.R": (-10, 0, -16), "arm_lo.R": (-6, 0, 0)}, 66,
+            {"head": (3, -4, 0)}, None),
+    # клинок вверх перед плечом, взгляд на лезвие
+    "upright": ({"arm_up.R": (-50, 0, -8), "arm_lo.R": (-30, 0, 0)}, 38,
+                {"head": (-8, -14, 0)}, -1),
+    # выставил вперёд, будто целится
+    "point": ({"arm_up.R": (-50, 0, -8), "arm_lo.R": (-6, 0, 0)}, 62,
+              {"chest": (0, -6, 0), "head": (-2, -4, 0)}, None),
+}
+
+DEFAULT_CARRY = {"axe": ("rest_down", "low", "upright", "point"),
+                 "sword": ("rest_down", "low", "upright", "point")}
+# строй рыцарей: спокойные положения, без «целится»
+CROWD_CARRY = ("rest_down", "low", "upright")
+
 ARM_BONES = ("arm_up.R", "arm_lo.R", "arm_up.L", "arm_lo.L")
 
 # поправка хвата (°) для «спокойных» ключей по типу предмета (подобрано
@@ -125,6 +160,10 @@ def _mirror(bone, d):
 
 def _moves_for(ob):
     return DEFAULT.get(_kind(ob), DEFAULT["sword"])
+
+
+def _carries_for(ob):
+    return DEFAULT_CARRY.get(_kind(ob), ())
 
 
 # ---------------------------------------------------------------------------
@@ -187,44 +226,58 @@ def _still(a, s, e):
 # Главное
 # ---------------------------------------------------------------------------
 
-def weapon_idle(a, ob, f0, f1, *, side="R", seed=0, moves=None, gap=(40, 130), amount=1.0,
-                first=(8, 40), log=True):
-    """Расставить живые движения с оружием ob (в руке side) между f0 и f1.
-    moves — имена из MOVES (по умолчанию — по типу предмета), gap — пауза между
-    движениями (кадры), amount — сила (0,5 — сдержанно, для строя рыцарей).
-    Возвращает список (движение, начало, конец)."""
+def weapon_idle(a, ob, f0, f1, *, side="R", seed=0, moves=None, carries=None, gap=(8, 34),
+                amount=1.0, first=(6, 30), hold=(50, 130), log=True):
+    """Оживить оружие ob (в руке side) между f0 и f1: положения ношения
+    (CARRIES, держатся hold кадров) чередуются с движениями (MOVES: осмотреть,
+    крутануть, подбросить...), между ними — короткая пауза gap в исходном хвате.
+    moves / carries — имена (по умолчанию — по типу предмета; carries=() —
+    только движения), amount — сила движений (0,5 — сдержанно).
+    Возвращает список (имя, начало, конец)."""
     if ob is None:
         return []
     rnd = random.Random(seed)
     names = list(moves or _moves_for(ob))
-    other = "L" if side == "R" else "R"
+    cnames = list(_carries_for(ob) if carries is None else carries)
     done = []
     f = f0 + rnd.randint(*first)
-    last = None
+    last, last_kind = None, None
     while f < f1 - 20:
-        cand = [m for m in names if m != last] or names
-        rnd.shuffle(cand)
+        mv = [("move", m) for m in names if m != last]
+        cr = [("carry", c) for c in cnames if c != last]
+        rnd.shuffle(mv)
+        rnd.shuffle(cr)
+        # чередовать: после положения — движение, после движения — положение
+        cand = (mv + cr) if last_kind == "carry" else (cr + mv)
         placed = False
-        for name in cand:
-            dur, keys = MOVES[name]
-            dur = int(dur * rnd.uniform(0.9, 1.15))
+        for kind, name in cand:
+            if kind == "move":
+                dur, keys = MOVES[name]
+                dur = int(dur * rnd.uniform(0.9, 1.15))
+                bones = {(_mirror(b, (0, 0, 0))[0] if side == "L" else b)
+                         for _t, d, *_r in keys for b in d}
+            else:
+                dur = min(rnd.randint(*hold), f1 - 2 - f)
+                if dur < 40:
+                    continue
+                arm, _ang, extra, _eyes = CARRIES[name]
+                bones = {(_mirror(b, (0, 0, 0))[0] if side == "L" else b)
+                         for b in list(arm) + list(extra)}
             s, e = f, f + dur
             if e > f1 - 2:
                 continue
-            bones = set()
-            for _t, d, *_r in keys:
-                for b in d:
-                    b2 = _mirror(b, (0, 0, 0))[0] if side == "L" else b
-                    bones.add(b2)
             if not _still(a, s, e):
                 continue
             if any(_keys_inside(a, b, s, e) for b in bones):
                 continue
             if name == "pluck" and side != "L":
                 continue              # лук держат в левой
-            _apply(a, ob, name, s, e, keys, side, amount, rnd)
+            if kind == "move":
+                _apply(a, ob, name, s, e, keys, side, amount, rnd)
+            else:
+                _apply_carry(a, ob, name, s, e, side, rnd)
             done.append((name, s, e))
-            last = name
+            last, last_kind = name, kind
             f = e + rnd.randint(*gap)
             placed = True
             break
@@ -233,6 +286,62 @@ def weapon_idle(a, ob, f0, f1, *, side="R", seed=0, moves=None, gap=(40, 130), a
     if log:
         print(f"[fidget] {ob.name}: " + ", ".join(f"{n} {s}-{e}" for n, s, e in done), flush=True)
     return done
+
+
+def _apply_carry(a, ob, name, s, e, side, rnd):
+    """Положение ношения на окне s..e: вход, долгое удержание с лёгким
+    покачиванием кисти и хвата, выход в исходный хват."""
+    arm, ang, extra, eyes = CARRIES[name]
+    ang = ang + (float(ob.get("grip_tilt", 15.0)) - 15.0)
+    dur = e - s
+    t_in = min(14, max(9, dur // 6))
+    t_out = min(14, max(9, dur // 6))
+    tgt = {}
+    for b0, v in arm.items():
+        b, v = _mirror(b0, v) if side == "L" else (b0, v)
+        tgt[b] = ("abs", v)
+    for b0, v in extra.items():
+        b, v = _mirror(b0, v) if side == "L" else (b0, v)
+        tgt[b] = ("add", v)
+    tgt = {b: v for b, v in tgt.items() if b in a.bones}
+    v_s = {b: _val(a, b, s) for b in tgt}
+    v_e = {b: _val(a, b, e) for b in tgt}
+
+    def at(b, fr, jit=(0.0, 0.0, 0.0)):
+        mode, v = tgt[b]
+        u = (fr - s) / dur
+        base = tuple(v_s[b][i] + (v_e[b][i] - v_s[b][i]) * u for i in range(3))
+        val = v if mode == "abs" else tuple(base[i] + v[i] for i in range(3))
+        return tuple(val[i] + jit[i] for i in range(3))
+
+    for b in tgt:
+        a.bone_rot(b, s, v_s[b])
+        a.bone_rot(b, e, v_e[b])
+    _key_item(ob, s, 0.0)
+    # вход
+    f_in, f_out = s + t_in, e - t_out
+    for b in tgt:
+        a.bone_rot(b, f_in, at(b, f_in), easing="EASE_IN_OUT")
+    _key_item(ob, f_in, ang)
+    if eyes is not None and hasattr(a, "look"):
+        a.look(f_in, eyes if side == "R" else -eyes)
+    # удержание: каждые ~22–34 кадра чуть меняет руку и хват (живая кисть)
+    fr = f_in + rnd.randint(22, 34)
+    while fr < f_out - 12:
+        for b in tgt:
+            mode, _v = tgt[b]
+            amp = 3.0 if b.startswith("arm_") else 4.0
+            jit = (rnd.uniform(-amp, amp), 0.0, rnd.uniform(-amp, amp) * 0.6)
+            a.bone_rot(b, fr, at(b, fr, jit), easing="EASE_IN_OUT")
+        _key_item(ob, fr, ang + rnd.uniform(-7.0, 7.0))
+        fr += rnd.randint(22, 34)
+    for b in tgt:
+        a.bone_rot(b, f_out, at(b, f_out), easing="EASE_IN_OUT")
+    _key_item(ob, f_out, ang)
+    # выход
+    _key_item(ob, e, 0.0)
+    if eyes is not None and hasattr(a, "look"):
+        a.look(f_out, 0)
 
 
 def _apply(a, ob, name, s, e, keys, side, amount, rnd):
@@ -287,7 +396,9 @@ def _apply(a, ob, name, s, e, keys, side, amount, rnd):
             loc = None
             if lift is not None and basis is not None:
                 lu, lo_, lf = lift if isinstance(lift, tuple) else (lift, 0.0, 0.0)
-                loc = base_loc + (basis[0] * lu + basis[1] * lo_ + basis[2] * lf) * amount
+                # вбок — не ослаблять: клинок крутится в плоскости руки и
+                # должен пройти снаружи плеча, а не сквозь него
+                loc = base_loc + (basis[0] * lu + basis[2] * lf) * amount + basis[1] * lo_
             _key_item(ob, fr, q_ang, loc)
         if eyes is not None and hasattr(a, "look"):
             a.look(fr, eyes if side == "R" else -eyes)
@@ -320,7 +431,8 @@ def held(a, side="R"):
     return None
 
 
-def crowd(anims, f0, f1, *, seed=0, amount=0.6, gap=(90, 220), moves=None, side="R"):
+def crowd(anims, f0, f1, *, seed=0, amount=0.6, gap=(30, 90), moves=None, side="R",
+          carries=CROWD_CARRY, hold=(70, 180)):
     """Массовка (рыцари в строю, стража): редкие сдержанные движения оружием,
     у каждого — своё время. Вызывать до finish()."""
     out = {}
@@ -330,9 +442,10 @@ def crowd(anims, f0, f1, *, seed=0, amount=0.6, gap=(90, 220), moves=None, side=
         ob = held(a, side)
         if ob is None:
             continue
-        if len(anims) > 2 and rnd.random() < 0.35:
+        if len(anims) > 2 and rnd.random() < 0.2:
             continue                      # не все сразу: часть строя стоит смирно
         first = (10 + rnd.randint(0, span // 2), 10 + span)
         out[ob.name] = weapon_idle(a, ob, f0, f1, side=side, seed=seed * 101 + i * 7,
-                                   moves=moves, gap=gap, amount=amount, first=first)
+                                   moves=moves, gap=gap, amount=amount, first=first,
+                                   carries=carries, hold=hold)
     return out

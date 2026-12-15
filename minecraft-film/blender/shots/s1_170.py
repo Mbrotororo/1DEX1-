@@ -39,7 +39,7 @@ STAND = (27.5, -33.75)               # на дорожке стены, фона�
 CHEF_STUCK = (34.5, 9.62)            # как в s1_160
 
 HOLD_PIE = {"arm_up.R": (-50, 0, 10), "arm_lo.R": (-70, 0, 0)}
-TOAST = {"arm_up.R": (-166, 0, -30), "arm_lo.R": (-6, 0, 0),
+TOAST = {"arm_up.R": (-166, 0, 18), "arm_lo.R": (-6, 0, 0),
          "arm_up.L": (-14, 0, 26), "arm_lo.L": (-20, 0, 0),
          "chest": (-6, 0, 0), "head": (12, 0, 0)}
 EAT = {"arm_up.R": (-44, 0, 22), "arm_lo.R": (-96, 0, 0), "head": (2, 0, 0),
@@ -206,8 +206,8 @@ def build():
     while fr <= F1:
         up = k % 2 == 0
         c.pose(fr, {"head": (-62, 0, 10 if up else -10),
-                    "arm_up.R": (-205 if up else -145, 0, -24), "arm_lo.R": (-40, 0, 0),
-                    "arm_up.L": (-150 if up else -185, 0, 24), "arm_lo.L": (-30, 0, 0),
+                    "arm_up.R": (-205 if up else -145, 0, 22), "arm_lo.R": (-40, 0, 0),
+                    "arm_up.L": (-150 if up else -185, 0, -22), "arm_lo.L": (-30, 0, 0),
                     "leg_up.R": (30 if up else -28, 0, 0), "leg_lo.R": (40, 0, 0),
                     "leg_up.L": (-28 if up else 30, 0, 0), "leg_lo.L": (40, 0, 0)})
         c.tilt(fr, x=84 + (3 if up else -2))

@@ -37,8 +37,8 @@ CHEF_WIN = (34.5, 10.25)               # разбег к окну
 CHEF_STUCK = (34.5, 9.62)              # ступни, когда лёг животом на подоконник
 
 # нырок: руки вперёд; застрял: голова вверх, руки машут
-DIVE = {"arm_up.R": (-170, 0, -8), "arm_lo.R": (-10, 0, 0),
-        "arm_up.L": (-170, 0, 8), "arm_lo.L": (-10, 0, 0), "head": (-40, 0, 0)}
+DIVE = {"arm_up.R": (-170, 0, 10), "arm_lo.R": (-10, 0, 0),
+        "arm_up.L": (-170, 0, -10), "arm_lo.L": (-10, 0, 0), "head": (-40, 0, 0)}
 SLIDE = {"chest": (-22, 0, 0), "head": (30, 0, 0),
          "leg_up.R": (-82, 0, 0), "leg_lo.R": (8, 0, 0),
          "leg_up.L": (-70, 0, 0), "leg_lo.L": (34, 0, 0),
@@ -184,7 +184,7 @@ def build():
     c.place(F0, (*CHEF0, Z), turn=anim.Anim.heading(34.5 - 30.6, 8.0 - 13.3))
     c.face(F0, brows="angry", mouth=0.8)
     f = c.walk(F0, [(*CHEF0, Z), (*CHEF_WIN, Z)], speed=6.0, ease=0.15, turn_rate=720,
-               override={"arm_up.R": (-150, 0, -14), "arm_lo.R": (-40, 0, 0)})
+               override={"arm_up.R": (-150, 0, 16), "arm_lo.R": (-40, 0, 0)})
     c.place(f, turn=0)
     T_DIVE = f + 1
     c.pose(T_DIVE, "crouch", extra={"arm_up.R": (-60, 0, -10), "arm_up.L": (-60, 0, 10)})
@@ -207,8 +207,8 @@ def build():
     while fr <= F1:
         up = k % 2 == 0
         c.pose(fr, {"head": (-62, 0, 8 if up else -8),
-                    "arm_up.R": (-200 if up else -150, 0, -20), "arm_lo.R": (-40, 0, 0),
-                    "arm_up.L": (-150 if up else -185, 0, 24), "arm_lo.L": (-30, 0, 0),
+                    "arm_up.R": (-200 if up else -150, 0, 20), "arm_lo.R": (-40, 0, 0),
+                    "arm_up.L": (-150 if up else -185, 0, -20), "arm_lo.L": (-30, 0, 0),
                     "leg_up.R": (30 if up else -28, 0, 0), "leg_lo.R": (40, 0, 0),
                     "leg_up.L": (-28 if up else 30, 0, 0), "leg_lo.L": (40, 0, 0)})
         c.tilt(fr, x=84 + (3 if up else -2))

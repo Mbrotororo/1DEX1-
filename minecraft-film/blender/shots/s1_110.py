@@ -165,6 +165,8 @@ def build():
     g.life(1, F1, seed=113, amount=0.3, blinks=False)
     # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
     fidget.crowd(knights, F0, F1, seed=110)
+    # 1DEX1 с деревянным мечом (виден с t_take): в паузах меняет положение меча
+    fidget.weapon_idle(a, held, t_take + 34, F1, seed=113)
     for x in knights + [a, g, c]:
         x.finish()
 
