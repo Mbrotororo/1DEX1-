@@ -5,7 +5,7 @@
 рубящее движение, как топором, и оглядывается: никто не видел?
 """
 
-from mcfilm import anim, character, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, world
 from shots.s1_110 import DEX_AT
 
 F0, F1 = 1, 120
@@ -23,7 +23,7 @@ def build():
 
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     axe = items.build("diamond_axe", obj_name="Axe_back")
-    items.attach(axe, dex.rig, "chest", loc=(-0.15, 0.17, 0.74), rot=(90, 0, 0))
+    items.on_back(dex, axe, "axe")
     items.hold(dex, items.build("wooden_sword", obj_name="WoodSword_held"), "R")
     a = anim.Anim(dex)
     right = {"arm_up.R": (-36, 0, -4), "arm_lo.R": (-66, 0, 0),
@@ -54,6 +54,8 @@ def build():
     a.life(1, F1, seed=120, amount=0.35, blinks=False)
     c = cast["commander"]
     c.place(1, (-6.6, -6.0, Z), turn=180)
+    # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
+    fidget.crowd(cast["knights"], F0, F1, seed=120)
     for x in cast["knights"] + [a, g, c]:
         x.finish()
 

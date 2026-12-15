@@ -35,7 +35,7 @@ TIRED = {"chest": (16, 0, 0), "head": (-2, 0, 0)}
 def _stair_cam(u, Z, r=5.0, h=1.5):
     a = math.radians(castle.KEEP_STAIR_A0 + (u + 0.5) * castle.KEEP_STEP_DEG)
     return (sets.ROOM_C[0] + r * math.cos(a), sets.ROOM_C[1] + r * math.sin(a),
-            Z + u + 0.75 + h)
+            Z + math.floor(u + 0.5) + 1 + h)            # над верхом ступени
 
 
 def build():
@@ -48,7 +48,7 @@ def build():
 
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     axe = items.build("diamond_axe", obj_name="Axe_back")
-    items.attach(axe, dex.rig, "chest", loc=(-0.02, 0.17, 0.98), rot=(90, -40, 0))
+    items.on_back(dex, axe, "axe")
     lan = props3d.lantern("Lantern")
     props3d.hold_lantern(dex, lan, "L")
     props3d.lantern_sway(lan, F0, F1 + 10, amp=8.0, period=24, seed=5)
@@ -56,20 +56,25 @@ def build():
     a = anim.Anim(dex)
 
     # --- A: входит и поднимается по первым ступеням ---
-    start = (0.5, 13.4, Z)
-    pts = [start, (0.5, 16.4, Z)] + sets.keep_stair_points(0.0, 2.6, Z)
+    # ступени — целые блоки: сразу за дверью ступень 0 (её край на y = 16),
+    # он доходит до неё, запрыгивает и дальше: по ступени идёт, на следующую прыгает
+    start = (0.5, 14.0, Z)                          # в проёме двери (стена y 14..15)
     a.place(F0, start, turn=180)
     a.face(F0, brows=0, mouth=0.0)
-    f = a.walk(F0, pts, speed=2.3, ease=0.2, turn_rate=360, extra=CLIMB, override=ARM)
+    f = a.walk(F0, [start, (0.5, 15.52, Z)], speed=2.3, ease=0.2, turn_rate=360,
+               extra=CLIMB, override=ARM)
+    f = a.hop_to(f, (0.5, 16.62, Z + 1.0), height=0.22, n_air=7, crouch=2, extra=CLIMB,
+                 override=ARM)
+    f = sets.keep_climb(a, f, -0.2, 1.0, Z, speed=2.3, extra=CLIMB, override=ARM)
     T_A_END = f
+    assert T_A_END <= T_CUT, f"s2_020: часть A кончается на {T_A_END} > склейки {T_CUT}"
     # --- B: высоко, ступени 30..32, отдых, 32..35,5 ---
-    up = sets.keep_stair_points(30.6, 32.0, Z)
-    up2 = sets.keep_stair_points(32.0, 35.5, Z)
+    p0, p1 = sets.keep_point(30.6, Z), sets.keep_point(30.9, Z)
     a.face(T_CUT, mouth=0.35, brows="sad")
-    hb = anim.Anim.heading(up[1][0] - up[0][0], up[1][1] - up[0][1])
+    hb = anim.Anim.heading(p1[0] - p0[0], p1[1] - p0[1])
     a._turn = a._turn + ((hb - a._turn + 180.0) % 360.0 - 180.0)
-    a.place(T_CUT, up[0], turn=a._turn, interp="LINEAR")
-    f = a.walk(T_CUT, up, speed=1.8, ease=0.25, turn_rate=360, extra=TIRED, override=ARM)
+    a.place(T_CUT, p0, turn=a._turn, interp="LINEAR")
+    f = sets.keep_climb(a, T_CUT, 30.6, 32.0, Z, speed=1.8, extra=TIRED, override=ARM)
     T_REST = f
     # правая рука на стену, взгляд вниз, в колодец (колодец слева)
     lean = {**ARM, "chest": (14, 0, 8), "head": (26, 30, 0),
@@ -81,7 +86,7 @@ def build():
     a.face(T_REST + 24, mouth=0.4, brows=0)
     a.pose(T_REST + 30, "idle", extra={**ARM, **TIRED, "head": (-10, 0, 0)})
     T_ON = T_REST + 30
-    f = a.walk(T_ON, up2, speed=2.0, ease=0.2, turn_rate=360, extra=TIRED, override=ARM)
+    f = sets.keep_climb(a, T_ON, 32.0, 35.5, Z, speed=2.0, extra=TIRED, override=ARM)
     a.life(F0, F1, seed=221, amount=0.6)
     a.finish()
     anim.hard_cut(a, T_CUT)
@@ -107,16 +112,16 @@ def build():
               power=700, color=(0.55, 0.62, 1.0), shadow=False)
 
     # ================= камеры =================
-    p2 = sets.keep_stair_points(2.6, 2.6, Z)[0]
+    p2 = sets.keep_point(2.6, Z)
     look.camera_move(camA, [
         # по оси двери (иначе её закрывает толща стены): он входит прямо на нас
         (F0, (0.35, 20.4, Z + 0.75), (0.5, 14.5, Z + 1.5), 20),
         (30, (0.35, 20.4, Z + 0.75), (0.8, 16.2, Z + 1.4), 20),
         (T_CUT - 1, (0.2, 20.6, Z + 0.85), (p2[0], p2[1], Z + 7.5), 18),
     ], ease="EASE_IN_OUT", shake=0.01, seed=91)
-    p30 = sets.keep_stair_points(30.6, 30.6, Z)[0]
-    p32 = sets.keep_stair_points(32.0, 32.0, Z)[0]
-    p34 = sets.keep_stair_points(34.5, 34.5, Z)[0]
+    p30 = sets.keep_point(30.6, Z)
+    p32 = sets.keep_point(32.0, Z)
+    p34 = sets.keep_point(34.5, Z)
     cB = _stair_cam(36.5, Z, r=5.1, h=1.45)
     look.camera_move(camB, [
         (T_CUT, cB, (p30[0], p30[1], p30[2] + 1.3), 26),

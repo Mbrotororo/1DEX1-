@@ -82,6 +82,9 @@ def classify(H, slope, snow_line, rng_noise):
     return cls
 
 
+BUILT = []      # (H, x0, y0, cell, объект, hole) — для проверки касаний
+
+
 def build(H, cls, *, x0=0, y0=0, cell=1, name="Terrain", collection=None, floor=None,
           hole=None):
     """H — высоты (уровень верхнего блока), cls — класс поверхности на столбец.
@@ -203,6 +206,7 @@ def build(H, cls, *, x0=0, y0=0, cell=1, name="Terrain", collection=None, floor=
     me.validate()
     me.update()
     ob = bpy.data.objects.new(name, me)
+    BUILT.append((H, x0, y0, cell, ob, hole))
     (collection or bpy.context.scene.collection).objects.link(ob)
     print(f"[terrain] {name}: {nq} граней")
     return ob

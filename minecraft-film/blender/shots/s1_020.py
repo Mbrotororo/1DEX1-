@@ -10,7 +10,7 @@
 
 import os
 
-from mcfilm import anim, character, items, look, paths, world
+from mcfilm import anim, character, fidget, items, look, paths, world
 
 F0, F1 = 1, 144
 ARMOR = {"helmet": "iron", "chest": "iron", "legs": "iron", "boots": "iron"}
@@ -72,6 +72,8 @@ def build():
     g = b.walk(126, [(25.3, -33.55, top), (24.3, -34.5, top)], speed=1.0, hold_item=True)
     b.pose(g + 4, "hold")
     b.life(1, F1, seed=22, amount=0.8)
+    # стража не стоит с мечом как статуя: осматривает, крутит
+    fidget.crowd([a, b], F0, F1, seed=20, amount=0.9, gap=(40, 110))
     for x in (a, b):
         x.finish()
 

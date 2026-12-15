@@ -32,8 +32,8 @@ DEX_UP = (0.5, 25.4)               # где 1DEX1 встал после прыж
 DEX_LANTERN_DOWN = (1.15, 25.5)    # его фонарь стоит на полу (s2_060 …)
 
 # Хранительница: на коленях, правая ладонь у яйца (не касаясь)
-KNEEL = {"leg_up.R": (-90, 0, 0), "leg_lo.R": (90, 0, 0),
-         "leg_up.L": (0, 0, 0), "leg_lo.L": (90, 0, 0), "drop": 5.6,
+KNEEL = {"leg_up.R": (-70, 0, 0), "leg_lo.R": (70, 0, 0),
+         "leg_up.L": (0, 0, 0), "leg_lo.L": (90, 0, 0), "drop": 3.95,
          "chest": (6, 0, 0), "head": (4, 0, 0),
          "arm_up.R": (-62, 0, 10), "arm_lo.R": (-26, 0, 0),
          "arm_up.L": (-14, 0, 4), "arm_lo.L": (-40, 0, 0)}
@@ -69,7 +69,7 @@ def build_room(F0, F1, *, camera=None, beats=(), aura_rate=5.0, keeper=True,
         dch = character.build("1DEX1", "skins/10_1dex1.png")
         out["tongue"] = character.tongue(dch)
         axe = items.build("diamond_axe", obj_name="Axe_back")
-        items.attach(axe, dch.rig, "chest", loc=(-0.02, 0.17, 0.98), rot=(90, -40, 0))
+        items.on_back(dch, axe, "axe")
         d = anim.Anim(dch)
         out["dex"] = d
         if dex_lantern:
@@ -85,6 +85,12 @@ def night_look(F0, F1, Z, *, moon_light=1.6, fill=1.0):
     sc.eevee.volumetric_end = 900
     look.world("night", **sets.MOON_DIR)
     look.sun("night", power=moon_light, **sets.MOON_DIR)
+    # смотрим из комнаты прямо на луну: рассеяние лунного света вперёд в дымке
+    # долины заливает окно белёсым и съедает диск луны — в дымке луна светит слабо
+    for n in ("Sun", "Sun_Rim"):
+        ob = bpy.data.objects.get(n)
+        if ob is not None:
+            ob.data.volume_factor = 0.12
     look.compositor(grade="neutral", bloom=0.8, vignette=0.42)
     return sc
 

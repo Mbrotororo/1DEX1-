@@ -79,7 +79,10 @@ def ground(x, y, seed=7):
 
 
 def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
-          fog=True, fog_density=0.045, clouds=True, banners=True):
+          fog=True, fog_density=0.045, clouds=True, banners=True, castle_on=True,
+          extra=None):
+    """castle_on=False — та же долина без замка (Легенда: древние времена);
+    extra(w) — дописать свои блоки в тот же мир до сборки меша."""
     rng = random.Random(seed)
     coll = collection or bpy.context.scene.collection
 
@@ -113,7 +116,8 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
 
     # --- замок и ели ---
     w = blocks.World()
-    castle.build_castle(w, CASTLE_Z, rng)
+    if castle_on:
+        castle.build_castle(w, CASTLE_Z, rng)
     if trees:
         placed = 0
         tries = 0
@@ -131,8 +135,10 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
                 continue
             terrain.spruce(w, x, y, int(H[j, i]) + 1, rng)
             placed += 1
+    if extra is not None:
+        extra(w)
     ob = w.build("Castle", collection=coll, frames=frames)
-    if banners:
+    if banners and castle_on:
         cloth.castle_banners(CASTLE_Z, castle.LAYOUT, frames=frames, collection=coll)
 
     # --- вода в низинах ---

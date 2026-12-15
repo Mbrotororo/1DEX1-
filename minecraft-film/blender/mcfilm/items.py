@@ -123,13 +123,23 @@ def build(name, *, thick=1.5, px=None, grip=None, collection=None, obj_name=None
     return ob
 
 
-def hold(ch, ob, side="R", *, tilt=40.0, twist=0.0, offset=(0.0, 0.0, 0.0), mirror=None):
+# наклон лезвия в кулаке по умолчанию (°): при 40° гарда меча и топорище уходят
+# вдоль предплечья в локоть (проверка ItemCheck), при этих — нет
+TILT = {"sword": 15.0, "axe": 20.0, "pickaxe": 20.0, "shovel": 20.0, "hoe": 20.0}
+
+
+def hold(ch, ob, side="R", *, tilt=None, twist=0.0, offset=(0.0, 0.0, 0.0), mirror=None):
     """Вложить предмет в руку персонажа.
 
-    tilt — угол лезвия вверх от направления «вперёд из кулака» (градусы);
+    tilt — угол лезвия вверх от направления «вперёд из кулака» (градусы;
+    по умолчанию — из TILT по типу предмета, иначе 40);
     twist — поворот вокруг рукояти; offset — сдвиг от центра кисти (px).
     В левой руке предмет зеркальный, как в игре."""
     from .character import PX
+    if tilt is None:
+        nm = ob.name.lower() + " " + " ".join(m.name for m in ob.data.materials if m)
+        # «pickaxe» раньше «axe»: иначе кирка взяла бы наклон топора по подстроке
+        tilt = next((TILT[k] for k in ("pickaxe", "sword", "axe", "shovel", "hoe") if k in nm), 40.0)
     rig = ch.rig
     bone = f"hand.{side}"
     th = np.radians(tilt)
@@ -175,6 +185,36 @@ def attach(ob, rig, bone, loc, rot=(0.0, 0.0, 0.0)):
     return ob
 
 
+# Предмет за спиной: (масштаб, угол в плоскости спины °, x, y, z) — подобрано
+# перебором (blender/tools/backfit): ни в одной позе из стресс-теста (голова
+# вверх-вниз-вбок до 75°, бег, прыжок, приседание, смех, руки вверх и назад)
+# предмет не входит ни в голову, ни в руки, ни в ноги. Топор полного размера
+# такого места на спине не имеет — поэтому за спиной он 0,75 от размера в руке.
+BACK = {
+    "axe": (0.75, 90.0, 0.15, 0.21, 0.85),
+    # лук лежит плашмя вдоль спины (плоскость спрайта = плоскость спины)
+    "bow": (0.65, 90.0, 0.0, 0.21, 0.95),
+}
+
+
+def on_back(ch, ob, kind="axe", *, spec=None):
+    """Повесить предмет на спину (кость chest) так, чтобы он не проходил сквозь
+    голову и руки ни в одной позе. Вызывать ДО ключей анимации."""
+    from mathutils import Euler
+    sc_, gamma, x, y, z = spec or BACK[kind]
+    rig = ch.rig if hasattr(ch, "rig") else ch
+    bpy.context.view_layer.update()
+    want = (rig.matrix_world @ Matrix.Translation(Vector((x, y, z))) @
+            Euler((np.radians(90.0), np.radians(-gamma), 0.0), "XYZ").to_matrix().to_4x4() @
+            Matrix.Diagonal((sc_, sc_, sc_, 1.0)))
+    ob.parent = rig
+    ob.parent_type = "BONE"
+    ob.parent_bone = "chest"
+    bpy.context.view_layer.update()
+    ob.matrix_world = want
+    return ob
+
+
 SHIELD_PX = 0.9 / 22          # щит 0,9 м в высоту (в игре от 3-го лица примерно так)
 
 
@@ -209,8 +249,11 @@ def hold_shield(ch, ob, side="L"):
     вертикально; для блока поднимите предплечье вверх (поза block)."""
     from .character import PX
     sx = 1 if side == "L" else -1
-    hand = (sx * 6 * PX, -0.0, 13 * PX)
-    return attach(ob, ch.rig, f"hand.{side}", hand, (0, 0, 0))
+    # ручка чуть снаружи и впереди кулака, пластина развёрнута на 20° внутренним
+    # краем вперёд: так щит не входит в грудь и ноги ни в одной позе
+    # (подбор dbg/shieldprobe: стойка, ходьба, блок, удар щитом, рука к солнцу)
+    hand = (sx * 9 * PX, -1.5 * PX, 13 * PX)
+    return attach(ob, ch.rig, f"hand.{side}", hand, (0, 0, sx * 20))
 
 
 def regrip(ob, frame, angle, interp="BEZIER"):

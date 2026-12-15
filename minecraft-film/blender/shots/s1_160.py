@@ -81,7 +81,7 @@ def build():
     # ================= 1DEX1 =================
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     axe = items.build("diamond_axe", obj_name="Axe_back")
-    items.attach(axe, dex.rig, "chest", loc=(-0.02, 0.17, 0.98), rot=(90, -40, 0))
+    items.on_back(dex, axe, "axe")
     bitten = os.path.join(paths.FILM, "props", "pumpkin_pie_bitten.png")
     items.hold(dex, items.build(bitten, px=0.032, grip=(8, 8), obj_name="Pie_dex_bitten"),
                "R", tilt=0)

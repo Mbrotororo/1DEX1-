@@ -77,10 +77,12 @@ def build():
     props3d.lantern_sway(props_lan, F0, F1 + 10, amp=7.0, period=24, seed=7)
 
     # ================= 1DEX1: последние ступени, на пол, топает =================
-    pts = sets.keep_stair_points(38.6, 39.6, Z) + [(*S2.ARRIVE, Z + S2.FLOOR)]
-    a.place(F0, pts[0], turn=anim.Anim.heading(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]))
+    # ступень 39 — целый блок, пол комнаты на метр выше: дошёл до края — запрыгнул
+    p0, p1 = sets.keep_point(38.6, Z), sets.keep_point(38.9, Z)
+    a.place(F0, p0, turn=anim.Anim.heading(p1[0] - p0[0], p1[1] - p0[1]))
     a.face(F0, brows=0, mouth=0.2)
-    f = a.walk(F0, pts, speed=1.7, ease=0.2, turn_rate=540, override=ARM)
+    f = sets.keep_climb(a, F0, 38.6, 39.5, Z, speed=1.7, turn_rate=540, override=ARM)
+    f = a.hop_to(f, (*S2.ARRIVE, Z + S2.FLOOR), height=0.25, override=ARM)
     south = a._turn + ((anim.Anim.heading(S2.DEX_STOP[0] - S2.ARRIVE[0],
                                            S2.DEX_STOP[1] - S2.ARRIVE[1]) - a._turn + 180)
                        % 360 - 180)

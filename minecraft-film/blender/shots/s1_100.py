@@ -9,7 +9,7 @@ B (85–144): Белый с луком на южной стене. Смотри�
 
 import bpy
 
-from mcfilm import anim, character, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, world
 
 F0, F1 = 1, 144
 CUT = 85
@@ -38,7 +38,7 @@ def build():
     # --- 1DEX1 спиной к камере, сникает ---
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     axe = items.build("diamond_axe", obj_name="Axe_back")
-    items.attach(axe, dex.rig, "chest", loc=(-0.15, 0.17, 0.74), rot=(90, 0, 0))
+    items.on_back(dex, axe, "axe")
     a = anim.Anim(dex)
     a.place(1, (*DEX, Z), turn=180)
     a.pose(1, "idle", extra={"head": (-4, 0, 0)})
@@ -74,6 +74,9 @@ def build():
     b.blink(CUT + 50)
     b.life(1, F1, seed=104, amount=0.5, blinks=False)
 
+    # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
+    fidget.crowd(knights, F0, F1, seed=100)
+    fidget.weapon_idle(b, fidget.held(b, "L"), F0, F1, side="L", seed=101)
     for x in knights + [a, g, c, b]:
         x.finish()
 

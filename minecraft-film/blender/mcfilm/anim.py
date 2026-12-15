@@ -40,6 +40,9 @@ BODY = ["cog", "hips", "chest", "head",
 # ---------------------------------------------------------------------------
 # Позы. Значение — (x, y, z) в градусах; "drop" — насколько опустить центр
 # тела (px); "lean" — наклон всего тела вокруг центра (градусы по x).
+# drop подобран замером (dbg posefloor): нижний угол ног на полу, как у
+# стоящего (−0,25 px — второй слой штанов). Ноги-коробки при сгибе почти не
+# укорачиваются: их нижние углы опускаются. Больше drop — ноги уходят в пол.
 # ---------------------------------------------------------------------------
 
 POSES = {
@@ -52,11 +55,11 @@ POSES = {
               "arm_up.R": (-38, 0, -10), "arm_lo.R": (-62, 0, 0),
               "arm_up.L": (-30, 0, 18), "arm_lo.L": (-50, 0, 0),
               "leg_up.R": (-16, 0, -4), "leg_lo.R": (24, 0, 0),
-              "leg_up.L": (12, 0, 4), "leg_lo.L": (18, 0, 0), "drop": 0.9},
+              "leg_up.L": (12, 0, 4), "leg_lo.L": (18, 0, 0), "drop": -0.25},
     "crouch": {"chest": (28.6, 0, 0), "head": (-20, 0, 0),
                "arm_up.R": (23, 0, -4), "arm_up.L": (23, 0, 4),
-               "leg_up.R": (-30, 0, 0), "leg_lo.R": (55, 0, 0),
-               "leg_up.L": (-30, 0, 0), "leg_lo.L": (55, 0, 0), "drop": 3.2},
+               "leg_up.R": (-55, 0, 0), "leg_lo.R": (85, 0, 0),
+               "leg_up.L": (-55, 0, 0), "leg_lo.L": (85, 0, 0), "drop": 2.27},
     "tuck": {"chest": (40, 0, 0), "head": (20, 0, 0),
              "arm_up.R": (-60, 0, -10), "arm_lo.R": (-80, 0, 0),
              "arm_up.L": (-60, 0, 10), "arm_lo.L": (-80, 0, 0),
@@ -79,9 +82,9 @@ POSES = {
     "finger_to_lips": {"head": (-3, 0, 0), "arm_up.R": (-58, 0, 20),
                        "arm_lo.R": (-118, 0, 0)},
     "listen": {"head": (6, 0, 12), "arm_up.R": (-60, 0, -10), "arm_lo.R": (-20, 0, 0)},
-    "kneel": {"leg_up.R": (-90, 0, 0), "leg_lo.R": (90, 0, 0),
+    "kneel": {"leg_up.R": (-70, 0, 0), "leg_lo.R": (70, 0, 0),
               "leg_up.L": (0, 0, 0), "leg_lo.L": (90, 0, 0),
-              "arm_up.R": (-20, 0, -4), "arm_lo.R": (-40, 0, 0), "drop": 5.6},
+              "arm_up.R": (-20, 0, -4), "arm_lo.R": (-40, 0, 0), "drop": 3.95},
     "sit": {"leg_up.R": (-90, 0, -4), "leg_lo.R": (85, 0, 0),
             "leg_up.L": (-90, 0, 4), "leg_lo.L": (85, 0, 0),
             "arm_up.R": (-30, 0, -6), "arm_lo.R": (-30, 0, 0),
@@ -116,13 +119,13 @@ POSES = {
                       "arm_up.R": (-58, 0, 20), "arm_lo.R": (-6, 0, 0),
                       "arm_up.L": (-58, 0, -24), "arm_lo.L": (-6, 0, 0),
                       "leg_up.R": (-28, 0, 0), "leg_lo.R": (34, 0, 0),
-                      "leg_up.L": (14, 0, 0), "leg_lo.L": (8, 0, 0), "drop": 2.0},
+                      "leg_up.L": (14, 0, 0), "leg_lo.L": (8, 0, 0), "drop": -0.2},
     # толчок щитом (щит на левой руке): плечо вперёд, рука выпрямлена
     "shield_bash": {"chest": (8, -24, 0), "head": (-4, 20, 0),
                     "arm_up.L": (-82, 0, -14), "arm_lo.L": (-6, 0, 0),
                     "arm_up.R": (-14, 0, -8), "arm_lo.R": (-40, 0, 0),
                     "leg_up.R": (16, 0, 0), "leg_lo.R": (10, 0, 0),
-                    "leg_up.L": (-30, 0, 0), "leg_lo.L": (28, 0, 0), "drop": 1.0},
+                    "leg_up.L": (-30, 0, 0), "leg_lo.L": (28, 0, 0), "drop": -0.1},
     # отброшен ударом: корпус назад, руки вперёд
     "knocked": {"chest": (-26, 0, 0), "head": (-24, 0, 0),
                 "arm_up.R": (-75, 0, -30), "arm_lo.R": (-20, 0, 0),
@@ -137,8 +140,8 @@ POSES = {
     "sit_ground": {"chest": (-12, 0, 0), "head": (6, 0, 0),
                    "arm_up.R": (28, 0, -18), "arm_lo.R": (-4, 0, 0),
                    "arm_up.L": (28, 0, 18), "arm_lo.L": (-4, 0, 0),
-                   "leg_up.R": (-86, 0, -8), "leg_lo.R": (10, 0, 0),
-                   "leg_up.L": (-80, 0, 10), "leg_lo.L": (24, 0, 0), "drop": 11.0},
+                   "leg_up.R": (-108, 0, -8), "leg_lo.R": (36, 0, 0),
+                   "leg_up.L": (-100, 0, 10), "leg_lo.L": (26, 0, 0), "drop": 9.08},
     # смеётся: корпус назад, рука на животе (тряску плечами даёт шот)
     "laugh": {"chest": (-10, 0, 0), "head": (-18, 0, 0),
               "arm_up.R": (-30, 0, 22), "arm_lo.R": (-80, 0, 0),
@@ -149,7 +152,9 @@ POSES = {
 }
 
 # крадётся на цыпочках: прибавка к walk(extra=SNEAK), скорость ~0,8
-SNEAK = {"chest": (16, 0, 0), "head": (-12, 0, 0), "drop": 1.2,
+SNEAK = {"chest": (16, 0, 0), "head": (-12, 0, 0), "drop": -0.25,
+         "leg_up.R": (-16, 0, 0), "leg_up.L": (-16, 0, 0),
+         "leg_lo.R": (26, 0, 0), "leg_lo.L": (26, 0, 0),
          "arm_up.R": (-25, 0, -18), "arm_lo.R": (-60, 0, 0),
          "arm_up.L": (-25, 0, 18), "arm_lo.L": (-60, 0, 0)}
 
@@ -171,10 +176,14 @@ SWINGS = {
                           "arm_up.L": (-150, 0, -10), "arm_lo.L": (-60, 0, 0)}),
                   (0.55, {"chest": (22, 0, 0), "head": (8, 0, 0),
                           "arm_up.R": (-70, 0, 18), "arm_lo.R": (-5, 0, 0),
-                          "arm_up.L": (-62, 0, -16), "arm_lo.L": (-8, 0, 0), "drop": 1.2}),
+                          "arm_up.L": (-62, 0, -16), "arm_lo.L": (-8, 0, 0),
+                          "leg_up.R": (-14, 0, 0), "leg_lo.R": (24, 0, 0),
+                          "leg_up.L": (-14, 0, 0), "leg_lo.L": (24, 0, 0)}),
                   (0.70, {"chest": (26, 0, 0), "head": (10, 0, 0),
                           "arm_up.R": (-48, 0, 18), "arm_lo.R": (-4, 0, 0),
-                          "arm_up.L": (-44, 0, -16), "arm_lo.L": (-6, 0, 0), "drop": 1.5}),
+                          "arm_up.L": (-44, 0, -16), "arm_lo.L": (-6, 0, 0),
+                          "leg_up.R": (-18, 0, 0), "leg_lo.R": (30, 0, 0),
+                          "leg_up.L": (-18, 0, 0), "leg_lo.L": (30, 0, 0)}),
                   (1.0, {})]),
     # горизонтальный удар справа налево
     "slash": (12, [(0.0, {}),
@@ -186,13 +195,21 @@ SWINGS = {
                            "arm_up.R": (-70, -30, 55), "arm_lo.R": (-10, 0, 0)}),
                    (1.0, {})]),
     # колющий выпад
+    # колющий выпад: локоть назад, предплечье вперёд (клинок у пояса смотрит
+    # вперёд), затем рука выстреливает вперёд — клинок продолжает руку
     "thrust": (10, [(0.0, {}),
-                    (0.35, {"chest": (-4, -20, 0), "arm_up.R": (-40, 0, -10),
-                            "arm_lo.R": (-80, 0, 0), "leg_up.R": (10, 0, 0)}),
-                    (0.55, {"chest": (16, 10, 0), "arm_up.R": (-92, 0, 6),
-                            "arm_lo.R": (0, 0, 0), "leg_up.R": (-40, 0, 0),
-                            "leg_lo.R": (30, 0, 0), "leg_up.L": (25, 0, 0), "drop": 1.5}),
+                    (0.35, {"chest": (-4, -20, 0), "arm_up.R": (40, 0, -8),
+                            "arm_lo.R": (-78, 0, 0), "leg_up.R": (10, 0, 0)}),
+                    (0.55, {"chest": (16, 10, 0), "arm_up.R": (-70, 0, 6),
+                            "arm_lo.R": (10, 0, 0), "leg_up.R": (-40, 0, 0),
+                            "leg_lo.R": (30, 0, 0), "leg_up.L": (25, 0, 0), "drop": 0.2}),
                     (1.0, {})]),
+}
+
+# желаемый поворот хвата (°, как items.regrip: + — клинок вперёд/вниз от локтя)
+# по ходу удара: (t, угол); в начале и в конце удара — 0
+SWING_GRIP = {
+    "thrust": [(0.2, 60.0), (0.35, 100.0), (0.55, 105.0), (0.8, 60.0)],
 }
 
 # ---------------------------------------------------------------------------
@@ -228,6 +245,7 @@ class Anim:
         self.eye_info = getattr(ch, "eye_info", {}) or {}
         self._turn = math.degrees(rig.rotation_euler[2])
         self._loc = tuple(rig.location)
+        self._free = []          # кадры, где ноги не прижимаем к опоре (полёт)
 
     # ---- низкий уровень ------------------------------------------------------
 
@@ -270,10 +288,129 @@ class Anim:
         for i, v in enumerate(sc):
             self.key(path, i, frame, v, interp, bone)
 
-    def finish(self):
-        """Пересчитать ручки кривых (вызвать после всех ключей)."""
+    def finish(self, ground=True):
+        """Пересчитать ручки кривых (вызвать после всех ключей).
+
+        ground=True: на каждом кадре опустить/поднять центр тела так, чтобы
+        нижний угол стоп стоял ровно на высоте place (см. ground_contact)."""
+        if ground:
+            self.ground_contact()
         for fc in self._fc.values():
             fc.update()
+
+    def free(self, f0, f1):
+        """Не прижимать ноги к опоре на кадрах f0..f1 (висит, сидит на краю,
+        ноги болтаются, полёт)."""
+        self._free.append((f0, f1))
+
+    def ground_contact(self, full_px=2.0, none_px=4.5):
+        """Ноги на опоре на каждом кадре — и в позах, и в переходах между ними.
+
+        Позы задают углы ног и drop (насколько опустить центр тела), но между
+        ключами углы и drop интерполируются по-разному: ноги-коробки укорачиваются
+        как (1 − cos угла), а drop — линейно, и посреди перехода стопы уходят в пол.
+        Здесь по кривым (без пересчёта сцены) считаем прямую кинематику ног
+        с настоящими вершинами коробок и подбираем высоту кости cog так, чтобы
+        самая низкая вершина ног была на высоте place − 0,25 px (второй слой
+        штанов, как у стоящего).
+
+        Не трогаем кадры: наклон тела больше 20° (лежит, ныряет, падает),
+        вращение cog больше 25° (сальто, кувырок), полёт прыжка и free().
+        Если нужная высота отличается от заданной позой больше чем на none_px —
+        это задумано (сидит на краю, ноги висят): плавно отпускаем от full_px."""
+        from mathutils import Euler, Matrix, Vector
+        rig, arm = self.rig, self.rig.data
+        legs = ["leg_up.R", "leg_lo.R", "leg_up.L", "leg_lo.L"]
+        chain = ["root", "cog", "hips"] + legs
+        if any(b not in arm.bones for b in chain):
+            return
+        # вершины ног в покое (пространство рига)
+        verts = {b: [] for b in legs}
+        for ob in rig.children:
+            if ob.type != "MESH" or not ob.vertex_groups:
+                continue
+            names = {g.index: g.name for g in ob.vertex_groups}
+            for v in ob.data.vertices:
+                if not v.groups:
+                    continue
+                g = max(v.groups, key=lambda g: g.weight)
+                n = names.get(g.group)
+                if n in verts:
+                    verts[n].append(ob.matrix_parent_inverse @ ob.matrix_basis @ v.co)
+        if not any(verts.values()):
+            return
+        rest = {b: arm.bones[b].matrix_local.copy() for b in chain}
+        parent = {b: (arm.bones[b].parent.name if arm.bones[b].parent else None)
+                  for b in chain}
+
+        def fc_of(path, i):
+            return self._fc.get((path, i))
+
+        cog_y = fc_of('pose.bones["cog"].location', 1)
+        frames = [kp.co[0] for fc in self._fc.values() for kp in fc.keyframe_points]
+        if not frames:
+            return
+        f0, f1 = int(math.floor(min(frames))), int(math.ceil(max(frames)))
+        if cog_y is None:
+            cog_y = self.fcurve('pose.bones["cog"].location', 1, "cog")
+            cog_y.keyframe_points.insert(f0, 0.0, options={"FAST"})
+
+        def val(path, i, f, default=0.0):
+            fc = fc_of(path, i)
+            return fc.evaluate(f) if fc is not None else default
+
+        def keys_only(fc, f):
+            mods = [m for m in fc.modifiers if not m.mute]
+            for m in mods:
+                m.mute = True
+            v = fc.evaluate(f)
+            for m in mods:
+                m.mute = False
+            return v
+
+        def free(f):
+            return any(a <= f <= b for a, b in self._free)
+
+        out = {}
+        for f in range(f0, f1 + 1):
+            total = cog_y.evaluate(f)
+            base = keys_only(cog_y, f)
+            out[f] = base
+            if free(f):
+                continue
+            tx = val("rotation_euler", 0, f, rig.rotation_euler[0])
+            ty = val("rotation_euler", 1, f, rig.rotation_euler[1])
+            if abs(tx) > R(20) or abs(ty) > R(20):
+                continue
+            if abs(val('pose.bones["cog"].rotation_euler', 0, f)) > R(25):
+                continue
+            # прямая кинематика: кость cog без опускания (loc y = 0)
+            pm = {}
+            for b in chain:
+                loc = Vector([val(f'pose.bones["{b}"].location', i, f) for i in range(3)])
+                if b == "cog":
+                    loc.y = 0.0
+                rot = Euler([val(f'pose.bones["{b}"].rotation_euler', i, f) for i in range(3)],
+                            "XYZ")
+                basis = Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
+                pr = parent[b]
+                if pr is None:
+                    pm[b] = rest[b] @ basis
+                else:
+                    pm[b] = pm[pr] @ (rest[pr].inverted() @ rest[b]) @ basis
+            tilt = Euler((tx, ty, 0.0), "XYZ").to_matrix()
+            low = min((tilt @ (pm[b] @ rest[b].inverted() @ co)).z
+                      for b in legs for co in verts[b])
+            up = (tilt @ Vector((0, 0, 1))).z        # куда двигает cog loc y
+            need = (-0.25 * PX - low) / max(up, 0.3)
+            diff = abs(need - total) / PX
+            w = 1.0 if diff <= full_px else max(0.0, (none_px - diff) / (none_px - full_px))
+            if w <= 0:
+                continue
+            out[f] = base + w * (need - total)
+        for f, v in out.items():
+            kp = cog_y.keyframe_points.insert(f, v, options={"FAST"})
+            kp.interpolation = "LINEAR"
 
     # ---- положение в мире ----------------------------------------------------
 
@@ -380,11 +517,25 @@ class Anim:
         n = max(4, round(n / speed))
         basep = dict(POSES[base]) if isinstance(base, str) else dict(base)
         last = frame
+        hold = POSES["hold"]
+        # желаемый хват предмета в правой руке по ходу удара (grip.settle):
+        # в выпаде клинок продолжает руку, а не торчит вверх
+        if kind in SWING_GRIP:
+            pref = list(self.rig.get("grip_pref_R", []))
+            for t, ang in [(0.0, 0.0)] + SWING_GRIP[kind] + [(1.0, 0.0)]:
+                pref += [float(frame + round(t * n)), float(ang)]
+            self.rig["grip_pref_R"] = pref
         for t, d in keys:
             f = frame + round(t * n)
             if f == last and t > 0:
                 f += 1
             p = _add(basep, d)
+            # руки в ударе — от стойки «hold», а не от base: удар из «guard»
+            # (рука уже поднята и согнута) иначе уводит клинок за голову
+            for b, v in d.items():
+                if b.startswith("arm_"):
+                    h = hold.get(b, (0.0, 0.0, 0.0))
+                    p[b] = tuple(h[i] + v[i] for i in range(3))
             self.pose(f, p, easing="EASE_OUT" if t > 0.3 else "EASE_IN")
             last = f
         return last
@@ -419,10 +570,46 @@ class Anim:
             self.key(path, 0, f_off + n_air, R(spin), "BEZIER", "cog")
             self.key(path, 0, f_off + n_air + 1, 0.0, "CONSTANT", "cog")
         f_land = f_off + n_air
+        self._free.append((f_off + 1, f_land - 1))
         self.pose(f_land, "crouch", reset=True)
         self.pose(f_land + 6, land_pose)
         self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
         return f_land + 6
+
+    def hop_to(self, frame, q, *, height=0.32, n_air=9, crouch=3, extra=None, override=None,
+               turn_rate=720.0):
+        """Запрыгнуть на блок (ступень) в точку q = (x, y, z ног): как автопрыжок в
+        игре. Сначала вверх, вперёд — когда ноги уже выше края: ступни
+        перелетают над ребром блока с запасом (ноги поджаты).
+        Возвращает кадр, когда он снова стоит."""
+        x0, y0, z0 = self._loc
+        x1, y1, z1 = q
+        dz = z1 - z0
+        want = self.heading(x1 - x0, y1 - y0)
+        turn = self._turn + ((want - self._turn + 180) % 360 - 180)
+        base = dict(extra or {})
+        crouch_p = {**POSES["crouch"], **base, **(override or {})}
+        self.pose(frame + crouch, crouch_p, easing="EASE_OUT")
+        f_off = frame + crouch
+        self.place(f_off, (x0, y0, z0), turn, interp="LINEAR")
+        for k in range(1, n_air + 1):
+            t = k / n_air
+            s = t * t * (3 - 2 * t)
+            z = z0 + dz * s + 4 * height * t * (1 - t)
+            u = t ** 2.2                       # вперёд — с запозданием
+            self.place(f_off + k, (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, z), turn,
+                       interp="LINEAR")
+        tuck = {"chest": (16, 0, 0), **base, **(override or {}),
+                "leg_up.R": (-62, 0, 0), "leg_lo.R": (88, 0, 0),
+                "leg_up.L": (-56, 0, 0), "leg_lo.L": (82, 0, 0)}
+        self.pose(f_off + 3, tuck, easing="EASE_OUT")
+        self.pose(f_off + n_air - 2, tuck)
+        f_land = f_off + n_air
+        self._free.append((f_off + 1, f_land - 1))
+        self.pose(f_land, crouch_p)
+        self._turn = turn
+        self._loc = (x1, y1, z1)
+        return f_land + 3
 
     def flip(self, frame, height=1.6, dist=1.5, back=False, dz=0.0):
         return self.jump(frame, height=height, dist=dist, spin=-360 if back else 360,
@@ -540,7 +727,7 @@ class Anim:
                          "arm_up.R": (-34, 0, 18), "arm_lo.R": (-60, 0, 0),
                          "arm_up.L": (-34, 0, -18), "arm_lo.L": (-60, 0, 0),
                          "leg_up.R": (-10, 0, 0), "leg_lo.R": (16, 0, 0),
-                         "leg_up.L": (-10, 0, 0), "leg_lo.L": (16, 0, 0), "drop": 0.8})
+                         "leg_up.L": (-10, 0, 0), "leg_lo.L": (16, 0, 0), "drop": 0.0})
         elif style == "slap":
             base.update({"chest": (20, 0, 0), "head": (-14, 0, 0),
                          "arm_up.R": (-26, 0, 6), "arm_lo.R": (-30, 0, 0)})

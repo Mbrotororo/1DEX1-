@@ -7,7 +7,7 @@
 1DEX1 встаёт на восточный край (x = 3.8): оттуда он и прибежал из сарая.
 """
 
-from mcfilm import anim, character, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, world
 
 F0, F1 = 1, 240
 
@@ -82,6 +82,9 @@ def build():
     c.pose(F1, "hands_on_hips", extra={"head": (8, 25, 0)})
     c.life(1, F1, seed=72, amount=0.6)
 
+    # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
+    fidget.crowd(cast["knights"], F0, F1, seed=70)
+    fidget.weapon_idle(a, fidget.held(a), F0, F1, seed=71)
     for x in cast["knights"] + [a, g, c]:
         x.finish()
 

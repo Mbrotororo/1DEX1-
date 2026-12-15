@@ -74,7 +74,7 @@ def build():
     # ================= 1DEX1 =================
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     axe = items.build("diamond_axe", obj_name="Axe_back")
-    items.attach(axe, dex.rig, "chest", loc=(-0.02, 0.17, 0.98), rot=(90, -40, 0))
+    items.on_back(dex, axe, "axe")
     lan = props3d.lantern("Lantern")
     props3d.hold_lantern(dex, lan, "L")
     a = anim.Anim(dex)

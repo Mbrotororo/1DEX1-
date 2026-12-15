@@ -112,8 +112,8 @@ def build():
     S2.night_look(F0, F1, Z)
     E = (S2.C[0], S2.C[1], Z + 42.45)
     look.camera_move(cams["A"], [
-        (F0, (2.45, 23.25, G + 1.55), E, 38),
-        (T_B - 1, (2.25, 23.15, G + 1.55), E, 44),
+        (F0, (3.6, 23.9, G + 1.65), E, 30),
+        (T_B - 1, (3.35, 23.75, G + 1.62), E, 34),
     ], ease="EASE_IN_OUT", shake=0.006, seed=151)
     D = (S2.DEX_STOP[0], S2.DEX_STOP[1], G + 1.5)
     look.camera_move(cams["B"], [

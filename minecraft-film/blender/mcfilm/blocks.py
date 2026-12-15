@@ -123,6 +123,7 @@ for n, t, tint in (("short_grass", "short_grass", GRASS), ("fern", "fern", GRASS
 # ---------------------------------------------------------------------------
 
 _FRAMES = (1, 2400)  # диапазон кадров для анимированных текстур; ставит World.build
+BUILT = []           # (World, объект) всех построенных миров — для проверки касаний
 
 
 def _tex_path(name):
@@ -465,6 +466,7 @@ class World:
                 top = 0.5 if bn == "tall_grass_bottom" else 1.0
                 _cross(mesh, (x, y, z), m["side"], sway=top)
         ob = solid.build(name, collection)
+        BUILT.append((self, ob))
         if waving.faces:
             wob = waving.build(name + "_Waving", collection)
             mod = wob.modifiers.new("Sway", "NODES")

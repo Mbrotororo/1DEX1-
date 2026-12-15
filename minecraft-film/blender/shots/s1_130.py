@@ -432,6 +432,7 @@ def build():
 
     # --- полёт топора, в пне, рывок на бегу ---
     fly = items.build("diamond_axe", obj_name="Axe_fly")
+    fly["grip_skip"] = ["1DEX1_RIG:arm_lo.R"]          # бросает и выдёргивает он сам
     _vis(axe, [(F0, T_REL), (t_g + 4, F1 + 1)])
     _vis(fly, [(T_REL, t_g + 4)])
     kf = _Keyer(fly)

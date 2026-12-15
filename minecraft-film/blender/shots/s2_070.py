@@ -186,20 +186,20 @@ def build():
     S2.night_look(F0, F1, Z)
     kh = lambda p, dz: (p[0], p[1], G + dz)              # noqa: E731
     look.camera_move(cams["A"], [
-        (F0, (-1.65, 22.75, G + 1.6), kh(S2.AT_MURAL, 1.62), 40),
-        (33, (-1.75, 22.65, G + 1.6), kh(S2.AT_MURAL, 1.62), 46),
+        (F0, (-1.2, 23.3, G + 1.65), kh(S2.AT_MURAL, 1.5), 32),
+        (33, (-1.3, 23.2, G + 1.65), kh(S2.AT_MURAL, 1.5), 36),
     ], ease="EASE_IN_OUT", shake=0.008, seed=171)
     look.camera_move(cams["B"], [
-        (34, (1.4, 26.7, G + 2.1), (0.3, 19.5, G + 0.9), 22),
-        (T_W2 + 19, (1.3, 26.5, G + 2.05), (0.2, 19.5, G + 0.95), 23),
+        (34, (1.2, 26.9, G + 2.9), (0.3, 19.5, G + 0.8), 22),
+        (T_W2 + 19, (1.1, 26.75, G + 2.85), (0.2, 19.5, G + 0.85), 23),
     ], ease="EASE_IN_OUT", shake=0.01, seed=172)
     look.camera_move(cams["C"], [
         (T_W2 + 20, (0.4, 21.1, Z + 43.2), (-0.4, 17.0, Z + 43.4), 24),
         (T_ME - 5, (0.3, 20.95, Z + 43.2), (-0.2, 17.0, Z + 43.5), 26),
     ], ease="EASE_IN_OUT", shake=0.008, seed=173)
     look.camera_move(cams["D"], [
-        (T_ME - 4, (-0.3, 23.9, G + 1.45), kh(S2.DEX_UP, 1.5), 38),
-        (F1, (-0.2, 23.95, G + 1.45), kh(S2.DEX_UP, 1.45), 44),
+        (T_ME - 4, (-0.5, 23.6, G + 1.45), kh(S2.DEX_UP, 1.5), 32),
+        (F1, (-0.4, 23.7, G + 1.45), kh(S2.DEX_UP, 1.45), 38),
     ], ease="EASE_IN_OUT", shake=0.008, seed=174)
     look.camera_move(cams["E"], [
         (T_LOOK + 10, (-0.5, 21.3, G + 1.6), kh(AT_CHOSEN, 1.6), 40),

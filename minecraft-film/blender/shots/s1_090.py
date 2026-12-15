@@ -19,7 +19,7 @@ import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from mcfilm import anim, character, items, look, particles, sets, world
+from mcfilm import anim, blood, character, fidget, items, look, particles, sets, world
 
 F0, F1 = 1, 480
 DEX0 = (2.0, -17.4)
@@ -114,7 +114,7 @@ def build():
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     held = items.hold(dex, items.build("wooden_sword", obj_name="WoodSword_held"), "R")
     axe = items.build("diamond_axe", obj_name="Axe_back")
-    items.attach(axe, dex.rig, "chest", loc=(-0.15, 0.17, 0.74), rot=(90, 0, 0))
+    items.on_back(dex, axe, "axe")
     a = anim.Anim(dex)
     # камеры заводим заранее: частицы смотрят на ту, что в кадре
     camA = look.camera("CamA", lens=30, loc=(0.2, -26.0, Z + 1.9))
@@ -290,11 +290,18 @@ def build():
     c.life(1, F1, seed=92, amount=0.6)
     a.life(1, F1, seed=90, amount=0.4)
     g.life(1, F1, seed=91, amount=0.35, blinks=False)
+    # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
+    fidget.crowd(knights, F0, F1, seed=90)
     for x in knights + [a, g, c]:
         x.finish()
 
+    # --- щит в лицо: красная вспышка урона, как в игре, и кровь из носа ---
+    blood.nosebleed(dex, hit1 + 13, seed=901, count=9, drip_frames=48)
+    blood.nosebleed(dex, hit2 + 10, seed=902, count=6, drip_frames=60)
+
     # --- полёт меча: из рук → над Греем → в бочку, дрожит ---
     fly = items.build("wooden_sword", obj_name="WoodSword_fly")
+    fly["grip_skip"] = ["1DEX1_RIG:arm_lo.R", "1DEX1_RIG:arm_lo.L"]   # вылетает из рук
     _vis(held, F0, t_rel)
     _vis(fly, t_rel, F1 + 1)
     m_stuck, hit_pt, b, blade_len = sword_in_barrel(fly, Z)

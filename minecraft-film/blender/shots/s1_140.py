@@ -25,7 +25,7 @@ import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from mcfilm import anim, character, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, world
 
 F0, F1 = 1, 430
 DEX = (14.0, -27.3)                  # где 1DEX1 остановился в s1_130
@@ -95,7 +95,7 @@ def build():
     # --- Белый ---
     beliy = character.build("Beliy", "skins/11_beliy.png")
     bow = items.build("bow", obj_name="Beliy_bow")
-    items.attach(bow, beliy.rig, "chest", loc=(0.05, 0.19, 0.92), rot=(90, 0, 38))
+    items.on_back(beliy, bow, "bow")
     sword_h = items.hold(beliy, items.build("wooden_sword", obj_name="Beliy_sword"), "R",
                          tilt=30)
     b = anim.Anim(beliy)
@@ -274,12 +274,16 @@ def build():
     a.face(F1 - 2, brows="one_up", mouth=0.12)
     a.life(1, F1, seed=140, amount=0.35)
 
+    # оружие «живое» в свободные моменты
+    fidget.weapon_idle(a, fidget.held(a), F0, F1, seed=141)
+    fidget.weapon_idle(b, fidget.held(b), F0, F1, seed=142)
     for x in (a, b):
         x.finish()
 
     # --- деревянные мечи на стойке; один — в руку Белому, потом в траву ---
     rack = sets.rack_swords(Z)
     rs = rack[2]
+    rs["grip_skip"] = ["Beliy_RIG:arm_lo.R"]            # снимает и бросает Белый
     m_rack = rs.matrix_world.copy()
     _vis(sword_h, [(T_TAKE + 2, T_TOSS + 1)])
     _vis(rs, [(F0, T_TAKE + 2), (T_TOSS + 1, F1 + 1)])

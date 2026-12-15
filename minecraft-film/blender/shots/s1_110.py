@@ -13,7 +13,7 @@ D (270–336): уходит; плащ развевается.
 import bpy
 from mathutils import Vector
 
-from mcfilm import anim, character, cloth, items, look, particles, sets, world
+from mcfilm import anim, character, cloth, fidget, items, look, particles, sets, world
 from shots.s1_090 import HIT, sword_in_barrel
 
 F0, F1 = 1, 336
@@ -78,7 +78,7 @@ def build():
     # --- 1DEX1 ---
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     axe = items.build("diamond_axe", obj_name="Axe_back")
-    items.attach(axe, dex.rig, "chest", loc=(-0.15, 0.17, 0.74), rot=(90, 0, 0))
+    items.on_back(dex, axe, "axe")
     held = items.hold(dex, items.build("wooden_sword", obj_name="WoodSword_held"), "R")
     a = anim.Anim(dex)
     a.place(1, (1.5, -17.4, Z), turn=180)
@@ -163,6 +163,8 @@ def build():
     a.life(1, F1, seed=111, amount=0.4)
     c.life(1, F1, seed=112, amount=0.4, blinks=True)
     g.life(1, F1, seed=113, amount=0.3, blinks=False)
+    # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
+    fidget.crowd(knights, F0, F1, seed=110)
     for x in knights + [a, g, c]:
         x.finish()
 

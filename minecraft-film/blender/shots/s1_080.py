@@ -9,7 +9,7 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-from mcfilm import anim, character, items, look, sets, world
+from mcfilm import anim, character, fidget, items, look, sets, world
 
 F0, F1 = 1, 120
 T_REL, T_HIT, T_CATCH = 20, 38, 58          # бросок, удар о ладонь, поймал
@@ -101,12 +101,16 @@ def build():
         x.pose(T_CATCH + 6, "hold", extra={"head": (0, 48, 0)})
     c = cast["commander"]
     c.life(1, F1, seed=82, amount=0.6)
+    # оружие «живое»: в свободные моменты рыцари осматривают и крутят мечи
+    fidget.crowd(cast["knights"], F0, F1, seed=80)
     for x in cast["knights"] + [a, g, c]:
         x.finish()
 
     # --- полёт меча: из руки Грея → ладонь → подлетел → в левую руку ---
     _vis(held, (T_CATCH, F1 + 1))
     fly = items.build("wooden_sword", obj_name="WoodSword_fly")
+    # рукоять в кулаке у того, кто бросает и кто ловит, — это не «сквозь руку»
+    fly["grip_skip"] = ["SirGrey_RIG:arm_lo.R", "1DEX1_RIG:arm_lo.L"]
     _vis(fly, (T_REL, T_CATCH))
     rigG, rigD = g.rig, a.rig
 

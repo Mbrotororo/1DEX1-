@@ -80,17 +80,36 @@ def build():
              "arm_up.L": (-52, 0, -26), "arm_lo.L": (-48, 0, 0),
              "chest": (6, 0, 0), "head": (8, 0, 0)}
     a.pose(T_PUT + 14, HANDS, easing="EASE_OUT")
-    for i, f in enumerate(range(T_PUT + 16, T_PUT + 27, 3)):
+    for i, f in enumerate(range(T_PUT + 16, T_PUT + 22, 3)):
         s = 1 if i % 2 else -1
         a.pose(f, {**HANDS, "arm_up.R": (-52 + 5 * s, 0, 26), "arm_up.L": (-52 - 5 * s, 0, -26),
                    "head": (6, -30 if 2 <= i <= 3 else 0, 0)})
     a.face(T_PUT + 16, brows="down", mouth=0.18)
-    # на цыпочках на полублок у постамента
-    T_SNEAK = T_PUT + 28
+    # на цыпочках к полублоку у постамента…
+    T_SNEAK = T_PUT + 23
     a.pose(T_SNEAK, anim.SNEAK)
-    path = [(*S2.DEX_STOP, G), (0.5, 24.25, G), (*ON_SLAB, R)]
-    f = a.walk(T_SNEAK, path, speed=1.4, ease=0.3, turn_rate=360, extra=anim.SNEAK)
-    T_AT = f
+    EDGE = (0.5, 24.42)                     # край полублока — y = 24.0
+    path = [(*S2.DEX_STOP, G), (*EDGE, G)]
+    HOP0 = a.walk(T_SNEAK, path, speed=1.5, ease=0.3, turn_rate=360, extra=anim.SNEAK)
+    # …и тихий прыжок на него: ноги проходят над краем с запасом (без «шага
+    # сквозь блок» — у ног-коробок нет колена-IK)
+    ARMS_HOP = {"arm_up.R": (-40, 0, -18), "arm_lo.R": (-50, 0, 0),
+                "arm_up.L": (-40, 0, 18), "arm_lo.L": (-50, 0, 0)}
+    a.pose(HOP0 + 3, "crouch", extra=ARMS_HOP, easing="EASE_IN_OUT")
+    a.place(HOP0 + 4, (*EDGE, G), turn=0)
+    N_HOP = 9
+    for i in range(N_HOP + 1):
+        t = i / N_HOP
+        a.place(HOP0 + 4 + i, (EDGE[0] + (ON_SLAB[0] - EDGE[0]) * t,
+                               EDGE[1] + (ON_SLAB[1] - EDGE[1]) * t,
+                               G + 0.5 * t + 4 * 0.3 * t * (1 - t)), interp="LINEAR")
+    T_LANDS = HOP0 + 4 + N_HOP
+    a.free(HOP0 + 5, T_LANDS - 1)
+    a.pose(HOP0 + 8, {**anim.SNEAK, **ARMS_HOP, "leg_up.R": (-40, 0, 0), "leg_lo.R": (60, 0, 0),
+                      "leg_up.L": (-40, 0, 0), "leg_lo.L": (60, 0, 0)})
+    a.pose(T_LANDS, "crouch", extra=ARMS_HOP)
+    a.pose(T_LANDS + 5, anim.SNEAK, easing="EASE_OUT")
+    T_AT = T_LANDS + 3
     a.face(T_AT, brows="down", mouth=0.1)
     # медленно тянет руку
     REACH0 = {**anim.SNEAK, "arm_up.R": (-40, 0, 4), "arm_lo.R": (-30, 0, 0)}
@@ -128,11 +147,14 @@ def build():
     a.pose(T_TURN + 8, "crouch", extra={"arm_up.R": (30, 0, -8), "arm_up.L": (30, 0, 8)},
            easing="EASE_IN")
     F_JUMP, N_AIR = T_TURN + 12, 14
-    DIVE = {"arm_up.R": (-176, 0, 6), "arm_lo.R": (-4, 0, 0),
-            "arm_up.L": (-176, 0, -6), "arm_lo.L": (-4, 0, 0),
+    DIVE = {"arm_up.R": (-180, 0, 6), "arm_lo.R": (0, 0, 0),
+            "arm_up.L": (-180, 0, -6), "arm_lo.L": (0, 0, 0),
             "leg_up.R": (12, 0, 0), "leg_up.L": (8, 0, 0), "head": (-34, 0, 0)}
     a.pose(F_JUMP + 4, DIVE, easing="EASE_OUT")
-    p0, p1 = (*ON_SLAB, R), (*LAND, G + 0.14)
+    # лёжа: ось тела на высоте полутолщины торса (с курткой 0.132 м); голова
+    # шире торса — подбородок вверх ≥ 58°, тогда нижний угол головы над полом
+    LIE = G + 0.15
+    p0, p1 = (*ON_SLAB, R), (*LAND, LIE)
     for i in range(N_AIR + 1):
         t = i / N_AIR
         x, y, z = _lerp(p0, p1, t)
@@ -142,25 +164,29 @@ def build():
     T_LAND = F_JUMP + N_AIR
     T_POP2 = T_LAND - 3                                    # за миг до ладоней
     # плюх: отскок, пыль
-    a.place(T_LAND + 2, (*LAND, G + 0.2))
-    a.place(T_LAND + 5, (*LAND, G + 0.14))
+    a.place(T_LAND + 2, (*LAND, LIE + 0.06))
+    a.place(T_LAND + 5, (*LAND, LIE))
     a.tilt(T_LAND + 2, 86, 0)
     a.tilt(T_LAND + 5, 90, 0)
-    PRONE = {**DIVE, "head": (-46, 0, 0)}
-    a.pose(T_LAND, {**DIVE, "head": (-10, 0, 0)})
+    PRONE = {**DIVE, "head": (-66, 0, 0)}
+    a.pose(T_LAND, {**DIVE, "head": (-62, 0, 0)})
     a.face(T_LAND, brows="up", lids=0.6, mouth=0.3)
     a.pose(T_LAND + 12, PRONE, easing="EASE_OUT")
     a.face(T_LAND + 12, brows="up", lids=0.0, mouth=0.1)
-    a.pose(T_LAND + 20, {**PRONE, "arm_up.R": (-164, 0, 8), "arm_up.L": (-166, 0, -8)})
+    a.pose(T_LAND + 20, {**PRONE, "arm_up.R": (-177, 0, 12), "arm_up.L": (-177, 0, -12)})
     a.face(T_LAND + 22, brows="angry", mouth=0.0)
     # вскакивает
     T_SPR = T_LAND + 22
     a.tilt(T_SPR, 90, 0)
-    a.place(T_SPR, (*LAND, G + 0.14))
+    a.place(T_SPR, (*LAND, LIE))
     a.pose(T_SPR, PRONE)
+    a.tilt(T_SPR + 2, 85, 0)                 # отжался ладонями: тело чуть выше пола
+    a.place(T_SPR + 2, (LAND[0], LAND[1] + 0.08, LIE + 0.07))
     a.tilt(T_SPR + 6, 50, 0)
     a.place(T_SPR + 6, (LAND[0], LAND[1] + 0.4, G + 0.32))
-    a.pose(T_SPR + 6, "crouch", extra={"arm_up.R": (-60, 0, 0), "arm_up.L": (-60, 0, 0)})
+    # пружиной вверх: руки остаются поднятыми, пока тело не оторвалось от пола
+    a.pose(T_SPR + 6, "crouch", extra={"arm_up.R": (-150, 0, 8), "arm_up.L": (-150, 0, -8),
+                                       "arm_lo.R": (0, 0, 0), "arm_lo.L": (0, 0, 0)})
     a.tilt(T_SPR + 12, 0, 0)
     a.place(T_SPR + 12, (*UP_AT, G))
     a.pose(T_SPR + 12, "crouch")
@@ -242,34 +268,48 @@ def build():
         (F0, (4.3, 21.6, G + 1.75), (-0.3, 23.6, G + 1.0), 24),
         (T_AT - 1, (4.1, 21.75, G + 1.7), (-0.1, 23.6, G + 1.0), 26),
     ], ease="EASE_IN_OUT", shake=0.01, seed=161)
+    # B: с запада, целиком он на полублоке и яйцо — голова не срезана
     look.camera_move(cams["B"], [
-        (T_AT, (-1.3, 23.0, G + 1.4), (0.5, 23.0, G + 1.3), 35),
-        (T_POP1 + 19, (-1.2, 23.05, G + 1.38), (0.5, 23.0, G + 1.3), 40),
+        (T_AT, (-2.6, 23.1, G + 1.65), (0.5, 23.0, G + 1.5), 30),
+        (T_POP1 + 19, (-2.45, 23.1, G + 1.65), (0.5, 23.0, G + 1.55), 33),
     ], ease="EASE_IN_OUT", shake=0.008, seed=162)
     look.camera_move(cams["C"], [
         (T_POP1 + 20, (-0.9, 22.25, Z + 42.95), head(ON_SLAB, R + 1.6), 40),
         (F_JUMP - 7, (-0.95, 22.3, Z + 42.95), head(ON_SLAB, R + 1.5), 36),
     ], ease="EASE_IN_OUT", shake=0.008, seed=163)
+    # D: прыжок сбоку — вся дуга в кадре (с полублока до пола) и яйцо на полу
     look.camera_move(cams["D"], [
-        (F_JUMP - 6, (-2.4, 25.2, G + 0.75), (0.5, 25.0, G + 0.6), 22),
-        (T_LAND + 15, (-2.35, 25.3, G + 0.7), (0.5, 25.4, G + 0.4), 24),
+        (F_JUMP - 6, (-3.0, 24.6, G + 1.0), (0.5, 24.6, G + 1.1), 20),
+        # на вершине дуги камера чуть поднимает взгляд: голова и руки в кадре
+        (F_JUMP + 5, (-3.25, 24.6, G + 1.3), (0.5, 24.5, G + 1.75), 20),
+        (T_LAND + 15, (-2.9, 24.8, G + 0.85), (0.5, 25.3, G + 0.55), 22),
     ], ease="EASE_IN_OUT", shake=0.012, seed=164)
+    # E: с пола у лица; голова в кадре, пока он вскакивает
     look.camera_move(cams["E"], [
         (T_LAND + 16, (0.55, 27.6, G + 0.35), (0.5, 26.0, G + 0.3), 30),
-        (T_SPR + 4, (0.55, 27.6, G + 0.35), (0.5, 26.0, G + 0.35), 30),
-        (T_SPR + 16, (0.6, 27.5, G + 0.8), head(UP_AT, G + 1.3), 28),
-        (T_BEAT2 + 5, (0.65, 27.45, G + 0.85), head(UP_AT, G + 1.4), 30),
+        (T_SPR + 3, (0.55, 27.6, G + 0.38), (0.5, 26.0, G + 0.4), 30),
+        (T_SPR + 9, (0.6, 27.55, G + 0.6), (0.5, 25.2, G + 1.15), 26),
+        (T_SPR + 16, (0.6, 27.5, G + 0.8), head(UP_AT, G + 1.4), 28),
+        (T_BEAT2 + 5, (0.65, 27.45, G + 0.85), head(UP_AT, G + 1.45), 30),
     ], ease="EASE_IN_OUT", shake=0.01, seed=165)
+    # F: через плечо и сверху — голова ниже и правее яйца, луна в окне
     look.camera_move(cams["F"], [
-        (T_BEAT2 + 6, (1.6, 26.3, G + 1.8), (-4.5, 18.5, Z + 42.4), 30),
-        (T_HIPS + 1, (1.5, 26.2, G + 1.78), (-4.5, 18.5, Z + 42.5), 34),
+        (T_BEAT2 + 6, (1.85, 26.1, G + 2.15), (-4.5, 18.5, Z + 42.5), 30),
+        (T_HIPS + 1, (1.75, 26.0, G + 2.12), (-4.5, 18.5, Z + 42.55), 33),
     ], ease="EASE_IN_OUT", shake=0.008, seed=166)
+    # G: сердитое лицо, средний план
     look.camera_move(cams["G"], [
-        (T_HIPS + 2, (-0.6, 24.3, G + 1.6), head(UP_AT, G + 1.55), 40),
-        (F1, (-0.5, 24.4, G + 1.6), head(UP_AT, G + 1.58), 46),
+        (T_HIPS + 2, (-1.0, 23.75, G + 1.45), head(UP_AT, G + 1.6), 34),
+        (F1, (-0.9, 23.85, G + 1.47), head(UP_AT, G + 1.62), 40),
     ], ease="EASE_IN_OUT", shake=0.008, seed=167)
+    # лёгкий отсвет на лицо, когда он встаёт лицом к северу (все фонари сзади)
+    face_fill = look.area("FaceFill060", (0.6, 27.3, G + 1.3), (0.5, 25.4, G + 1.5),
+                          size=1.2, power=0.0, color=(1.0, 0.8, 0.6), shadow=False)
+    face_fill.data.keyframe_insert("energy", frame=T_LAND + 15)
+    face_fill.data.energy = 36.0
+    face_fill.data.keyframe_insert("energy", frame=T_LAND + 16)
     S2.cuts(cuts)
-    print(f"s2_060: put={T_PUT} at={T_AT} pop1={T_POP1} turn={T_TURN} jump={F_JUMP} "
+    print(f"s2_060: put={T_PUT} hop={HOP0} at={T_AT} pop1={T_POP1} turn={T_TURN} jump={F_JUMP} "
           f"pop2={T_POP2} land={T_LAND} spring={T_SPR} beat2={T_BEAT2} hips={T_HIPS} "
           f"beats={beats}")
     return dict(frames=(F0, F1))

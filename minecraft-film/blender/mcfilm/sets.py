@@ -242,7 +242,7 @@ def _mural_plane(name, img_path, wall, Z):
 
 
 def egg_room(Z, frames, *, camera=None, egg=True, aura_rate=5.0, beats=(), moon=True,
-             moon_dist=260.0, moon_size=34.0, fill=1.0):
+             moon_dist=260.0, moon_size=90.0, fill=1.0):
     """Росписи, яйцо с фиолетовым светом и искрами, луна за юго-западным окном,
     слабый тёплый «отражённый» свет под потолком.
     Возвращает dict(egg, egg_light, moon, murals, fill)."""
@@ -286,3 +286,150 @@ def keep_stair_points(u0, u1, Z, *, r=5.0, step=0.25):
         a = math.radians(castle.KEEP_STAIR_A0 + (u + 0.5) * castle.KEEP_STEP_DEG)
         pts.append((ROOM_C[0] + r * math.cos(a), ROOM_C[1] + r * math.sin(a), Z + u + 0.75))
     return pts
+
+
+_KEEP_PLAN = {}
+
+
+def _keep_blocks(Z):
+    """Блоки мира, где стоит донжон (ступень 0 — сразу за дверью, блок (0, 16, Z))."""
+    from . import blocks
+    for w, ob in reversed(blocks.BUILT):
+        if w.get((0, 16, int(round(Z)))) == "stone_bricks":
+            return w.blocks
+    return None
+
+
+def _solid(bl, x, y, z):
+    import math
+    from . import blocks
+    bx, by, bz = math.floor(x), math.floor(y), math.floor(z)
+    b = bl.get((bx, by, bz))
+    if b is None:
+        return False
+    name, meta = b
+    k = blocks.DEFS[name]["kind"]
+    if k == "cube":
+        return not (name.endswith("_leaves") or name.endswith("_door"))
+    if k == "slab":
+        fz = z - bz
+        return fz >= 0.5 if meta == "top" else fz < 0.5
+    return k == "stairs"
+
+
+# тело при ногах на высоте 0, по слоям: (высота, полуширина вбок, полудлина вперёд-назад);
+# 1 px модели = 5,86 см: плечи с руками 16 px = 0,94 м, голова 8 px, шаг ~0,22 м
+_BODY = [(0.06, 0.24, 0.24), (0.40, 0.24, 0.22), (0.75, 0.26, 0.16), (1.00, 0.48, 0.18),
+         (1.35, 0.48, 0.18), (1.62, 0.26, 0.26), (1.86, 0.26, 0.26)]
+
+
+def _keep_free(bl, x, y, h, tx=0.0, ty=1.0, lantern=True):
+    """Стоит ли он свободно в (x, y) с ногами на высоте h, лицом по (tx, ty):
+    под серединой — блок, ноги, торс с руками и голова не задевают блоки.
+    lantern — фонарь в левой руке (вперёд-влево, на высоте пояса)."""
+    lx, ly = -ty, tx                                         # влево
+    if not _solid(bl, x, y, h - 0.3):
+        return False
+    pts = []
+    for dz, hl, hf in _BODY:
+        for sl in (-hl, 0.0, hl):
+            for sf in (-hf, 0.0, hf):
+                pts.append((sl, sf, dz))
+    if lantern:
+        pts += [(0.36, 0.42, 0.80), (0.36, 0.42, 1.05), (0.5, 0.42, 0.9)]
+    for sl, sf, dz in pts:
+        if _solid(bl, x + lx * sl + tx * sf, y + ly * sl + ty * sf, h + dz):
+            return False
+    return True
+
+
+def keep_step_span(i, Z):
+    """Где на ступени i можно стоять: (угол от, угол до (градусы), радиус).
+    Считается по настоящим блокам — ступени-кубы дают «ломаную» дугу, и середина
+    по формуле угла может оказаться в соседнем блоке (а ноги — в полу)."""
+    import math
+    from . import castle
+    key = (i, round(Z, 3))
+    if key in _KEEP_PLAN:
+        return _KEEP_PLAN[key]
+    a_mid = castle.KEEP_STAIR_A0 + (i + 0.5) * castle.KEEP_STEP_DEG
+    bl = _keep_blocks(Z)
+    if bl is None:                                          # мира нет — по формуле
+        res = (a_mid - 7.0, a_mid + 7.0, 5.0)
+        _KEEP_PLAN[key] = res
+        return res
+    h = Z + i + 1
+    best = None
+    for r in (5.0, 5.05, 4.95, 5.1, 4.9, 5.15, 4.85, 5.2, 4.8, 5.25, 4.75, 5.3, 4.7):
+        ok = []
+        for k in range(-80, 81):
+            a = a_mid + k * 0.25
+            ar = math.radians(a)
+            ok.append(_keep_free(bl, ROOM_C[0] + r * math.cos(ar),
+                                 ROOM_C[1] + r * math.sin(ar), h,
+                                 -math.sin(ar), math.cos(ar)))
+        # самый длинный сплошной отрезок
+        run, cur0 = None, None
+        for k, v in enumerate(ok + [False]):
+            if v and cur0 is None:
+                cur0 = k
+            if not v and cur0 is not None:
+                if run is None or k - cur0 > run[1] - run[0]:
+                    run = (cur0, k - 1)
+                cur0 = None
+        if run is None:
+            continue
+        span = (run[1] - run[0]) * 0.25 * math.radians(1) * r        # метры
+        if best is None or span > best[0] + 0.12:
+            best = (span, a_mid + (run[0] - 80) * 0.25, a_mid + (run[1] - 80) * 0.25, r)
+    if best is None:
+        raise RuntimeError(f"ступень {i}: негде стоять")
+    res = (best[1] + 1.0, best[2] - 1.0, best[3])           # градус запаса
+    _KEEP_PLAN[key] = res
+    return res
+
+
+def keep_point(u, Z, *, r=None, i=None):
+    """Точка на ступени u, ноги — на верху ступени (Z + i + 1). u = i — середина
+    ступени i; u = i − 0,5 — её начало, u = i + 0,5 — край перед следующей
+    (крайние точки места, где можно стоять — по настоящим блокам). Ровно на
+    границе u = i + 0,5 точка — начало ступени i + 1, если i не задан."""
+    import math
+    if i is None:
+        i = math.floor(u + 0.5 + 1e-6)
+    f = min(1.0, max(0.0, u - i + 0.5))
+    a0, a1, rr = keep_step_span(i, Z)
+    ang = math.radians(a0 + (a1 - a0) * f)
+    rr = rr if r is None else r
+    return (ROOM_C[0] + rr * math.cos(ang), ROOM_C[1] + rr * math.sin(ang), Z + i + 1)
+
+
+def keep_climb(a, frame, u0, u1, Z, *, speed=1.8, extra=None, override=None,
+               turn_rate=360.0, hop=0.30, hop_air=7, hop_crouch=2):
+    """Подъём по винтовой лестнице донжона, как в игре: ступени — целые блоки
+    (подъём 1 м), поэтому по ступени он идёт, у края останавливается и
+    запрыгивает на следующую (anim.hop_to — ноги проходят над ребром).
+
+    u0, u1 — дробные номера ступеней (u = i — середина ступени i, её дуга
+    u ∈ [i − 0,5; i + 0,5], см. keep_point). Начинает с того места, где стоит.
+    Возвращает кадр конца."""
+    import math
+    f = frame
+    i = math.floor(u0 + 0.5 + 1e-6)
+    cur = u0
+    while True:
+        end = min(u1, i + 0.5)
+        if end > cur + 1e-3:
+            n = max(2, int(math.ceil((end - cur) / 0.12)))
+            pts = [keep_point(cur + (end - cur) * k / n, Z, i=i) for k in range(n + 1)]
+            if math.dist(a._loc, pts[0]) > 0.05:
+                pts = [tuple(a._loc)] + pts
+            f = a.walk(f, pts, speed=speed, ease=0.3, turn_rate=turn_rate, extra=extra,
+                       override=override)
+        if u1 <= i + 0.5 + 1e-6:
+            break
+        i += 1
+        cur = i - 0.5
+        f = a.hop_to(f, keep_point(cur, Z, i=i), height=hop, n_air=hop_air, crouch=hop_crouch,
+                     extra=extra, override=override)
+    return f

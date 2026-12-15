@@ -448,7 +448,8 @@ def keep_interior(w, kx, ky, kr, z0, top, rng):
     w.set((kx + 1, ky - kr - 1, z0), "chiseled_stone_bricks")
     w.set((kx - 1, ky - kr - 1, z0 + 1), "lantern")
 
-    # винтовая лестница вдоль стены (в центре открытый колодец)
+    # винтовая лестница вдоль стены (в центре открытый колодец). Ступень — целый
+    # блок (подъём 1 м, как в игре: на каждую ступень запрыгивают — sets.keep_climb)
     for dx in range(-ri, ri + 1):
         for dy in range(-ri, ri + 1):
             d = math.hypot(dx, dy)
@@ -459,15 +460,12 @@ def keep_interior(w, kx, ky, kr, z0, top, rng):
                 i = int(u) + 16 * turn
                 if i >= KEEP_STEPS:
                     break
-                a = math.radians(keep_step_angle(i))
-                tx, ty = -math.sin(a), math.cos(a)             # вверх — против часовой
-                face = ("e" if tx > 0 else "w") if abs(tx) >= abs(ty) else ("n" if ty > 0 else "s")
-                w.set((kx + dx, ky + dy, z0 + i), "stone_brick_stairs", face)
+                w.set((kx + dx, ky + dy, z0 + i), "stone_bricks")
     # фонари на ступенях у стены (справа от идущего вверх): светлые пятна по винту
     for i in range(3, KEEP_STEPS - 4, 6):
         a = math.radians(keep_step_angle(i))
         dx, dy = round(5.6 * math.cos(a)), round(5.6 * math.sin(a))
-        if (w.get((kx + dx, ky + dy, z0 + i)) == "stone_brick_stairs"
+        if (w.get((kx + dx, ky + dy, z0 + i)) == "stone_bricks"
                 and not w.get((kx + dx, ky + dy, z0 + i + 1))):
             w.set((kx + dx, ky + dy, z0 + i + 1), "lantern")
     # фонари на цепи в колодце

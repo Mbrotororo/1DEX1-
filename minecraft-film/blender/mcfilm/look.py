@@ -335,6 +335,139 @@ def compositor(scene=None, grade="warm", bloom=0.55, vignette=0.38, threshold=0.
     return tree
 
 
+def storybook(scene=None, *, sepia=0.6, ink=0.85, ink_lo=0.10, ink_hi=0.45, ink_blur=1.6,
+              paper=1.0, vignette=0.55, bloom=0.25, steps=0, ink_color=(0.16, 0.09, 0.04)):
+    """«Старая книга» (Легенда): тёплый приглушённый цвет, чернильные контуры,
+    бумага props/paper.png поверх кадра (умножением), тёмные края.
+
+    Возвращает словарь входов для ключей (подвижные ручки стиля):
+      "sepia"  — насыщенность (1 − sepia; 1 = полный цвет),
+      "ink"    — сила контуров, "paper" — сила бумаги (0 = обычный кадр),
+      "blank"  — 1 = чистая страница (кадра нет, только бумага)."""
+    import os
+
+    from . import paths, tex
+    s = scene or bpy.context.scene
+    old = bpy.data.node_groups.get("MC_Book")
+    if old:
+        bpy.data.node_groups.remove(old)
+    tree = bpy.data.node_groups.new("MC_Book", "CompositorNodeTree")
+    tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    n, L = tree.nodes, tree.links
+    rl = n.new("CompositorNodeRLayers")
+    rl.scene = s
+    cur = rl.outputs["Image"]
+    knobs = {}
+
+    def mix(a, b, fac, blend="MIX"):
+        mx = n.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        mx.blend_type = blend
+        mx.clamp_result = True
+        num = isinstance(fac, (int, float))
+        f = _set_typed(mx, "Factor", "VALUE", float(fac) if num else 1.0)
+        if not num:
+            L.new(fac, f)
+        ia = [i for i in mx.inputs if i.name == "A" and i.type == "RGBA"][0]
+        ib = [i for i in mx.inputs if i.name == "B" and i.type == "RGBA"][0]
+        for sock, v in ((ia, a), (ib, b)):
+            if isinstance(v, tuple):
+                sock.default_value = (*v, 1.0) if len(v) == 3 else v
+            else:
+                L.new(v, sock)
+        return [o for o in mx.outputs if o.type == "RGBA"][0], f
+
+    if bloom > 0:
+        g = n.new("CompositorNodeGlare")
+        _set_input(g, "Type", "Bloom")
+        _set_input(g, "Quality", "High")
+        _set_input(g, "Threshold", 0.9)
+        _set_input(g, "Strength", bloom)
+        _set_input(g, "Size", 0.7)
+        L.new(cur, g.inputs["Image"])
+        cur = g.outputs["Image"]
+    # тёплый, приглушённый цвет
+    cb = n.new("CompositorNodeColorBalance")
+    _set_typed(cb, "Lift", "RGBA", (1.03, 0.99, 0.93, 1.0))
+    _set_typed(cb, "Gain", "RGBA", (1.18, 1.08, 0.90, 1.0))
+    L.new(cur, cb.inputs["Image"])
+    cur = cb.outputs["Image"]
+    hs = n.new("CompositorNodeHueSat")
+    _set_input(hs, "Saturation", 1.0 - sepia)
+    knobs["sepia"] = hs.inputs["Saturation"]
+    L.new(cur, hs.inputs["Image"])
+    cur = hs.outputs["Image"]
+    if steps:
+        po = n.new("CompositorNodePosterize")
+        _set_input(po, "Steps", float(steps))
+        L.new(cur, po.inputs["Image"])
+        cur = po.outputs["Image"]
+    # чернильные контуры: Собель по слегка размытой яркости
+    bl = n.new("CompositorNodeBlur")
+    _set_input(bl, "Size", (ink_blur, ink_blur))
+    L.new(rl.outputs["Image"], bl.inputs["Image"])
+    bw = n.new("CompositorNodeRGBToBW")
+    L.new(bl.outputs["Image"], bw.inputs["Image"])
+    gm = n.new("ShaderNodeMath")                  # яркость → «восприятие» (тени тоже дают линии)
+    gm.operation = "POWER"
+    gm.inputs[1].default_value = 0.45
+    L.new(bw.outputs[0], gm.inputs[0])
+    sob = n.new("CompositorNodeFilter")
+    _set_input(sob, "Type", "Sobel")
+    L.new(gm.outputs[0], sob.inputs["Image"])
+    bw2 = n.new("CompositorNodeRGBToBW")
+    L.new(sob.outputs["Image"], bw2.inputs["Image"])
+    mr = n.new("ShaderNodeMapRange")
+    mr.clamp = True
+    mr.inputs["From Min"].default_value = ink_lo
+    mr.inputs["From Max"].default_value = ink_hi
+    L.new(bw2.outputs[0], mr.inputs["Value"])
+    mul = n.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = ink
+    knobs["ink"] = mul.inputs[1]
+    L.new(mr.outputs["Result"], mul.inputs[0])
+    cur, _ = mix(cur, ink_color, mul.outputs[0])
+    # бумага умножением
+    img = tex.image(os.path.join(paths.FILM, "props", "paper.png"))
+    pim = n.new("CompositorNodeImage")
+    pim.image = img
+    scl = n.new("CompositorNodeScale")
+    _set_input(scl, "Type", "Render Size")
+    _set_input(scl, "Frame Type", "Stretch")
+    L.new(pim.outputs["Image"], scl.inputs["Image"])
+    paper_img = scl.outputs["Image"]
+    # бумагу чуть осветлить перед умножением, чтобы кадр не темнел
+    pbr = n.new("CompositorNodeBrightContrast")
+    _set_input(pbr, "Brightness", 0.06)
+    L.new(paper_img, pbr.inputs["Image"])
+    cur, f_paper = mix(cur, pbr.outputs["Image"], paper, "MULTIPLY")
+    knobs["paper"] = f_paper
+    # чистая страница
+    cur, f_blank = mix(cur, paper_img, 0.0)
+    knobs["blank"] = f_blank
+    if vignette > 0:
+        em = n.new("CompositorNodeEllipseMask")
+        _set_input(em, "Size", (0.92, 0.88))
+        vb = n.new("CompositorNodeBlur")
+        _set_input(vb, "Size", (300.0, 300.0))
+        L.new(em.outputs[0], vb.inputs[0])
+        cur, _ = mix(cur, vb.outputs[0], vignette, "MULTIPLY")
+    out = n.new("NodeGroupOutput")
+    L.new(cur, out.inputs[0])
+    s.compositing_node_group = tree
+    s.render.use_compositing = True
+    knobs["tree"] = tree
+    return knobs
+
+
+def key_knob(knobs, name, frame, value):
+    """Ключ ручки стиля storybook (на дереве композитора)."""
+    sock = knobs[name]
+    sock.default_value = value
+    sock.keyframe_insert("default_value", frame=frame)
+
+
 def _set_typed(node, name, typ, value):
     for i in node.inputs:
         if i.name == name and i.type == typ:
