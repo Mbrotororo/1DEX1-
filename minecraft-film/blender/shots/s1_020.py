@@ -41,9 +41,10 @@ def build():
     a.face(46, mouth=1.0, lids=0.9)
     a.face(54, mouth=0.05, lids=0.4)
     a.pose(54, "idle")
-    a.pose(62, "scratch_head")
-    a.pose(78, "scratch_head", extra={"head": (6, 0, 4), "arm_lo.R": (8, 0, 0)})
-    a.pose(70, "scratch_head", extra={"arm_lo.R": (-10, 0, 0)}, reset=True)
+    # чешет шлем левой: в правой меч (клинок не должен проходить сквозь голову)
+    a.pose(62, "scratch_head_L")
+    a.pose(78, "scratch_head_L", extra={"head": (6, 0, -4), "arm_lo.L": (8, 0, 0)})
+    a.pose(70, "scratch_head_L", extra={"arm_lo.L": (-10, 0, 0)}, reset=True)
     a.pose(86, "idle")
     a.place(80, turn=-55)
     a.place(90, turn=70)                            # слышит шаги, поворачивается к сменщику

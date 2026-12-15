@@ -453,8 +453,8 @@ def nosebleed(ch, frame, *, seed=0, count=9, drip_frames=40, collection=None):
     d = (fwd * 0.55 + Vector((0.0, 0.0, 0.8))).normalized()
     hurt(ch, frame)
     obs = spurt(f"Nose_{rig.name}_{frame}", tuple(p), frame, tuple(d), count=count,
-                speed=(1.2, 2.6), spread=30.0, size=(0.028, 0.05), seed=seed,
-                stain_size=(0.12, 0.26), inherit=tuple((p - p_prev) * 24.0 * 0.5),
+                speed=(1.2, 2.6), spread=30.0, size=(0.035, 0.062), seed=seed,
+                stain_size=(0.15, 0.32), inherit=tuple((p - p_prev) * 24.0 * 0.5),
                 collection=collection, stagger=2)
     if drip_frames:
         obs += drip(f"NoseDrip_{rig.name}_{frame}", nose, frame + 4, frame + drip_frames,

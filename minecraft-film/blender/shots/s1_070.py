@@ -39,10 +39,11 @@ def build():
     a.pose(t_sun + 4, "hold", extra={"head": (-28, -10, 0)})      # смотрит на солнце
     a.pose(t_sun + 28, "hold", extra={"head": (-24, -10, 0)})
     a.face(t_sun + 30, brows="sad", mouth=0.3)
-    a.pose(t_sun + 36, "scratch_head")                            # чешет затылок
-    a.pose(t_sun + 46, "scratch_head", extra={"arm_lo.R": (12, 0, 0), "head": (4, 0, 6)})
-    a.pose(t_sun + 56, "scratch_head", extra={"arm_lo.R": (-8, 0, 0)})
-    a.pose(t_sun + 66, "scratch_head", extra={"arm_lo.R": (10, 0, 0), "head": (6, 0, 8)})
+    # чешет затылок левой: в правой топор
+    a.pose(t_sun + 36, "scratch_head_L")
+    a.pose(t_sun + 46, "scratch_head_L", extra={"arm_lo.L": (12, 0, 0), "head": (4, 0, -6)})
+    a.pose(t_sun + 56, "scratch_head_L", extra={"arm_lo.L": (-8, 0, 0)})
+    a.pose(t_sun + 66, "scratch_head_L", extra={"arm_lo.L": (10, 0, 0), "head": (6, 0, -8)})
     a.life(1, F1, seed=70, amount=0.5)
 
     # --- Грей ходит перед строем, указывает не глядя, рука к солнцу ---

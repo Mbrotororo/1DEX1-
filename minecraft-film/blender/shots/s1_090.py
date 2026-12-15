@@ -296,8 +296,8 @@ def build():
         x.finish()
 
     # --- щит в лицо: красная вспышка урона, как в игре, и кровь из носа ---
-    blood.nosebleed(dex, hit1 + 13, seed=901, count=9, drip_frames=48)
-    blood.nosebleed(dex, hit2 + 10, seed=902, count=6, drip_frames=60)
+    blood.nosebleed(dex, hit1 + 13, seed=901, count=14, drip_frames=48)
+    blood.nosebleed(dex, hit2 + 10, seed=902, count=10, drip_frames=60)
 
     # --- полёт меча: из рук → над Греем → в бочку, дрожит ---
     fly = items.build("wooden_sword", obj_name="WoodSword_fly")

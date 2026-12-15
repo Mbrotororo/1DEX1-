@@ -899,6 +899,24 @@ class Anim:
             self.look(f1, 0)
 
 
+def mirror(p):
+    """Зеркальная поза: правое ↔ левое (оси y и z углов меняют знак)."""
+    if isinstance(p, str):
+        p = POSES[p]
+    out = {}
+    for k, v in p.items():
+        if k in ("drop", "lean"):
+            out[k] = v
+            continue
+        k2 = k[:-2] + ".L" if k.endswith(".R") else (k[:-2] + ".R" if k.endswith(".L") else k)
+        out[k2] = (v[0], -v[1], -v[2])
+    return out
+
+
+# чешет затылок левой (в правой — меч или топор: клинок не идёт сквозь голову)
+POSES["scratch_head_L"] = mirror("scratch_head")
+
+
 def _add(a, b):
     """Сложить две позы (углы и drop)."""
     out = dict(a)

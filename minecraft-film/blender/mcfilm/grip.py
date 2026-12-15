@@ -17,7 +17,7 @@ import os
 
 import bpy
 import numpy as np
-from mathutils import Matrix, Quaternion
+from mathutils import Matrix, Quaternion, Vector
 
 from . import hitbox
 
@@ -57,6 +57,19 @@ def _fly_items():
         if ad is None or ad.action is None:
             continue
         if any(fc.data_path == "location" for fc in _fcurves(ob)):
+            out.append(ob)
+    return out
+
+
+def _back_items():
+    """Предметы на спине (кость chest/hips): поворот вокруг нормали спрайта
+    около центра предмета — топор остаётся плашмя на спине, но рукоять
+    отходит от таза, когда он садится или ложится."""
+    out = []
+    for ob in bpy.data.objects:
+        if not hitbox.is_item(ob) or ob.get("grip_free", 1) == 0:
+            continue
+        if ob.parent_type == "BONE" and ob.parent_bone in ("chest", "hips"):
             out.append(ob)
     return out
 
@@ -113,23 +126,52 @@ def _viterbi(cost, max_step):
     return path
 
 
+HEAVY = ("CLOTH", "SOFT_BODY", "PARTICLE_SYSTEM", "FLUID", "DYNAMIC_PAINT", "COLLISION")
+
+
+class light_eval:
+    """На время перебора кадров выключить тяжёлое (ткань, частицы): для
+    хитбоксов нужны только кости и положения предметов. Потом вернуть."""
+
+    def __enter__(self):
+        self.off = []
+        for ob in bpy.data.objects:
+            for m in getattr(ob, "modifiers", []):
+                if m.type in HEAVY and m.show_viewport:
+                    m.show_viewport = False
+                    self.off.append(m)
+        return self
+
+    def __exit__(self, *exc):
+        for m in self.off:
+            m.show_viewport = True
+        return False
+
+
 def settle(frames=None, *, log=True):
+    """Подобрать хват всех предметов на кадрах frames=(f0, f1)."""
+    with light_eval():
+        return _settle(frames, log=log)
+
+
+def _settle(frames=None, *, log=True):
     """Подобрать хват всех предметов в руках на кадрах frames=(f0, f1)."""
     if os.environ.get("MCFILM_NO_GRIP"):
         return {}
     sc = bpy.context.scene
     f0, f1 = frames or (sc.frame_start, sc.frame_end)
-    items = [(ob, "hand") for ob in _held_items()] + [(ob, "fly") for ob in _fly_items()]
+    items = ([(ob, "hand") for ob in _held_items()] + [(ob, "fly") for ob in _fly_items()]
+             + [(ob, "back") for ob in _back_items()])
     if not items:
         return {}
     boxes = hitbox.boxes(hitbox.bodies())
-    rots = {"hand": _rx(GRID), "fly": _rz(GRID)}      # (C, 3, 3)
+    rots = {"hand": _rx(GRID), "fly": _rz(GRID), "back": _rz(GRID)}   # (C, 3, 3)
     data = {}
     for ob, mode in items:
         pts = hitbox.item_points(ob)
         cen = pts.mean(axis=0)
         rad = float(np.linalg.norm(pts - cen, axis=1).max())
-        data[ob.name] = dict(ob=ob, mode=mode, pts=pts, rad=rad, skip=_skip(ob),
+        data[ob.name] = dict(ob=ob, mode=mode, pts=pts, rad=rad, skip=_skip(ob), cen=cen,
                              cost=[], base=[], worst0=0.0,
                              pref=_pref_fn(ob) if mode == "hand" else (lambda f: 0.0))
     frames_list = list(range(f0, f1 + 1))
@@ -139,7 +181,7 @@ def settle(frames=None, *, log=True):
         for d in data.values():
             ob = d["ob"]
             loc, q, s = ob.matrix_basis.decompose()
-            d["base"].append((tuple(loc), tuple(q)))
+            d["base"].append((tuple(loc), tuple(q), tuple(s)))
             pref = d["pref"](f)
             dev = np.abs((GRID - pref + 180.0) % 360.0 - 180.0) * W_ANGLE
             if ob.hide_render or ob.hide_get():
@@ -152,11 +194,15 @@ def settle(frames=None, *, log=True):
                 A = P @ np.array(Matrix.Translation(loc))
                 B = np.array(q.to_matrix()) @ np.diag(tuple(s))
             else:
-                # вокруг своей нормали: R(q) · Rz(δ) · S
+                # вокруг своей нормали: R(q) · Rz(δ) · S (на спине — около центра)
                 A = P @ np.array(Matrix.Translation(loc)) @ np.array(q.to_matrix().to_4x4())
                 B = np.diag(tuple(s))
             local = d["pts"] @ B.T                                   # (N, 3)
-            cand = np.einsum("cij,nj->cni", rots[d["mode"]], local)  # (C, N, 3)
+            if d["mode"] == "back":
+                c = B @ d["cen"]
+                cand = np.einsum("cij,nj->cni", rots["back"], local - c) + c
+            else:
+                cand = np.einsum("cij,nj->cni", rots[d["mode"]], local)  # (C, N, 3)
             pw = cand @ A[:3, :3].T + A[:3, 3]
             near = A[:3, 3]
             fparts = hitbox.frame_parts(boxes, near=near, radius=d["rad"])
@@ -182,7 +228,7 @@ def settle(frames=None, *, log=True):
         if not np.any(path != zero):
             report[name] = (0.0, d["worst0"], bad)
             continue
-        _apply(d["ob"], frames_list, d["base"], ang, d["mode"])
+        _apply(d["ob"], frames_list, d["base"], ang, d["mode"], d["cen"])
         report[name] = (float(np.abs(ang).max()), d["worst0"], bad)
         if os.environ.get("MCFILM_GRIP_DEBUG"):
             print(f"[grip] {name} углы: " + " ".join(
@@ -214,7 +260,7 @@ def _pref_fn(ob):
     return fn
 
 
-def _apply(ob, frames, base, ang, mode="hand"):
+def _apply(ob, frames, base, ang, mode="hand", cen=None):
     """Ключи поворота: на кадрах с поворотом ≠ 0 и по кадру по краям."""
     F = len(frames)
     need = np.zeros(F, dtype=bool)
@@ -237,11 +283,17 @@ def _apply(ob, frames, base, ang, mode="hand"):
     for i in range(F):
         if not need[i]:
             continue
-        loc, q = base[i]
+        loc, q, sc_ = base[i]
         if mode == "hand":
             qn = Quaternion((1.0, 0.0, 0.0), math.radians(float(ang[i]))) @ Quaternion(q)
         else:
-            qn = Quaternion(q) @ Quaternion((0.0, 0.0, 1.0), math.radians(float(ang[i])))
+            rz = Quaternion((0.0, 0.0, 1.0), math.radians(float(ang[i])))
+            qn = Quaternion(q) @ rz
+            if mode == "back":
+                # поворот около центра предмета: сдвинуть начало координат
+                c = Vector(tuple(cen[k] * sc_[k] for k in range(3)))
+                ob.location = Vector(loc) + Quaternion(q) @ (c - rz @ c)
+                ob.keyframe_insert("location", frame=frames[i])
         if quat:
             if prev_q is not None and prev_q.dot(qn) < 0:
                 qn = -qn
@@ -254,7 +306,7 @@ def _apply(ob, frames, base, ang, mode="hand"):
             ob.rotation_euler = e
             ob.keyframe_insert("rotation_euler", frame=frames[i])
     for fc in _fcurves(ob):
-        if fc.data_path.startswith("rotation"):
+        if fc.data_path.startswith("rotation") or (mode == "back" and fc.data_path == "location"):
             for kp in fc.keyframe_points:
                 f = int(round(kp.co[0]))
                 if frames[0] <= f <= frames[-1] and need[f - frames[0]]:

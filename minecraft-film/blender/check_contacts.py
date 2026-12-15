@@ -180,11 +180,16 @@ def check(shot, step=1):
     items = ItemCheck(bodies)
     iworst = {}   # (предмет, риг, часть) -> [глубина, кадр, кадры]
     worst = {}    # (персонаж, часть) -> [глубина, кадр, список кадров, что]
+    if ITEMS_ONLY:
+        # только кости и предметы: ткань и частицы на время проверки выключены
+        with grip.light_eval():
+            for f in range(f0, f1 + 1, step):
+                sc.frame_set(f)
+                items.frame(f, iworst)
+        return worst, iworst
     for f in range(f0, f1 + 1, step):
         sc.frame_set(f)
         items.frame(f, iworst)
-        if ITEMS_ONLY:
-            continue
         dg = bpy.context.evaluated_depsgraph_get()
         for ob, rig, groups in bodies:
             if ob.hide_render or rig.hide_render:
