@@ -73,6 +73,25 @@ def _watch(knights, frame, target, pitch=0.0, extra=None, jitter=True):
         k.pose(frame + ((i * 7) % 5 if jitter else 0), "hold", extra=p)
 
 
+def sword_in_barrel(sword, Z):
+    """Где торчит меч в бочке (для s1_090 и следующих шотов): матрица объекта,
+    точка входа, направление острия в осях спрайта, длина до острия."""
+    vs = [v.co for v in sword.data.vertices]
+    tip = max(vs, key=lambda v: v.x * v.x + v.y * v.y)
+    blade_len = Vector((tip.x, tip.y, 0)).length
+    b = Vector((tip.x, tip.y, 0)).normalized()                 # остриё в осях спрайта
+    n = Vector((0, 0, 1))
+    src = Matrix((b, n.cross(b), n)).transposed()
+    a = math.radians(12)
+    d = Vector((-math.cos(a), 0, -math.sin(a)))                # вошёл на запад, чуть вниз
+    N = Vector((0, -1, 0))                                     # плашмя к югу (к камере D)
+    dst = Matrix((d, N.cross(d), N)).transposed()
+    r_stuck = (dst @ src.transposed()).to_4x4()
+    hit_pt = Vector((HIT[0], HIT[1], Z + 1.5))
+    grip = hit_pt - d * (blade_len * 0.72)
+    return Matrix.Translation(grip) @ r_stuck, hit_pt, b, blade_len
+
+
 def build():
     info = world.build(seed=7, frames=(F0, F1))
     Z = info["castle_z"]
@@ -278,21 +297,8 @@ def build():
     fly = items.build("wooden_sword", obj_name="WoodSword_fly")
     _vis(held, F0, t_rel)
     _vis(fly, t_rel, F1 + 1)
-    vs = [v.co for v in fly.data.vertices]
-    tip = max(vs, key=lambda v: v.x * v.x + v.y * v.y)
-    blade_len = Vector((tip.x, tip.y, 0)).length
-    b = Vector((tip.x, tip.y, 0)).normalized()                 # остриё в осях спрайта
-    n = Vector((0, 0, 1))
-    src = Matrix((b, n.cross(b), n)).transposed()
-    c10 = math.cos(math.radians(12))
-    s10 = math.sin(math.radians(12))
-    d = Vector((-c10, 0, -s10))                                # летит на запад, чуть вниз
-    N = Vector((0, -1, 0))                                     # плашмя к югу (к камере D)
-    dst = Matrix((d, N.cross(d), N)).transposed()
-    r_stuck = (dst @ src.transposed()).to_4x4()
-    hit_pt = Vector((HIT[0], HIT[1], Z + 1.5))
-    grip_stuck = hit_pt - d * (blade_len * 0.72)
-    m_stuck = Matrix.Translation(grip_stuck) @ r_stuck
+    m_stuck, hit_pt, b, blade_len = sword_in_barrel(fly, Z)
+    N = Vector((0, -1, 0))
 
     sc.frame_set(t_rel)
     m0 = held.matrix_world.copy()
