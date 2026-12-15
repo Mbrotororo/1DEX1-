@@ -1,4 +1,4 @@
-"""s6_010 · Шаги на лестнице (8 с = 192 кадра). «The Descent».
+"""s6_010 · Шаги на лестнице (9 с = 216 кадров). «The Descent».
 
 A (1–100): из колодца башни: по винтовой лестнице поднимаются злодеи —
 первым Жнец (фиолетовая аура освещает ступени), за ним Херобрин, Двойник и
@@ -16,11 +16,11 @@ from shots import s2_common as S2
 from shots import s5_common as S5
 from shots import s6_common as S6
 
-F0, F1 = 1, 192
+F0, F1 = 1, 216
 T_B = 101
 T_OPEN = T_B + 16
 T_RISE = T_B + 34
-T_WALK = T_B + 54
+T_WALK = T_B + 49
 CLIMB = (("reaper", 24.0), ("herobrine", 23.0), ("double", 22.0), ("crimson", 21.0))
 
 
@@ -62,16 +62,16 @@ def build():
     k.pose(T_OPEN - 2, kneel)
     k.face(T_OPEN - 1, lids=1.0)
     k.face(T_OPEN + 3, lids=0.0, brows="down")
-    k.pose(T_OPEN + 6, {**kneel, "head": (-6, 0, 26)}, easing="EASE_IN_OUT")
-    k.pose(T_OPEN + 14, {**kneel, "head": (-8, 0, 30)})
+    k.pose(T_OPEN + 6, {**kneel, "head": (-6, -18, 4)}, easing="EASE_IN_OUT")
+    k.pose(T_OPEN + 14, {**kneel, "head": (-8, -24, 4)})
     # встаёт, опираясь на посох
-    k.pose(T_RISE, {**kneel, "chest": (18, 0, 0), "head": (-10, 0, 20),
+    k.pose(T_RISE, {**kneel, "chest": (18, 0, 0), "head": (-10, -16, 0),
                     "arm_up.R": (-40, 0, -4), "arm_lo.R": (-30, 0, 0)}, easing="EASE_IN_OUT")
-    k.pose(T_RISE + 14, "hold", extra={"head": (-4, 0, 18)}, easing="EASE_IN_OUT")
+    k.pose(T_RISE + 14, "hold", extra={"head": (-4, -14, 0)}, easing="EASE_IN_OUT")
     k.face(T_RISE + 10, brows="angry", lids=0.15)
     k.place(T_WALK - 2, turn=180.0)
     k.walk(T_WALK, [(*S2.KEEPER_AT, Z + S2.RING), (2.3, 21.4, G), (2.2, 23.5, G),
-                    (*S6.K_IN, G)], speed=2.0)
+                    (*S6.K_IN, G)], speed=2.5)
     k.life(F0, F1, seed=6015, amount=0.3, gaze=False)
     k.finish()
     sfx.at(T_OPEN, "ambient/cave/cave5", vol=0.5, flat=True)
@@ -87,9 +87,10 @@ def build():
     # B: с северо-востока (над лестничным проёмом): лицо Хранительницы 3/4,
     # справа светится яйцо, за ними — юго-западное окно с красной луной
     look.camera_move(cams["B"], [
-        (T_B, (3.4, 24.7, G + 1.3), (0.35, 21.6, G + 0.95), 36),
-        (T_WALK, (3.4, 24.75, G + 1.35), (0.6, 21.6, G + 1.3), 32),
-        (F1, (3.8, 25.6, G + 1.5), (0.9, 23.6, G + 1.35), 28),
+        (T_B, (3.4, 24.7, G + 1.45), (0.35, 21.6, G + 1.3), 36),
+        (T_WALK, (3.4, 24.75, G + 1.45), (0.7, 21.6, G + 1.45), 32),
+        (T_WALK + 36, (3.6, 25.2, G + 1.5), (2.1, 22.4, G + 1.4), 28),
+        (F1, (3.9, 25.7, G + 1.55), (0.7, 24.2, G + 1.5), 28),
     ], ease="EASE_IN_OUT", shake=0.008, seed=6012)
     S2.cuts(cuts)
     _ = (props3d, S5)

@@ -42,7 +42,7 @@ def build():
     hb.place(T_POINT, turn=to_k)
     hb.place(T_POINT + 12, turn=S6.near(to_k, (to_k + to_win) / 2))
     win = {"arm_up.R": (-96, 0, 18), "arm_lo.R": (-4, 0, 0), "chest": (0, 0, 0),
-           "head": (-4, 0, 14)}
+           "head": (-4, -16, 0)}
     hb.pose(T_POINT + 12, "idle", extra=win, easing="EASE_IN_OUT")
     hb.pose(T_B + 14, "idle", extra=win)
     # на яйцо: рука вниз, за спину Хранительницы
@@ -72,9 +72,9 @@ def build():
     k.pose(F0, "hold", extra=high)
     k.face(F0, brows="angry", lids=0.3)
     # краем глаза — на окно, на яйцо
-    k.pose(T_POINT + 14, "hold", extra={**high, "head": (-2, 0, -20)}, easing="EASE_IN_OUT")
+    k.pose(T_POINT + 14, "hold", extra={**high, "head": (-2, 26, 0)}, easing="EASE_IN_OUT")
     k.pose(T_EGG + 6, "hold", extra={**high, "head": (10, 0, 0)}, easing="EASE_IN_OUT")
-    k.pose(T_NOD + 10, "hold", extra={**high, "head": (-2, 0, 24)}, easing="EASE_IN_OUT")
+    k.pose(T_NOD + 10, "hold", extra={**high, "head": (-2, 40, 0)}, easing="EASE_IN_OUT")
     k.face(T_NOD + 8, brows="down", lids=0.0)
     k.life(F0, F1, seed=6042, amount=0.2, gaze=False)
     k.finish()

@@ -276,7 +276,7 @@ def vine_wall(name, p0, p1, z0, z1, f_grow, dur=18, *, sound=True, seed=0):
     m = ob.modifiers.new("Grow", "BUILD")
     m.frame_start = f_grow
     m.frame_duration = dur
-    ob["wall"] = (tuple(p0), tuple(p1), z0, z1)
+    ob["wall"] = [float(p0[0]), float(p0[1]), float(p1[0]), float(p1[1]), float(z0), float(z1)]
     if sound:
         mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, z0 + 0.5)
         for k, s in enumerate(("dig/grass1", "dig/grass3", "dig/grass2", "dig/grass4")):
@@ -289,7 +289,8 @@ def vine_cut(wall, frame, *, fall_to=(0.0, 0.0), drop=1.2, slope=0.55, camera=No
     """Коса прорубает стену по диагонали: верх валится в сторону fall_to
     (x, y — куда и на сколько м) и пропадает, низ оседает. Летят листья."""
     from mathutils import Quaternion
-    p0, p1, z0, z1 = wall["wall"]
+    w = list(wall["wall"])
+    p0, p1, z0, z1 = (w[0], w[1]), (w[2], w[3]), w[4], w[5]
     L = math.dist(p0, p1)
     H = z1 - z0
 
@@ -370,3 +371,68 @@ def glass_break(glass, frame, *, toward=NW_DIR, camera=None, seed=0):
     sfx.at(frame, "random/glass1", pos=c, vol=1.0)
     sfx.at(frame + 1, "random/glass2", pos=c, vol=0.8, pitch=1.15)
     sfx.at(frame + 3, "random/glass3", pos=c, vol=0.6, pitch=0.9)
+
+
+# ------------------------------------------------------------------ яйцо прыгает само
+def egg_hops(egg, f0, hops, *, scale=EGG_SCALE, sound=True, camera=None, seed=0):
+    """Яйцо прыгает само (живое): hops = [(q, n_air, h), ...] — точка (низ центра,
+    мир), кадров в полёте, высота дуги над стартом. Между прыжками — приседает
+    (сплющивается) 3 кадра. Ключи — после телепортов: свои кадры LINEAR.
+    Возвращает кадр последнего приземления."""
+    from mcfilm import tex
+    sc = bpy.context.scene
+    sc.frame_set(f0)
+    p = Vector(egg.location)
+    s = scale
+    mine = set()
+
+    def key_loc(f, v):
+        egg.location = v
+        egg.keyframe_insert("location", frame=f)
+        mine.add(f)
+
+    def key_sc(f, k):
+        egg.scale = (s * k[0], s * k[0], s * k[1])
+        egg.keyframe_insert("scale", frame=f)
+        mine.add(f)
+
+    f = f0
+    key_loc(f, p)
+    key_sc(f, (1.0, 1.0))
+    rnd = random.Random(seed)
+    for i, (q, n_air, h) in enumerate(hops):
+        q = Vector(q)
+        # присел — и толчок
+        key_sc(f + 2, (1.12, 0.8))
+        key_loc(f + 2, p)
+        f_off = f + 3
+        key_sc(f_off + 1, (0.92, 1.12))
+        dz = q.z - p.z
+        for k in range(1, n_air + 1):
+            t = k / n_air
+            if dz < 0:
+                z = p.z + dz * t * t + 4 * h * t * (1 - t)
+            else:
+                z = p.z + dz * (1 - (1 - t) ** 2) + 4 * h * t * (1 - t)
+            key_loc(f_off + k, Vector((p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, z)))
+        f_land = f_off + n_air
+        key_sc(f_land - 1, (0.95, 1.08))
+        key_sc(f_land, (1.18, 0.74))
+        key_sc(f_land + 3, (0.97, 1.04))
+        key_sc(f_land + 5, (1.0, 1.0))
+        if sound:
+            sfx.at(f_land, f"step/stone{1 + rnd.randint(0, 5)}", pos=tuple(q), vol=0.5,
+                   pitch=1.45)
+            sfx.at(f_land, "mob/endermen/portal", pos=tuple(q), vol=0.12, pitch=1.6)
+        particles.burst(f"{egg.name}_hop{f_land}", (q.x, q.y, q.z + 0.05), f_land,
+                        kind="portal", count=6, speed=(0.3, 0.9), life=(8, 16),
+                        size=(0.07, 0.03), gravity=0.4, camera=camera,
+                        seed=rnd.randint(0, 9999), radius=0.25)
+        p = q
+        f = f_land + 3
+    for fc in tex.fcurves(egg):
+        if fc.data_path in ("location", "scale"):
+            for kp in fc.keyframe_points:
+                if int(round(kp.co[0])) in mine:
+                    kp.interpolation = "LINEAR"
+    return f - 3
