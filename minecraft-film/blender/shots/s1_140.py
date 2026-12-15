@@ -29,7 +29,9 @@ from mcfilm import anim, character, fidget, items, look, sets, world
 
 F0, F1 = 1, 430
 DEX = (14.0, -27.3)                  # где 1DEX1 остановился в s1_130
-BELIY0 = (13.75, -32.0)              # лестница к южной стене: ступень x=13, верх Z+2
+# лестница к южной стене: полуступень x 13,5..14 (верх Z+2); ноги в ширину
+# 0,5 м — ровно ступень: чуть к западу, правая нога не в подступенке x = 14
+BELIY0 = (13.70, -32.0)
 BELIY1 = (13.6, -28.75)              # подошёл к 1DEX1
 BELIY2 = (13.85, -28.2)              # шаг ближе — постучать по груди
 T_B, T_C, T_D = 56, 132, 210         # монтаж
@@ -151,9 +153,12 @@ def build():
     b.pose(T_TAP_AXE + 15, "idle", extra={"head": (4, 0, 0)})
     b.face(T_TAP_AXE + 8, brows="up", mouth=0.22)
     # к стойке: меч с перекладины
+    # мечи висят на северной грани перекладины: берёт с севера, лицом на юг.
+    # Обходит восточный край стойки (x 12) между ней и 1DEX1 (x 14)
     rx = sets.RACK_X[2]
-    take_at = (rx + 0.75, sets.RACK_Y - 0.55)
-    f = b.walk(T_TAP_AXE + 18, [BELIY1 + (Z,), take_at + (Z,)], speed=1.4)
+    take_at = (rx, sets.RACK_Y + 0.62)
+    via = (12.75, -27.45)
+    f = b.walk(T_TAP_AXE + 18, [BELIY1 + (Z,), via + (Z,), take_at + (Z,)], speed=1.4)
     turn_rack = anim.Anim.heading(rx - take_at[0], sets.RACK_Y - take_at[1])
     b.place(f, turn=b._turn)
     b.place(f + 4, turn=turn_rack)
@@ -174,7 +179,7 @@ def build():
                         "head": (4, 10, 0)}, easing="EASE_OUT")
     b.pose(T_TOSS + 8, "idle", extra={"head": (8, 0, 0)})
     # к 1DEX1 вплотную: два стука пальцем по груди
-    f = b.walk(T_TOSS + 4, [take_at + (Z,), BELIY2 + (Z,)], speed=1.4)
+    f = b.walk(T_TOSS + 4, [take_at + (Z,), via + (Z,), BELIY2 + (Z,)], speed=1.4)
     turn_dex2 = anim.Anim.heading(DEX[0] - BELIY2[0], DEX[1] - BELIY2[1])
     b.place(f, turn=b._turn)
     b.place(f + 4, turn=turn_dex2)
@@ -186,9 +191,10 @@ def build():
     b.pose(T_CHEST + 14, "idle", extra={"head": (6, 0, 0)})
     b.face(T_CHEST + 10, brows=0, mouth=0.16)
     # уходит во двор, на северо-запад
-    # сперва шаг назад-влево, обходит 1DEX1 стороной (не сквозь топор в его руке)
-    b.walk(T_CHEST + 18, [BELIY2 + (Z,), (12.75, -28.55, Z), (12.15, -27.2, Z),
-                          (10.0, -22.0, Z)], speed=1.5)
+    # сперва шаг назад-влево, прочь от 1DEX1 (не сквозь топор в его руке),
+    # вдоль южной стороны стойки и за её западным краем — во двор
+    b.walk(T_CHEST + 18, [BELIY2 + (Z,), (13.2, -29.3, Z), (8.2, -29.6, Z),
+                          (6.5, -27.0, Z)], speed=1.5)
     b.life(1, F1, seed=141, amount=0.4)
 
     # --- 1DEX1 ---
@@ -254,7 +260,12 @@ def build():
     a.pose(T_TAP_AXE - 8, PRESENT, easing="EASE_OUT")
     a.pose(T_TAP_AXE + 14, PRESENT, extra={"head": (6, 0, 0)})
     a.face(T_TAP_AXE + 2, brows="up", mouth=0.15)
-    # Белый уходит к стойке — 1DEX1 следит; меч летит в траву — брови вверх
+    # Белый уходит к стойке — 1DEX1 следит (стойка на западе: поворачивается
+    # и сам); меч летит в траву — брови вверх
+    a.place(T_TAP_AXE + 22, turn=to_beliy1)
+    a.place(T_TAP_AXE + 34, turn=-50)
+    a.place(T_TOSS + 8, turn=-50)
+    a.place(T_CHEST - 6, turn=to_beliy1)
     a.pose(T_TAP_AXE + 24, "hold", extra={"head": (-4, -22, 0)})
     a.pose(T_TOSS - 4, "hold", extra={"head": (4, -34, 0)})
     a.face(T_TOSS + 4, brows="up", mouth=0.3)
@@ -302,7 +313,7 @@ def build():
     # бросок: из руки по дуге, кувырок, ложится плашмя в траву
     sc.frame_set(T_TOSS + 1)
     m0 = sword_h.matrix_world.copy()
-    land = Vector((take_at[0] - 1.9, take_at[1] - 1.2, Z + 0.03))
+    land = Vector((take_at[0] - 1.8, take_at[1] + 0.9, Z + 0.03))   # к северо-западу, мимо стойки
     n = 14
     q0 = m0.to_quaternion()
     q1 = Quaternion((0, 0, 1), math.radians(-120)) @ Quaternion((1, 0, 0), math.radians(0))
