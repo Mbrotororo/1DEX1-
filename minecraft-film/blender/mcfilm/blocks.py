@@ -131,6 +131,9 @@ DEFS["campfire_fire"] = dict(kind="cross", side="campfire_fire", alpha="CLIP",
                              emission=6.0, tint=None, solid=False)
 DEFS["soul_fire"] = dict(kind="cross", side="soul_fire_0", alpha="CLIP",
                          emission=6.0, tint=None, solid=False)
+# обычный огонь (горящие крыши, стрелы)
+DEFS["fire"] = dict(kind="cross", side="fire_0", alpha="CLIP", emission=2.2, tint=None,
+                    solid=False)
 
 
 # ---------------------------------------------------------------------------

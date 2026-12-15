@@ -132,8 +132,9 @@ def build():
     ], ease="EASE_IN_OUT", shake=0.008, seed=430)
     camB = S4.camera("CamB", 32)
     look.camera_move(camB, [
-        (T_CUT_B, (31.4, -34.75, top + 1.3), (12.0, 6.0, Z + 18.0), 32),
-        (T_CUT_C, (31.2, -34.7, top + 1.25), (10.0, 8.0, Z + 20.0), 32),
+        # за плечом 1DEX1, на линии «плечо → знамя»: рука с мечом ведёт взгляд
+        (T_CUT_B, (31.62, -35.05, top + 1.45), (0.5, 13.85, Z + 18.5), 30),
+        (T_CUT_C, (31.5, -34.95, top + 1.4), (0.5, 13.85, Z + 19.5), 32),
     ], ease="EASE_IN_OUT", shake=0.008, seed=431)
     camC = S4.camera("CamC", 55)
     look.camera_move(camC, [

@@ -58,7 +58,8 @@ def build():
     cr.place(T_THRUST - 4, turn=turn_ag)
     # выпад: шаг вперёд, рука вперёд, копьё горизонтально к носу Агента
     lunge = {"chest": (10, -10, 0), "head": (-4, 8, 0),
-             "arm_up.R": (-86, 0, 2), "arm_lo.R": (-2, 0, 0),
+             # Багровый стоит на блок выше Агента: рука чуть вниз — остриё у носа
+             "arm_up.R": (-64, 0, 2), "arm_lo.R": (-2, 0, 0),
              "arm_up.L": (-40, 0, 40), "arm_lo.L": (-20, 0, 0),
              "leg_up.R": (-36, 0, 0), "leg_lo.R": (34, 0, 0),
              "leg_up.L": (22, 0, 0), "leg_lo.L": (8, 0, 0), "drop": 1.2}
@@ -96,12 +97,12 @@ def build():
     S3.camera_move(cam, [
         (F0, tuple(c0 + Vector((0, 0, 1.6)) - to_ag * 0.8), (cx, cy, cz + 1.9), 26),
         (T_SPIN[1], tuple(c0 + Vector((0, 0, 1.7)) - to_ag * 0.4), (cx, cy, cz + 2.0), 26),
-        (T_THRUST, tuple(mid + perp * 2.4 + Vector((0, 0, 1.55))),
-         tuple(head - to_ag * 0.35), 36),
-        (T_FREEZE, tuple(mid + perp * 1.7 + to_ag * 0.4 + Vector((0, 0, 1.6))),
-         tuple(head - to_ag * 0.2), 44),
-        (F1, tuple(mid + perp * 1.7 + to_ag * 0.4 + Vector((0, 0, 1.6))),
-         tuple(head - to_ag * 0.2), 44),
+        (T_THRUST, tuple(Vector((mid.x, mid.y, head.z + 0.45)) + perp * 2.6),
+         tuple(head + Vector((0, 0, 0.3)) - to_ag * 0.5), 34),
+        (T_FREEZE, tuple(Vector((mid.x, mid.y, head.z + 0.3)) + perp * 1.9 + to_ag * 0.35),
+         tuple(head + Vector((0, 0, 0.26)) - to_ag * 0.3), 40),
+        (F1, tuple(Vector((mid.x, mid.y, head.z + 0.3)) + perp * 1.9 + to_ag * 0.35),
+         tuple(head + Vector((0, 0, 0.26)) - to_ag * 0.3), 40),
     ], ease="EASE_IN_OUT", shake=0.01, seed=70)
     S3.freeze_tint(T_FREEZE, V.COLOR["crimson"])
     _ = cast

@@ -65,7 +65,7 @@ def build():
         a.pose(F0, "hold")
         t0 = T_CUT_B - 26 + i * 6
         a.place(t0 - 1, (x0, y, top), turn=90.0)
-        t = a.walk(t0, [(x0, y, top), (34.6 - i * 1.4, y, top)], speed=4.6, ease=0.2)
+        t = a.walk(t0, [(x0, y, top), (33.4 - i * 1.4, y, top)], speed=4.6, ease=0.2)
         # надевает: левая рука вскидывает шлем на голову на бегу
         T_ON = t0 + 30
         a.pose(T_ON - 8, "hold", extra={"arm_up.L": (-60, 0, 20), "arm_lo.L": (-80, 0, 0)},
@@ -107,18 +107,18 @@ def build():
     # --- камеры ---
     camA = S4.camera("CamA", 24)
     look.camera_move(camA, [
-        (F0, (31.5, -24.0, Z + 7.5), (35.0, -35.0, top + 2.0), 24),
-        (T_CUT_B, (30.0, -24.5, Z + 8.0), (27.0, -35.0, top + 1.5), 22),
+        (F0, (24.0, -14.5, Z + 8.5), (36.5, -35.0, top + 2.2), 26),
+        (T_CUT_B, (24.6, -15.2, Z + 9.0), (32.0, -35.0, top + 1.3), 26),
     ], ease="EASE_IN_OUT", shake=0.015, seed=470)
     camB = S4.camera("CamB", 28)
     look.camera_move(camB, [
-        (T_CUT_B, (29.0, -35.55, top + 1.25), (21.0, -34.6, top + 1.4), 28),
-        (T_CUT_C, (29.2, -35.55, top + 1.3), (33.0, -34.6, top + 1.4), 28),
+        (T_CUT_B, (37.3, -34.75, top + 1.55), (26.0, -34.7, top + 1.2), 30),
+        (T_CUT_C, (37.55, -34.75, top + 1.6), (27.5, -34.7, top + 1.15), 30),
     ], ease="EASE_IN_OUT", shake=0.02, seed=471)
     camC = S4.camera("CamC", 30)
     look.camera_move(camC, [
-        (T_CUT_C, (35.0, 4.6, Z + 1.35), (34.5, 8.6, Z + 1.6), 30),
-        (F1, (34.9, 5.0, Z + 1.38), (34.5, 8.6, Z + 1.7), 34),
+        (T_CUT_C, (34.9, 5.5, Z + 1.45), (34.5, 8.8, Z + 1.6), 32),
+        (F1, (34.8, 5.9, Z + 1.47), (34.5, 8.8, Z + 1.7), 36),
     ], ease="EASE_IN_OUT", shake=0.015, seed=472)
     S4.cuts([(F0, camA), (T_CUT_B, camB), (T_CUT_C, camC)])
     return dict(frames=(F0, F1))

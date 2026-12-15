@@ -1,0 +1,466 @@
+"""Общее для сцены 5 «ОСАДА» (s5_010 … s5_200).
+
+Южные ворота замка. Проход ворот — блоки x -2..2, y -40..-33, высота 7
+(пол — верх Z, под аркой до Z+7). Створки — в арке (ряд y = -40), решётка —
+ряд y = -38 (поднята: в стене над аркой). Перед воротами — мост (доски,
+y -50..-41, верх Z), дальше дорога вниз по гребню на юг к лесу (у = -60 — на
+6 м ниже, у = -90 — на 21 м). Лестница на стену: ступени x 12..26, y -33..-31,
+верх ступени x — Z + (x - 11); наверху у x 26 — дорожка стены (верх Z+15).
+
+Время — к полуночи: красная луна поднимается (в начале низко над лесом, в
+полночь — в зените над башней яйца).
+"""
+
+import math
+import os
+import random
+
+import bpy
+from mathutils import Vector
+
+from mcfilm import anim, blocks, character, cloth, items, look, paths, props3d, sets, sfx
+from mcfilm import villains as V
+from mcfilm import world
+
+from shots import s4_common as S4
+
+GATE_X = (-2, 2)                 # блоки прохода
+GATE_FRONT = -40                 # ряд створок (арка)
+PORTC_Y = -38                    # ряд решётки
+GATE_C = (0.5, -40.0)            # середина проёма на лицевой грани
+TNT_AT = (0.5, -41.6)            # куда Крипер ставит TNT (на мосту у створок)
+DROP_AT = (-2.6, -44.2)          # связка, которую он роняет (у перил моста)
+STAIR_Y = -32.0                  # середина лестницы на стену (y -33..-31)
+CMD_AT = (0.5, -21.0)            # Командор во дворе
+REAPER_AT = (-22.0, -55.0)       # холм Жнеца (юго-запад, ниже площадки)
+FOREST = S4.FOREST
+MOON_AZ = S4.MOON_AZ
+
+
+def stair_top(x):
+    """Верх ступени лестницы на стену под точкой x (относительно Z)."""
+    b = math.floor(x)
+    return float(min(15, max(0, b - 11)))
+
+
+def siege(F0, F1, *, moon_el=24.0, moon_az=None, alarm=1.0, fog=0.003, exposure=1.15):
+    """Ночь осады: замок, красная луна (moon_el — высота над горизонтом),
+    фонари замка горят в полную силу (тревога). Возвращает dict(Z, world, moon)."""
+    info = world.build(seed=7, frames=(F0, F1))
+    Z = info["castle_z"]
+    sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
+    sc.eevee.volumetric_end = 900
+    az = MOON_AZ if moon_az is None else moon_az
+    look.world("night", elev=moon_el, azim=az, fog_density=fog)
+    sun = look.sun("blood", elev=moon_el, azim=az, power=0.6)
+    rim = bpy.data.objects.get("Sun_Rim")
+    if rim is not None:
+        rim.data.energy = 0.25
+        rim.data.color = (0.4, 0.55, 1.0)
+    look.area("SkyFill", (0.0, -10.0, Z + 50.0), (0.0, -30.0, Z), size=90.0, power=2600.0,
+              color=(0.35, 0.45, 0.9), shadow=False)
+    d = look.sun_vector(moon_el, az)
+    c = (0.5, -10.0, Z + 10)
+    loc = (c[0] + d[0] * 600, c[1] + d[1] * 600, c[2] + d[2] * 600)
+    m = props3d.moon("BloodMoon", loc, size=230.0, face=c)
+    m.active_material.node_tree.nodes["Tint"].inputs["B"].default_value = props3d.MOON_RED
+    cl = bpy.data.materials.get("MC_Clouds")
+    if cl is not None:
+        b = cl.node_tree.nodes.get("Principled BSDF")
+        b.inputs["Base Color"].default_value = (0.32, 0.3, 0.34, 1)
+        b.inputs["Emission Color"].default_value = (0.5, 0.18, 0.2, 1)
+        b.inputs["Emission Strength"].default_value = 0.035
+    for ob in bpy.data.objects:
+        if ob.type == "LIGHT":
+            if ob.data.type in ("SUN", "AREA"):
+                ob.data.volume_factor = 0.0
+            elif ob.name.startswith("Castle_L"):
+                ob.data.energy *= alarm
+                ob.data.volume_factor = 0.0
+    look.compositor(grade="night", bloom=0.6, vignette=0.42, threshold=0.8)
+    sc.view_settings.exposure = exposure
+    return dict(Z=Z, world=info["world"], moon=m, sun=sun, scene=sc)
+
+
+def top_at(w, x, y, Z, z_max=40):
+    """Верх самого высокого блока замка в столбце (x, y) или None."""
+    bx, by = math.floor(x), math.floor(y)
+    for z in range(Z + z_max, Z - 3, -1):
+        if (bx, by, z) in w.blocks:
+            return z + 1
+    return None
+
+
+def ground_z(x, y, w=None, Z=None):
+    """Пол под точкой: блок замка (если есть w) или рельеф."""
+    if w is not None and Z is not None:
+        t = top_at(w, x, y, Z, z_max=3)
+        if t is not None:
+            return float(t)
+    return float(world.ground(math.floor(x), math.floor(y)) + 1)
+
+
+# --------------------------------------------------------------------- ворота
+def gate_doors(Z, name="GateDoors"):
+    """Закрытые створки ворот в арке (отдельный объект: взрыв его прячет)."""
+    w = blocks.World()
+    for x in range(GATE_X[0], GATE_X[1] + 1):
+        for z in range(0, 7):
+            nm = "dark_oak_log" if z in (1, 5) else "spruce_planks"
+            if x == 0 and z in (2, 3):
+                nm = "dark_oak_planks"
+            w.set((x, GATE_FRONT, Z + z), nm, "x" if nm.endswith("log") else None)
+    return w.build(name, frames=(1, 2))
+
+
+def portcullis(Z, name="Portcullis"):
+    """Решётка ворот (железные прутья x -2..2, 5 рядов) — опущена в нуле,
+    поднята — смещение z +5 (уходит в стену над аркой)."""
+    w = blocks.World()
+    for x in range(GATE_X[0], GATE_X[1] + 1):
+        for z in range(0, 5):
+            w.set((x, PORTC_Y, Z + z), "iron_bars", "x")
+    ob = w.build(name, frames=(1, 2))
+    ob.location.y = 0.02            # не в одной плоскости с прутьями замка
+    return ob
+
+
+LEVER_AT = (-3.5, -32.0, 1.3)    # рычаг решётки: северная грань башни у выхода из прохода
+
+
+def lever(Z, name="GateLever", *, down=False):
+    """Рычаг решётки на стене (булыжная подставка + палка). Возвращает ручку
+    (её вращают: lever_pull). down=True — ручка уже опущена."""
+    base = blocks.prop(name + "_base", "cobblestone", a=(5, 0, 4), b=(11, 3, 12))
+    base.location = (LEVER_AT[0], LEVER_AT[1] + 3 / 32, Z + LEVER_AT[2])
+    piv = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(piv)
+    piv.location = (LEVER_AT[0], LEVER_AT[1] + 0.2, Z + LEVER_AT[2])
+    stick = blocks.prop(name + "_stick", "oak_planks", a=(7, 7, 0), b=(9, 9, 10))
+    stick.parent = piv
+    stick.location = (0.0, 0.0, 10 / 32)
+    piv.rotation_euler = (-0.75 if not down else 0.75, 0.0, 0.0)
+    return piv
+
+
+def lever_pull(piv, frame, *, down=True, dur=6):
+    """Рычаг щёлкает вниз (или вверх) за dur кадров, со звуком."""
+    a0, a1 = (-0.75, 0.75) if down else (0.75, -0.75)
+    piv.rotation_euler = (a0, 0.0, 0.0)
+    piv.keyframe_insert("rotation_euler", index=0, frame=frame)
+    piv.rotation_euler = (a1, 0.0, 0.0)
+    piv.keyframe_insert("rotation_euler", index=0, frame=frame + dur)
+    sfx.at(frame + dur, "random/click", obj=piv, vol=0.7, pitch=0.6)
+
+
+def portcullis_move(ob, f0, f1, *, up, sound=True):
+    """Решётка едет вверх (up=True) или падает (up=False) с f0 до f1."""
+    z0, z1 = (0.0, 5.0) if up else (5.0, 0.0)
+    ob.location.z = z0
+    ob.keyframe_insert("location", index=2, frame=f0)
+    ob.location.z = z1
+    ob.keyframe_insert("location", index=2, frame=f1)
+    from mcfilm import tex
+    for fc in tex.fcurves(ob):
+        if fc.data_path == "location":
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR" if up else "BEZIER"
+                kp.easing = "EASE_IN"
+    if sound:
+        if up:
+            for f in range(f0, f1, 6):
+                sfx.at(f, "block/chain/step1" if (f // 6) % 2 else "block/chain/step2",
+                       pos=(0.5, PORTC_Y, 0), vol=0.5, pitch=0.7)
+        else:
+            sfx.at(f1, "random/anvil_land", pos=(0.5, PORTC_Y, 0), vol=0.8, pitch=0.6)
+
+
+TNT_CELLS = [(0, -41, 0), (0, -41, 1)]          # два TNT у створок (клетки, z над Z)
+
+
+def tnt_block(name, cell, Z, *, size=1.0):
+    """TNT-блок в клетке (x, y, dz) мира (полный блок, как в игре)."""
+    ob = V.tnt(name, size=size)
+    ob.location = (cell[0] + 0.5, cell[1] + 0.5, Z + cell[2] + 0.5 * size)
+    return ob
+
+
+def tnt_flash(ob, f0, f1, *, period=8, swell=True):
+    """Подожжённый TNT мигает белым (как в игре) с f0 до f1; к концу
+    чуть раздувается. Белая оболочка — отдельный куб поверх блока."""
+    from mcfilm import tex
+    m = bpy.data.materials.get("tnt_flash_white")
+    if m is None:
+        m = bpy.data.materials.new("tnt_flash_white")
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        e = nt.nodes.new("ShaderNodeEmission")
+        e.inputs["Color"].default_value = (1, 1, 1, 1)
+        e.inputs["Strength"].default_value = 1.6
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mx = nt.nodes.new("ShaderNodeMixShader")
+        mx.inputs["Fac"].default_value = 0.55
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(tr.outputs[0], mx.inputs[1])
+        nt.links.new(e.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], out.inputs[0])
+        if hasattr(m, "surface_render_method"):
+            m.surface_render_method = "BLENDED"
+    me = bpy.data.meshes.new(ob.name + "_flash")
+    s = 0.505
+    vs = [(x, y, z) for x in (-s, s) for y in (-s, s) for z in (-s, s)]
+    fs = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    me.from_pydata(vs, [], fs)
+    me.materials.append(m)
+    fl = bpy.data.objects.new(ob.name + "_flash", me)
+    ob.users_collection[0].objects.link(fl)
+    fl.parent = ob
+    on = False
+    for f in range(f0 - 1, f1 + 1):
+        want = f >= f0 and ((f - f0) // (period // 2)) % 2 == 0
+        if f == f0 - 1 or want != on:
+            fl.hide_render = not want
+            fl.keyframe_insert("hide_render", frame=f)
+            on = want
+    for fc in tex.fcurves(fl):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "CONSTANT"
+    if swell:
+        s0 = tuple(ob.scale)
+        ob.keyframe_insert("scale", frame=f1 - 10)
+        ob.scale = tuple(v * 1.12 for v in s0)
+        ob.keyframe_insert("scale", frame=f1)
+    sfx.at(f0, "random/fuse", obj=ob, vol=0.9)
+    return fl
+
+
+def key_visible(ob, frame, visible):
+    """С кадра frame объект виден (visible=True) или спрятан; до — наоборот."""
+    for fr, hid in ((frame - 1, visible), (frame, not visible)):
+        ob.hide_render = hid
+        ob.keyframe_insert("hide_render", frame=fr)
+        ob.hide_viewport = hid
+        ob.keyframe_insert("hide_viewport", frame=fr)
+
+
+# --------------------------------------------------------------------- герои
+def knight(name, skin, *, weapon="iron_sword", shield=False, bow=False, frame=1,
+           loc=None, turn=0.0):
+    """Рыцарь Ордена → Anim (.ch, .weapon, .shield). bow=True — бело-голубой
+    лук рыцарей (knight_bow) в левой руке вместо меча."""
+    ch = sets.knight(name, skin, weapon=None)
+    a = anim.Anim(ch)
+    a.ch = ch
+    a.weapon = a.shield = None
+    if bow:
+        a.weapon = items.build("knight_bow", obj_name=f"{name}_bow")
+        items.hold(ch, a.weapon, "L", tilt=-10, twist=90)
+    elif weapon:
+        a.weapon = items.hold(ch, items.build(weapon, obj_name=f"{name}_w"), "R")
+    if shield:
+        a.shield = items.shield(f"{name}_shield")
+        items.hold_shield(ch, a.shield)
+    if loc is not None:
+        a.place(frame, loc, turn=turn)
+    return a
+
+
+def commander(*, frame=1, loc=None, turn=0.0, trident=True, wind=0.8):
+    """Командор: плащ с гербом, ледяной трезубец в правой руке."""
+    cmd = sets.knight("Commander", sets.COMMANDER_SKIN, armor=None, weapon=None)
+    cape = cloth.cape(cmd, wind=wind, seed=5)
+    c = anim.Anim(cmd)
+    c.ch, c.cape, c.weapon = cmd, cape, None
+    if loc is not None:
+        c.place(frame, loc, turn=turn)
+    if trident:
+        props = os.path.join(paths.FILM, "props")
+        tri = items.build(os.path.join(props, "ice_trident.png"), px=0.068, grip=(5.0, 11.0),
+                          obj_name="IceTrident")
+        c.pose(frame, "hold")
+        bpy.context.scene.frame_set(frame)
+        c.weapon = items.hold(cmd, tri, "R", tilt=48)
+    return c
+
+
+def dex(*, axe_in_hand=False, frame=1, loc=None, turn=0.0, name="1DEX1"):
+    """1DEX1: топор за спиной или в правой руке (.weapon)."""
+    ch = character.build(name, "skins/10_1dex1.png")
+    axe = items.build("diamond_axe", obj_name="Axe_hand" if axe_in_hand else "Axe_back")
+    a = anim.Anim(ch)
+    a.ch = ch
+    if axe_in_hand:
+        a.weapon = items.hold(ch, axe, "R")
+    else:
+        items.on_back(ch, axe, "axe")
+        a.weapon = None
+        a.axe_back = axe
+    if loc is not None:
+        a.place(frame, loc, turn=turn)
+    return a
+
+
+def villain(key, *, frame=1, loc=(0, 0, 0), turn=0.0, **kw):
+    return V.build(key, loc=loc, turn=turn, frame=frame, **kw)
+
+
+# --------------------------------------------------------------------- нежить
+def horde(prefix, n, center, f0, path_fn, *, spread=(4.0, 3.0), speed=(0.6, 0.95), seed=0,
+          glow=True, skeleton_every=0, w=None, Z=None):
+    """Толпа зомби: n штук вокруг center (x, y), каждый идёт по пути
+    path_fn(start_xy, rnd) → [(x, y), ...] (z берётся по полу). Возвращает
+    список Anim (у скелетов role="skeleton")."""
+    rnd = random.Random(seed)
+    out = []
+    for i in range(n):
+        sx = center[0] + rnd.uniform(-spread[0], spread[0])
+        sy = center[1] + rnd.uniform(-spread[1], spread[1])
+        pts2 = path_fn((sx, sy), rnd)
+        pts = [(x, y, ground_z(x, y, w, Z)) for x, y in [(sx, sy)] + list(pts2)]
+        dx, dy = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
+        turn = anim.Anim.heading(dx, dy)
+        if skeleton_every and i % skeleton_every == skeleton_every - 1:
+            a = V.skeleton(f"{prefix}{i:02d}", pts[0], turn, frame=f0)
+            a.walk(f0 + rnd.randint(0, 10), pts, speed=rnd.uniform(*speed) * 1.1)
+        else:
+            a = V.zombie(f"{prefix}{i:02d}", pts[0], turn, frame=f0,
+                         eyes_glow=4.0 if glow else 0.0)
+            V.shamble(a, f0 + rnd.randint(0, 10), pts, speed=rnd.uniform(*speed))
+        out.append(a)
+    return out
+
+
+def mob_die(a, frame, *, side=1, poof=True, camera=None):
+    """Смерть моба как в игре: красная вспышка, валится на бок за 20 кадров,
+    потом облачко дыма — и его нет."""
+    from mcfilm import blood, particles
+    blood.hurt(a, frame, dur=20, strength=0.5)
+    a.tilt(frame, 0, 0)
+    a.tilt(frame + 18, 0, 90 * side, interp="BEZIER")
+    sfx.at(frame, "mob/zombie/death" if getattr(a, "role", "") == "zombie"
+           else "mob/skeleton/death", obj=a.rig, vol=0.7)
+    if poof:
+        sc = bpy.context.scene
+        sc.frame_set(frame + 18)
+        p = a.rig.matrix_world @ a.rig.pose.bones["chest"].head
+        particles.burst(f"{a.rig.name}_poof", tuple(p), frame + 20, kind="poof", count=10,
+                        camera=camera or particles.auto_view())
+        hide_from(a, frame + 21)
+
+
+def hide_from(a, frame):
+    """Персонаж и всё, что на нём, исчезает с кадра frame."""
+    rig = a.rig
+    obs = [rig] + [o for o in bpy.data.objects if o.parent is rig]
+    for o in obs:
+        for fr, hid in ((frame - 1, False), (frame, True)):
+            o.hide_render = hid
+            o.keyframe_insert("hide_render", frame=fr)
+            o.hide_viewport = hid
+            o.keyframe_insert("hide_viewport", frame=fr)
+
+
+def show_from(a, frame):
+    rig = a.rig
+    obs = [rig] + [o for o in bpy.data.objects if o.parent is rig]
+    for o in obs:
+        for fr, hid in ((frame - 1, True), (frame, False)):
+            o.hide_render = hid
+            o.keyframe_insert("hide_render", frame=fr)
+            o.hide_viewport = hid
+            o.keyframe_insert("hide_viewport", frame=fr)
+
+
+# --------------------------------------------------------------------- камера
+def camera(name, lens=35.0):
+    return S4.camera(name, lens)
+
+
+def bone_at(a, frame, bone="chest"):
+    """Где кость персонажа в мире на кадре frame (после всех ключей)."""
+    bpy.context.scene.frame_set(frame)
+    return a.rig.matrix_world @ a.rig.pose.bones[bone].head
+
+
+def follow(cam, a, f0, f1, offset, *, step=8, lens=30.0, aim=(0.0, 0.0, 0.15),
+           shake=0.01, seed=0, bone="chest"):
+    """Камера едет за персонажем: положение = кость + offset, смотрит на
+    кость + aim; ключи через step кадров (плавно, Безье)."""
+    keys = []
+    frames = list(range(f0, f1, step)) + [f1]
+    for f in frames:
+        p = bone_at(a, f, bone)
+        keys.append((f, tuple(p + Vector(offset)), tuple(p + Vector(aim)), lens))
+    return look.camera_move(cam, keys, shake=shake, seed=seed)
+
+
+def jolt(cam, frame, *, amp=0.25, dur=18, seed=0):
+    """Удар взрывной волны по камере: резкий толчок и затухающая дрожь
+    (delta_location — поверх обычного движения камеры)."""
+    rnd = random.Random(seed)
+    cam.delta_location = (0.0, 0.0, 0.0)
+    cam.keyframe_insert("delta_location", frame=frame - 1)
+    for k in range(0, dur, 2):
+        a = amp * (1 - k / dur) ** 2
+        cam.delta_location = (rnd.uniform(-a, a), rnd.uniform(-a, a), rnd.uniform(-a, a) * 0.6)
+        cam.keyframe_insert("delta_location", frame=frame + k)
+    cam.delta_location = (0.0, 0.0, 0.0)
+    cam.keyframe_insert("delta_location", frame=frame + dur)
+
+
+def side_hop(a, frame, q, *, height=0.45, n_air=8, extra=None):
+    """Отскок вбок/назад, не поворачиваясь (уворот): присел → дуга → присел.
+    Возвращает кадр, когда снова стоит."""
+    x0, y0, z0 = a._loc
+    x1, y1, z1 = q
+    crouch = dict(anim.POSES["crouch"], **(extra or {}))
+    a.pose(frame + 2, crouch, easing="EASE_OUT")
+    a.place(frame + 2, (x0, y0, z0), interp="LINEAR")
+    for k in range(1, n_air + 1):
+        t = k / n_air
+        a.place(frame + 2 + k, (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t,
+                                z0 + (z1 - z0) * t + 4 * height * t * (1 - t)), interp="LINEAR")
+    tuck = {"chest": (12, 0, 0), "leg_up.R": (-50, 0, 0), "leg_lo.R": (70, 0, 0),
+            "leg_up.L": (-44, 0, 0), "leg_lo.L": (66, 0, 0), **(extra or {})}
+    a.pose(frame + 4, tuck, easing="EASE_OUT")
+    a._free.append((frame + 3, frame + 1 + n_air))
+    f_land = frame + 2 + n_air
+    a.pose(f_land, crouch)
+    sfx.mark(a.rig, frame + 2, "jump", amp=0.5)
+    sfx.mark(a.rig, f_land, "land", amp=0.45)
+    a._loc = (x1, y1, z1)
+    return f_land + 4
+
+
+def ground_path(pts, w, Z, step=0.5):
+    """Ломаная по земле: точки через step м, z — пол под каждой."""
+    out = []
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(1, int(math.dist((x0, y0), (x1, y1)) / step))
+        for k in range(n):
+            t = k / n
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            out.append((x, y, ground_z(x, y, w, Z)))
+    x, y = pts[-1]
+    out.append((x, y, ground_z(x, y, w, Z)))
+    return out
+
+
+def cuts(pairs):
+    S4.cuts(pairs)
+
+
+def smoke_columns(Z, pts, frames, *, seed=0):
+    """Столбы дыма над пожарами (крыши, ворота)."""
+    from mcfilm import particles
+    out = []
+    for i, (x, y, z) in enumerate(pts):
+        out += particles.smoke(f"Smoke{i}", (x, y, z), frames, kind="dark_smoke", rate=3.0,
+                               life=(60, 100), rise=2.2, drift=(0.8, 0.3), size=(1.0, 3.5),
+                               seed=seed + i)
+    return out
+
+
+PX = character.PX
+_ = Vector

@@ -68,13 +68,13 @@ def build():
     # --- камеры ---
     camA = S4.camera("CamA", 28)
     look.camera_move(camA, [
-        (F0, (31.6, -34.75, top + 1.15), (12.0, -21.0, Z + 1.5), 28),
-        (T_CUT, (31.3, -34.7, top + 1.2), (14.0, -20.0, Z + 3.0), 28),
+        (F0, (31.3, -35.2, top + 1.9), (21.0, -21.5, Z + 5.0), 24),
+        (T_CUT, (31.2, -35.15, top + 1.95), (22.5, -21.0, Z + 5.4), 24),
     ], ease="EASE_IN_OUT", shake=0.01, seed=420)
     camB = S4.camera("CamB", 50)
     look.camera_move(camB, [
-        (T_CUT, (30.1, -31.3, top + 1.05), (S4.DEX_X, -33.3, top + 0.95), 50),
-        (F1, (30.25, -31.4, top + 1.0), (S4.DEX_X, -33.3, top + 0.95), 52),
+        (T_CUT, (30.0, -30.7, top + 0.35), (S4.DEX_X + 0.1, -33.25, top + 0.95), 38),
+        (F1, (30.1, -30.85, top + 0.38), (S4.DEX_X + 0.1, -33.25, top + 0.97), 40),
     ], ease="EASE_IN_OUT", shake=0.006, seed=421)
     S4.cuts([(F0, camA), (T_CUT, camB)])
     return dict(frames=(F0, F1))

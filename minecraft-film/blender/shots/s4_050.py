@@ -96,7 +96,8 @@ def build():
     ], ease="EASE_IN_OUT", shake=0.008, seed=450)
     fwd = (math.sin(math.radians(to_forest)), -math.cos(math.radians(to_forest)))
     camB = S4.camera("CamB", 30)
-    b0 = (CRENEL[0] - fwd[0] * 1.6 + 0.35, CRENEL[1] - fwd[1] * 1.6, top + 1.85)
+    # над правым плечом, выше зубцов: зубец не лезет в кадр, лес — внизу за ним
+    b0 = (CRENEL[0] - fwd[0] * 1.3 - 0.25, CRENEL[1] - fwd[1] * 1.3, top + 2.4)
     look.camera_move(camB, [
         (T_CUT_B, b0, (S4.FOREST[0], S4.FOREST[1], Z - 18.0), 30),
         (T_CUT_C, (b0[0] + 0.05, b0[1] + 0.15, b0[2] + 0.05), (S4.FOREST[0], S4.FOREST[1], Z - 20.0), 34),
@@ -109,10 +110,10 @@ def build():
     ], ease="EASE_IN_OUT", shake=0.004, seed=452)
     camD = S4.camera("CamD", 50)
     look.camera_move(camD, [
-        (T_CUT_D, (CRENEL[0] + fwd[0] * 2.6, CRENEL[1] + fwd[1] * 2.6, top + 1.55),
-         (CRENEL[0], CRENEL[1], top + 1.6), 50),
-        (F1, (CRENEL[0] + fwd[0] * 2.3, CRENEL[1] + fwd[1] * 2.3, top + 1.58),
-         (CRENEL[0], CRENEL[1], top + 1.62), 56),
+        (T_CUT_D, (CRENEL[0] + fwd[0] * 4.4, CRENEL[1] + fwd[1] * 4.4, top + 1.5),
+         (CRENEL[0], CRENEL[1], top + 1.4), 40),
+        (F1, (CRENEL[0] + fwd[0] * 4.0, CRENEL[1] + fwd[1] * 4.0, top + 1.52),
+         (CRENEL[0], CRENEL[1], top + 1.45), 44),
     ], ease="EASE_IN_OUT", shake=0.005, seed=453)
     S4.cuts([(F0, camA), (T_CUT_B, camB), (T_CUT_C, camC), (T_CUT_D, camD)])
     _ = pie_png

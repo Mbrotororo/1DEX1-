@@ -28,9 +28,12 @@ QUALITY = {
                     vol_samples=24, shadow_pool="1024", shadow_scale=0.25),
     "draft": dict(res=(1280, 720), samples=8, motion_blur=False, vol_tile="8", step=1,
                   vol_samples=48, shadow_pool="1024", shadow_scale=0.5),
-    # видеокарта: 32 сэмпла + шумодав ≈ 64 без него, но вдвое быстрее
+    # видеокарта: 32 сэмпла + шумодав ≈ 64 без него, но вдвое быстрее.
+    # Тени — пул 1024 МБ, как в «hd» (эту картинку 1DEX1 выбрал): при 2048 на
+    # видеокарте с 8 ГБ атлас теней может не выделиться — тогда всё в тени,
+    # кадр синий и тёмный
     "final": dict(res=(1920, 1080), samples=32, motion_blur=True, vol_tile="4", step=1,
-                  vol_samples=96, shadow_pool="2048", shadow_scale=1.0, denoise=True),
+                  vol_samples=96, shadow_pool="1024", shadow_scale=1.0, denoise=True),
     # 1080p на процессоре: мало сэмплов, а «песок» в тенях убирает шумодав
     "hd": dict(res=(1920, 1080), samples=6, motion_blur=False, vol_tile="8", step=1,
                vol_samples=48, shadow_pool="1024", shadow_scale=1.0, denoise=True),

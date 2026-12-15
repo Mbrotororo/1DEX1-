@@ -59,6 +59,10 @@ def night(F0, F1, *, moon=True, torches=0.35):
         rim.data.color = (0.4, 0.55, 1.0)
     look.area("SkyFill", (30.0, -10.0, Z + 40.0), (30.0, -30.0, Z), size=60.0, power=1600.0,
               color=(0.35, 0.45, 0.9), shadow=False)
+    # тёплый отсвет двора на лицах сидящих (луна у них за спиной)
+    look.area("YardGlow", (DEX_X + 0.8, EDGE_Y + 4.5, Z + WALK + 2.2),
+              (DEX_X + 0.8, EDGE_Y - 0.2, Z + WALK + 0.8), size=4.0, power=90.0,
+              color=(1.0, 0.68, 0.42), shadow=False)
     out = dict(Z=Z, sun=sun)
     if moon:
         d = look.sun_vector(MOON_EL, MOON_AZ)
