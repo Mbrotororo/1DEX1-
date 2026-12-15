@@ -148,8 +148,9 @@ def build():
            easing="EASE_IN")
     F_JUMP, N_AIR = T_TURN + 12, 14
     # руки за голову чуть дальше 180°: лёжа ничком кисти над полом, а не в нём
-    # (на 177° руки наклонены к полу — кисти уходят в него на 2–4 см)
-    DIVE = {"arm_up.R": (-184, 0, 6), "arm_lo.R": (0, 0, 0),
+    # (на 177° руки наклонены к полу — кисти уходят в него на 2–4 см).
+    # Правая — прямо вперёд, не в сторону: справа у кистей перила проёма (x 1)
+    DIVE = {"arm_up.R": (-184, 0, 0), "arm_lo.R": (0, 0, 0),
             "arm_up.L": (-184, 0, -6), "arm_lo.L": (0, 0, 0),
             "leg_up.R": (12, 0, 0), "leg_up.L": (8, 0, 0), "head": (-34, 0, 0)}
     a.pose(F_JUMP + 4, DIVE, easing="EASE_OUT")
@@ -175,7 +176,7 @@ def build():
     a.face(T_LAND, brows="up", lids=0.6, mouth=0.3)
     a.pose(T_LAND + 12, PRONE, easing="EASE_OUT")
     a.face(T_LAND + 12, brows="up", lids=0.0, mouth=0.1)
-    a.pose(T_LAND + 20, {**PRONE, "arm_up.R": (-183, 0, 12), "arm_up.L": (-183, 0, -12)})
+    a.pose(T_LAND + 20, {**PRONE, "arm_up.R": (-183, 0, 0), "arm_up.L": (-183, 0, -12)})
     a.face(T_LAND + 22, brows="angry", mouth=0.0)
     # вскакивает
     T_SPR = T_LAND + 22
