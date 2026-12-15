@@ -28,7 +28,9 @@ python tools/fetch_music.py      # кладёт треки в music/tracks/
 | 00:00–01:05 | 0 Легенда | Rynos Theme | 3:06 | начинается тихо и разгоняется в большой оркестр |
 | 01:05–01:20 | 0 Легенда: белые глаза в лесу | Dangerous | 0:58 | нарастание и резкий удар в конце |
 | 01:20–01:35 | Название | Strength of the Titans | 1:02 | короткий и мощный: барабаны и медь |
-| 01:35–02:45 | 1 Утро в замке, тренировка | Heroic Age | 1:37 | бодрый героический марш |
+| 01:35–02:10 | 1 Утро в замке, сарай | Heroic Age | 1:37 | бодрый героический марш |
+| 02:10–03:00 | 1 Тренировочный двор, спарринг | Medieval Battle (RandomMind, CC0) | 1:19 | средневековый боевой: барабаны и струнные |
+| 03:00–03:15 | 1 Командор и меч в бочке | Heroic Age (продолжение) | | |
 | 02:45–03:20 | 1 Сарай с топором | Clenched Teeth | 1:31 | литавры и струнные «бьются» друг с другом |
 | 03:20–03:50 | 1 Погоня за пирогом | Mistake the Getaway | 2:03 | погоня: валторны и ударная установка |
 | 03:50–04:50 | 2 Башня яйца | Impending Boom | 2:37 | напряжение, как перед взрывом |
@@ -53,7 +55,7 @@ python tools/fetch_music.py      # кладёт треки в music/tracks/
 |---|---|---|---|
 | Boss Battle #2 [Symphonic Metal] | nene | [opengameart.org/node/84428](https://opengameart.org/node/84428) | 9 Один на один, если хочется жёстче (метал с оркестром, без вокала) |
 | Battle Theme A | cynicmusic | [opengameart.org/content/battle-theme-a](https://opengameart.org/content/battle-theme-a) | 5 Осада |
-| Medieval Battle | RandomMind | [opengameart.org/content/medieval-battle](https://opengameart.org/content/medieval-battle) | 5 Осада |
+| Medieval Battle | RandomMind | [opengameart.org/content/medieval-battle](https://opengameart.org/content/medieval-battle) | **стоит в фильме**: 1 Тренировка (вместо музыки из «Крепости», у которой есть правообладатель) |
 
 ## Текст для описания ролика
 
@@ -69,6 +71,7 @@ Curse of the Scarab, Mighty and Meek, Exciting Trailer, Power Restored
 Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 4.0
 https://creativecommons.org/licenses/by/4.0/
+Medieval Battle by RandomMind (CC0) — opengameart.org/content/medieval-battle
 ```
 
 Если какой-то трек убрали из монтажа, его название из списка можно удалить.

@@ -135,6 +135,24 @@
    "at": 0.0,
    "from": 0.0,
    "fade_in": 1.5,
+   "fade_out": 1.2,
+   "until": 36.6,
+   "volume": 0.85
+  },
+  {
+   "track": "medieval_battle.mp3",
+   "at": 36.0,
+   "from": 0.0,
+   "fade_in": 0.4,
+   "fade_out": 2.5,
+   "until": 85.0,
+   "volume": 0.9
+  },
+  {
+   "track": "Heroic Age.mp3",
+   "at": 84.2,
+   "from": 84.2,
+   "fade_in": 1.5,
    "fade_out": 3.0,
    "until": 97.4,
    "volume": 0.85
