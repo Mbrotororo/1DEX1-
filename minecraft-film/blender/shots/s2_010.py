@@ -1,19 +1,19 @@
 """s2_010 · Вечер. Наказание (9,5 с = 228 кадров). Музыка «Impending Boom».
 
-Закат. У двери башни яйца стоит Командор с ледяным трезубцем. 1DEX1 подходит,
-голова опущена: он знает, за что. Командор молча поднимает трезубец остриём
-вверх, на вершину башни. 1DEX1 провожает трезубец глазами до самой крыши
+Закат. У двери башни яйца стоит Командор с ледяным копьём. 1DEX1 подходит,
+голова опущена: он знает, за что. Командор молча поднимает копьё остриём
+вверх, на вершину башни. 1DEX1 провожает копьё глазами до самой крыши
 (камера тоже поднимается вдоль башни), потом смотрит на Командора:
 серьёзно? Плечи поднимаются и падают — вздох. Он берёт фонарь со столбика у
-двери и уходит в тёмный проём. Командор опускает трезубец и смотрит ему вслед.
+двери и уходит в тёмный проём. Командор опускает копьё и смотрит ему вслед.
 
 Дверь донжона: x 0..1, грань стены y = 14. Столбики x = -1 и x = 1 (y 13),
 верх Z+1; на левом фонарь-блок, правый фонарь — предмет (берёт 1DEX1).
 Солнце садится на востоке-северо-востоке (пресет dusk): дверь в тени,
 персонажей обводит тёплый контровой свет справа.
 
-Камеры: A — низко с юго-запада, потом панорама вверх по башне за
-трезубцем; B — от двери на лицо 1DEX1 (вздох, фонарь);
+Камеры: A — низко с юга, потом панорама вверх по башне за
+копьём; B — от двери на лицо 1DEX1 (вздох, фонарь);
 C — общий с юга: 1DEX1 с фонарём уходит в дверь, Командор смотрит вслед.
 """
 
@@ -33,10 +33,12 @@ TAKE_AT = (1.85, 12.45)              # отсюда левая рука дост
                                      # повернуться на месте, не задев его рукой
 DOOR_IN = (0.5, 16.2)
 
-# Командор держит трезубец «посохом» (tilt 48 при этой позе руки)
-CMD_STAFF = {"arm_up.R": (-8, 0, -6), "arm_lo.R": (-34, 0, 0),
+# Командор держит копьё стоймя сбоку, как стражник: предплечье в сторону,
+# древко вертикально у плеча — остриё выше головы и не перед лицом
+CMD_STAFF = {"arm_up.R": (15, -85, -15), "arm_lo.R": (-80, 0, 0),
              "arm_up.L": (15.5, 39, 47.9), "arm_lo.L": (-95, 0, 0), "chest": (-3, 0, 0)}
-# остриём в небо: рука почти вертикально (с трезубцем — regrip 134)
+STAFF_TILT = 8                       # наклон копья в кулаке в позе CMD_STAFF
+# остриём в небо: рука почти вертикально (regrip STAFF_TILT + 86)
 CMD_POINT = {"arm_up.R": (-174, 0, -4), "arm_lo.R": (-2, 0, 0),
              "arm_up.L": (15.5, 39, 47.9), "arm_lo.L": (-95, 0, 0),
              "chest": (-6, 0, 0), "head": (-4, 0, 0)}
@@ -55,7 +57,7 @@ def build():
     Z = info["castle_z"]
     sc = bpy.context.scene
 
-    camA = look.camera("CamA", lens=24, loc=(-3.0, 8.7, Z + 0.45))
+    camA = look.camera("CamA", lens=24, loc=(-0.2, 8.4, Z + 0.45))
     camB = look.camera("CamB", lens=40, loc=(0.3, 12.85, Z + 1.35))
     camC = look.camera("CamC", lens=30, loc=(3.6, 5.2, Z + 2.2))
 
@@ -68,9 +70,9 @@ def build():
     c.place(F0, (*CMD_AT, Z), turn=to_dex)
     c.pose(F0, CMD_STAFF)                                 # поза до hold(): хват по ней
     bpy.context.scene.frame_set(F0)
-    tri = items.build(os.path.join(props, "ice_trident.png"), px=0.068, grip=(5.0, 11.0),
+    tri = items.build(os.path.join(props, "ice_trident.png"), px=0.068, grip=(3.0, 13.0),
                       obj_name="IceTrident")
-    items.hold(cmd, tri, "R", tilt=48)
+    items.hold(cmd, tri, "R", tilt=STAFF_TILT)
 
     # ================= 1DEX1 =================
     dex = character.build("1DEX1", "skins/10_1dex1.png")
@@ -89,18 +91,18 @@ def build():
     a.pose(T_STOP, "idle", extra=GUILTY)
     a.pose(T_STOP + 8, "idle", extra={"head": (8, 0, 0)})
 
-    # --- Командор поднимает трезубец ---
+    # --- Командор поднимает копьё ---
     T_UP = T_STOP + 2
     c.pose(T_UP, CMD_STAFF)
     sfx.rustle(T_UP + 4, c.rig, metal="netherite", vol=1.5)
-    sfx.at(T_UP + 10, "item/trident/return", obj=c.rig, vol=0.25, pitch=1.2)   # трезубец звенит
+    sfx.at(T_UP + 10, "item/trident/return", obj=c.rig, vol=0.25, pitch=1.2)   # копьё звенит
     items.regrip(tri, T_UP, 0)
     c.pose(T_UP + 8, {**CMD_POINT, "arm_up.R": (-110, 0, -6), "arm_lo.R": (-10, 0, 0)})
-    items.regrip(tri, T_UP + 8, 80)
+    items.regrip(tri, T_UP + 8, STAFF_TILT + 32)
     c.pose(T_UP + 14, CMD_POINT, easing="EASE_OUT")
-    items.regrip(tri, T_UP + 14, 134)
+    items.regrip(tri, T_UP + 14, STAFF_TILT + 86)
     c.face(T_UP, brows="angry")
-    # 1DEX1 провожает трезубец глазами — до крыши
+    # 1DEX1 провожает копьё глазами — до крыши
     a.pose(T_UP + 6, "idle", extra={"head": (2, 0, 0)})
     a.pose(T_UP + 16, "idle", extra={"head": (-34, 4, 0), "chest": (-6, 0, 0)},
            easing="EASE_IN_OUT")
@@ -145,11 +147,11 @@ def build():
     a.pose(T_TAKE + 6, "idle", extra={**LANTERN_ARM, "arm_up.L": (-40, 0, 9)})
     a.face(T_TAKE + 2, brows=0)
     props3d.lantern_sway(lan, T_TAKE, F1 + 10, amp=9.0, period=26, seed=3)
-    # Командор опускает трезубец, смотрит вслед
+    # Командор опускает копьё, смотрит вслед
     c.pose(T_TAKE, CMD_POINT)
-    items.regrip(tri, T_TAKE, 134)
+    items.regrip(tri, T_TAKE, STAFF_TILT + 86)
     c.pose(T_TAKE + 10, {**CMD_POINT, "arm_up.R": (-100, 0, -6), "arm_lo.R": (-10, 0, 0)})
-    items.regrip(tri, T_TAKE + 10, 70)
+    items.regrip(tri, T_TAKE + 10, STAFF_TILT + 22)
     c.pose(T_TAKE + 18, CMD_STAFF, easing="EASE_OUT")
     items.regrip(tri, T_TAKE + 18, 0)
     c.face(T_TAKE + 18, brows=0)
@@ -192,11 +194,12 @@ def build():
               power=900.0, color=(0.75, 0.72, 0.95), shadow=False)
 
     # ================= камеры =================
-    # A: низко, башня уходит вверх; панорама вверх за трезубцем
+    # A: низко с юга (копьё у Командора слева от головы, не на лице), башня уходит
+    # вверх; панорама вверх за копьём
     look.camera_move(camA, [
-        (F0, (-3.0, 8.7, Z + 0.45), (0.3, 12.0, Z + 2.0), 24),
-        (T_UP + 10, (-2.95, 8.75, Z + 0.45), (0.2, 12.3, Z + 2.5), 24),
-        (T_UP + 40, (-2.6, 9.2, Z + 0.6), (0.4, 18.0, Z + 34.0), 22),
+        (F0, (-0.2, 8.4, Z + 0.45), (0.0, 12.25, Z + 1.95), 24),
+        (T_UP + 10, (-0.15, 8.45, Z + 0.45), (-0.1, 12.4, Z + 2.45), 24),
+        (T_UP + 40, (0.2, 8.9, Z + 0.6), (0.4, 18.0, Z + 34.0), 22),
     ], ease="EASE_IN_OUT", shake=0.015, seed=81)
     # B: от двери — лицо 1DEX1, вздох, рука к фонарю
     look.camera_move(camB, [
