@@ -1,7 +1,7 @@
 {
  "fps": 24,
- "music_gain": 0.75,
- "sfx_volume": 1.0,
+ "music_gain": 0.7,
+ "sfx_volume": 1.8,
  "shots": [
   {
    "shot": "s1_010"

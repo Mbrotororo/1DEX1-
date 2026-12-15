@@ -128,7 +128,7 @@ def main(edl_path, q="preview"):
         labels.append("[sfx]")
     if labels:
         filters.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0,"
-                       f"atrim=0:{dur:.3f}[aout]")
+                       f"alimiter=limit=0.95:level=disabled,atrim=0:{dur:.3f}[aout]")
         cmd += ["-filter_complex", ";".join(filters), "-map", "0:v", "-map", "[aout]",
                 "-c:a", "aac", "-b:a", "192k"]
     cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium",

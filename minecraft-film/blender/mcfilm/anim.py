@@ -836,6 +836,11 @@ class Anim:
             ex = {"chest": (sg * amp, 0, 0), "head": (-sg * amp * 0.9, 0, 0), "drop": 0.25 * sg}
             if style == "slap" and k % 4 == 0:
                 ex["arm_up.R"], ex["arm_lo.R"] = (-30, 0, 0), (-50, 0, 0)
+                sfx.at(f + 1, "synth/clap", obj=self.rig, vol=0.3 * strength, pitch=0.75)
+            metal = self.rig.get("armor_metal", "")
+            if metal and k % 3 == 0:                 # броня звякает в такт смеху
+                sfx.at(f, f"item/armor/equip_{metal}", obj=self.rig, vol=0.08 * strength,
+                       pitch=1.2)
             self.pose(f, base, extra=ex)
             if k % 3 == 0:
                 self.face(f, mouth=rnd.uniform(0.6, 1.0))

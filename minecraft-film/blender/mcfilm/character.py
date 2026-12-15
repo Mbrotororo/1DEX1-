@@ -545,6 +545,9 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
     rig.rotation_euler = (0, 0, facing)
     ch = Character(name, rig, ob, slim, face)
     ch.eye_info = eye_info
+    ch.armor = dict(armor or {})
+    # металл брони — для звуков (шорох при смехе, повороте)
+    rig["armor_metal"] = (armor or {}).get("chest") or (armor or {}).get("helmet") or ""
     return ch
 
 
