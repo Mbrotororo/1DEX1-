@@ -450,6 +450,7 @@ def build_castle(w, z0, rng):
         for z in range(z0, z0 + 3):
             w.set((x, sy1 - 1, z), "oak_log", "x")                  # поленница
     w.set((sx0 + 3, sy0 + 3, z0), "oak_log")                         # чурбан
+    w.set((sx0 - 7, sy0 + 3, z0), "oak_log")       # дальний пень: мишень для топора (s1_130)
     # сено: лежанка 1DEX1 (4×2) и стопка в углу
     w.fill((sx1 - 4, sy0 + 1, z0), (sx1 - 1, sy0 + 2, z0), "hay_block")
     w.fill((sx1 - 1, sy0 + 3, z0), (sx1 - 1, sy0 + 4, z0 + 1), "hay_block")
@@ -479,6 +480,12 @@ def build_castle(w, z0, rng):
     for x in range(yx0, yx1 + 1, 2):                                  # бочки по краю
         if rng.random() < 0.4 and abs(x) > 3:
             w.set((x, yy0 - 1, z0), "barrel")
+    # стойка для деревянных мечей оруженосцев у подножия лестницы на южную стену
+    # (s1_140): два столба и перекладина; мечи висят на ней — их ставят шоты
+    for x in (10, 12):
+        w.set((x, -29, z0), "spruce_log")
+    for x in (10, 11, 12):
+        w.set((x, -29, z0 + 1), "spruce_slab")
     # бочки у западного края площадки: в верхнюю втыкается меч (s1_090)
     for (x, y, dz) in ((-8, -18, 0), (-8, -18, 1), (-8, -17, 0), (-9, -18, 0)):
         w.set((x, y, z0 + dz), "barrel")

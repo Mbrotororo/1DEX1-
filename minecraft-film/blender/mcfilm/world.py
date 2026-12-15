@@ -162,12 +162,12 @@ def _water_plane(coll, frames):
     return ob
 
 
-def valley_fog(coll, density=0.045, top=FOG_TOP, size=2 * FAR):
+def valley_fog(coll, density=0.045, top=FOG_TOP, size=2 * FAR, haze=0.017, bands=0.55):
     """Туман в долинах: густой внизу, к высоте top сходит на нет.
     Вершины гор и замок стоят над туманом, дальние горы тонут в дымке."""
     me = bpy.data.meshes.new("ValleyFog")
     h = size / 2
-    zt = 170.0
+    zt = 320.0          # выше самых высоких вершин: дымка ровная по всей высоте
     vs = [(x, y, z) for x in (-h, h) for y in (-h, h) for z in (-5.0, zt)]
     fs = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
     me.from_pydata(vs, [], fs)
@@ -186,14 +186,56 @@ def valley_fog(coll, density=0.045, top=FOG_TOP, size=2 * FAR):
     mr.inputs["From Min"].default_value = top - 28.0
     mr.inputs["From Max"].default_value = top
     mr.inputs["To Min"].default_value = 1.0
-    mr.inputs["To Max"].default_value = 0.012
+    # над морем тумана — воздушная дымка: дальние хребты светлеют и синеют
+    mr.inputs["To Max"].default_value = haze
     mr.interpolation_type = "SMOOTHSTEP"
+
+    def node(kind, **ins):
+        n = nt.nodes.new(kind)
+        for k, v in ins.items():
+            n.inputs[k].default_value = v
+        return n
+
+    def math_(op, a, b):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def ramp(v, a, b, lo=0.0, hi=1.0):
+        n = node("ShaderNodeMapRange", **{"From Min": a, "From Max": b,
+                                         "To Min": lo, "To Max": hi})
+        n.interpolation_type = "SMOOTHSTEP"
+        nt.links.new(v, n.inputs["Value"])
+        return n.outputs[0]
+
+    # рваные полосы тумана между дальними хребтами (высота 50–120, дальше 170 м)
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    z = sep.outputs["Z"]
+    cxy = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(sep.outputs["X"], cxy.inputs["X"])
+    nt.links.new(sep.outputs["Y"], cxy.inputs["Y"])
+    vl = nt.nodes.new("ShaderNodeVectorMath")
+    vl.operation = "LENGTH"
+    nt.links.new(cxy.outputs[0], vl.inputs[0])
+    rxy = vl.outputs["Value"]
+    band = math_("MULTIPLY", ramp(z, 48, 72), ramp(z, 92, 124, 1.0, 0.0))
+    nz = node("ShaderNodeTexNoise", Scale=0.0065, Detail=3.0, Roughness=0.55)
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    patches = ramp(nz.outputs["Fac"], 0.46, 0.66)
+    band = math_("MULTIPLY", band, patches)
+    band = math_("MULTIPLY", band, ramp(rxy, 170, 300))
+    band = math_("MULTIPLY", band, bands)
+    total = math_("ADD", mr.outputs[0], band)
     mul = nt.nodes.new("ShaderNodeMath")
     mul.operation = "MULTIPLY"
     mul.inputs[1].default_value = density
-    nt.links.new(tc.outputs["Object"], sep.inputs[0])
-    nt.links.new(sep.outputs["Z"], mr.inputs["Value"])
-    nt.links.new(mr.outputs[0], mul.inputs[0])
+    nt.links.new(z, mr.inputs["Value"])
+    nt.links.new(total, mul.inputs[0])
     nt.links.new(mul.outputs[0], vol.inputs["Density"])
     vol.inputs["Color"].default_value = (0.92, 0.9, 0.95, 1)
     vol.inputs["Anisotropy"].default_value = 0.5

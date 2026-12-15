@@ -211,6 +211,20 @@ def spot(name, loc, target, color=(1.0, 0.82, 0.6), power=800.0, angle=12.0, ble
     return ob
 
 
+def area(name, loc, target, size=2.0, power=300.0, color=(1.0, 0.85, 0.65), shadow=True,
+         scene=None):
+    """Мягкий прямоугольный свет: отражение от освещённой стены/двора, окно."""
+    s = scene or bpy.context.scene
+    ld = bpy.data.lights.new(name, "AREA")
+    ld.energy, ld.color, ld.size = power, color, size
+    ld.use_shadow = shadow
+    ob = bpy.data.objects.new(name, ld)
+    ob.location = loc
+    s.collection.objects.link(ob)
+    look_at(ob, target)
+    return ob
+
+
 def dust(name, lo, hi, density=0.03, color=(1.0, 0.95, 0.85), anisotropy=0.4, scene=None):
     """Коробка пыльного воздуха: в ней видны лучи света (сарай, комната яйца)."""
     s = scene or bpy.context.scene

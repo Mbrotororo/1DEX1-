@@ -292,6 +292,27 @@ def _shaped(mesh, origin, kind, meta, m):
     box((x0, y0, sz0), (x1, y1, sz1))
 
 
+def prop(name, block, a=(0, 0, 0), b=(16, 16, 16), *, faces=None, collection=None):
+    """Отдельный предмет из текстур блока (чурбан, половинка полена, ящик):
+    коробка от a до b в пикселях блока, начало координат — в её центре.
+    faces — замена текстуры для граней, напр. {"+x": "stripped_oak_log"} (срез)."""
+    m = _materials_for(block)
+    mesh = _Mesh()
+    origin = tuple(-(a[i] + b[i]) / 32 for i in range(3))
+    uvs = {}
+    for f in ("+x", "-x", "+y", "-y"):
+        u0, u1 = (a[1], b[1]) if f in ("+x", "-x") else (a[0], b[0])
+        uvs[f] = (u0, 16 - b[2], u1, 16 - a[2])
+    uvs["+z"] = uvs["-z"] = (a[0], 16 - b[1], b[0], 16 - a[1])
+    for f in ("+x", "-x", "+y", "-y", "+z", "-z"):
+        if faces and f in faces:
+            mm = block_material(faces[f])
+        else:
+            mm = m["top"] if f == "+z" else m["bottom"] if f == "-z" else m["side"]
+        _box_px(mesh, origin, a, b, {f: uvs[f]}, mm, faces=(f,))
+    return mesh.build(name, collection)
+
+
 def _cross(mesh, origin, m, height=1.0, width_px=16.0, uv=(0, 0, 16, 16), sway=0.0):
     """Два скрещённых квадрата (цветы, трава, цепь)."""
     x, y, z = origin

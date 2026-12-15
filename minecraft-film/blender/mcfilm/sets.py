@@ -112,3 +112,34 @@ GREY_BASH = dict(GREY_DUEL, **{"chest": (16, -22, 0), "head": (-10, 20, 0),
 GREY_LIMBO = dict(GREY_DUEL, **{"chest": (-38, 0, 0), "head": (-20, 0, 0),
                                 "leg_up.R": (-20, 0, 0), "leg_lo.R": (50, 0, 0),
                                 "leg_up.L": (-20, 0, 0), "leg_lo.L": (50, 0, 0), "drop": 3.0})
+
+
+# стойка мечей оруженосцев (castle.py): столбы x 10 и 12, перекладина x 10..12,
+# y -29 (северная грань y = -28), верх перекладины — Z + 1.5; мечи — на северной
+RACK_X = (10.6, 11.5, 12.4)
+RACK_Y = -27.92
+
+
+def rack_sword_matrix(sword, Z, x):
+    """Где висит деревянный меч на стойке: рукоять над перекладиной, клинок вниз."""
+    from mathutils import Matrix, Vector
+    vs = [v.co for v in sword.data.vertices]
+    tip = max(vs, key=lambda v: v.x * v.x + v.y * v.y)
+    b = Vector((tip.x, tip.y, 0)).normalized()          # к острию, в осях спрайта
+    n = Vector((0, 0, 1))
+    src = Matrix((b, n.cross(b), n)).transposed()
+    d = Vector((0.0, 0.1, -1.0)).normalized()           # клинок вниз, чуть от стойки
+    N = Vector((0, 1, 0))
+    N = (N - d * N.dot(d)).normalized()                 # плашмя к северу
+    dst = Matrix((d, N.cross(d), N)).transposed()
+    return Matrix.Translation(Vector((x, RACK_Y, Z + 1.64))) @ (dst @ src.transposed()).to_4x4()
+
+
+def rack_swords(Z, n=3):
+    """Деревянные мечи на стойке; возвращает объекты слева направо (с запада)."""
+    out = []
+    for i, x in enumerate(RACK_X[:n]):
+        sw = items.build("wooden_sword", obj_name=f"Rack_sword_{i}")
+        sw.matrix_world = rack_sword_matrix(sw, Z, x)
+        out.append(sw)
+    return out
