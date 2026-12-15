@@ -161,7 +161,7 @@ def portcullis_move(ob, f0, f1, *, up, sound=True):
     ob.location.z = z1
     ob.keyframe_insert("location", index=2, frame=f1)
     from mcfilm import tex
-    for fc in tex.fcurves(ob):
+    for fc in tex._fcurves(ob):
         if fc.data_path == "location":
             for kp in fc.keyframe_points:
                 kp.interpolation = "LINEAR" if up else "BEZIER"
@@ -332,11 +332,13 @@ def hand_point(a, frame, side="L"):
 
 
 def drop_item(ob, frame, land, *, rot=(0.0, 0.0, 0.0), fall=10, sound=None, vol=0.6,
-              center=True):
+              center=True, via=None, spin=(0.0, 0.0, 0.0)):
     """Предмет выпадает (из руки / с кости): с кадра frame его заменяет копия в
     мире, которая падает на land (x, y, z) за fall кадров (ускоряясь, как под
     тяжестью), подпрыгивает и ложится с поворотом rot (градусы, мир).
-    center=True — land это центр предмета (а не его начало координат)."""
+    center=True — land это центр предмета (а не его начало координат).
+    via — точка вершины дуги (выбитый из рук предмет летит, а не падает),
+    spin — сколько градусов он прокрутится в полёте до rot."""
     from mathutils import Euler
     sc = bpy.context.scene
     keep = sc.frame_current
@@ -362,9 +364,13 @@ def drop_item(ob, frame, land, *, rot=(0.0, 0.0, 0.0), fall=10, sound=None, vol=
         off = Euler(end, "XYZ").to_matrix() @ Vector((c_loc.x * sc_v.x, c_loc.y * sc_v.y,
                                                        c_loc.z * sc_v.z))
         land = land - off
-    keys = [(frame, loc0, rot0), (frame + fall, land, end),
-            (frame + fall + 3, land + Vector((0, 0, 0.06)), end),
-            (frame + fall + 6, land, end)]
+    keys = [(frame, loc0, rot0)]
+    if via is not None:
+        mid = [(r + e) / 2 + math.radians(sp) / 2 for r, e, sp in zip(rot0, end, spin)]
+        keys.append((frame + fall // 2, Vector(via), mid))
+    keys += [(frame + fall, land, end),
+             (frame + fall + 3, land + Vector((0, 0, 0.06)), end),
+             (frame + fall + 6, land, end)]
     for f, lc, rt in keys:
         free.location = lc
         free.rotation_euler = rt
@@ -373,7 +379,7 @@ def drop_item(ob, frame, land, *, rot=(0.0, 0.0, 0.0), fall=10, sound=None, vol=
     from mcfilm import tex
     for fc in tex.fcurves(free):
         for kp in fc.keyframe_points:
-            if abs(kp.co[0] - frame) < 0.5:
+            if abs(kp.co[0] - frame) < 0.5 and via is None:
                 kp.interpolation = "BEZIER"
                 kp.easing = "EASE_IN"
     key_visible(ob, frame, False)
@@ -381,6 +387,44 @@ def drop_item(ob, frame, land, *, rot=(0.0, 0.0, 0.0), fall=10, sound=None, vol=
     sc.frame_set(keep)
     if sound:
         sfx.at(frame + fall, sound, pos=tuple(land), vol=vol)
+    return free
+
+
+def pick_item(ob, frame, ground, *, rot=(0.0, 0.0, 0.0), lift=7, center=True):
+    """Предмет поднимают с земли: до frame - lift лежит копия на ground (центр,
+    поворот rot — градусы, мир), за lift кадров она едет в руку, в кадре frame
+    её сменяет сам предмет (он уже в руке). Ставить после finish()."""
+    from mathutils import Euler
+    sc = bpy.context.scene
+    keep = sc.frame_current
+    sc.frame_set(frame)
+    mw = ob.matrix_world.copy()
+    free = ob.copy()
+    free.animation_data_clear()
+    free.name = ob.name + "_ground"
+    for c in ob.users_collection:
+        c.objects.link(free)
+    free.parent = None
+    free.rotation_mode = "XYZ"
+    lie = [math.radians(v) for v in rot]
+    hand_rot = mw.to_euler("XYZ")
+    lie = [e + round((r - e) / (2 * math.pi)) * 2 * math.pi for e, r in zip(lie, hand_rot)]
+    g = Vector(ground)
+    if center:
+        bb = [Vector(c) for c in ob.bound_box]
+        c_loc = sum(bb, Vector()) / 8.0
+        sc_v = mw.to_scale()
+        g = g - Euler(lie, "XYZ").to_matrix() @ Vector((c_loc.x * sc_v.x, c_loc.y * sc_v.y,
+                                                          c_loc.z * sc_v.z))
+    free.scale = mw.to_scale()
+    for f, lc, rt in ((frame - lift, g, lie), (frame, mw.translation.copy(), hand_rot)):
+        free.location = lc
+        free.rotation_euler = rt
+        free.keyframe_insert("location", frame=f)
+        free.keyframe_insert("rotation_euler", frame=f)
+    key_visible(free, frame, False)
+    key_visible(ob, frame, True)
+    sc.frame_set(keep)
     return free
 
 
@@ -665,6 +709,103 @@ def draw_axe(d, frame, *, settle=14):
     d.pose(frame + settle, "idle", extra=ready, easing="EASE_OUT")
     sfx.at(frame + 10, "entity/player/attack/sweep", obj=d.rig, vol=0.6)
     return frame + settle
+
+
+def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
+           spin=0.35, light=900.0, sound=True, seed=0, f_end=None):
+    """Портал-воронка Херобрина: закрученная дыра в воздухе из текстуры портала
+    Незера, центр уходит вглубь. center — центр (x, y, z); facing — куда смотрит
+    раструб (градусы как turn персонажа: 0 — на −Y). Раскрывается за ~16 кадров
+    с f_open и крутится (spin — оборотов в секунду); f_close — схлопывается за
+    10 кадров. Фиолетовый свет, искры по краю. Возвращает объект."""
+    from mcfilm import particles, tex
+    rnd = random.Random(seed)
+    nr, na = 10, 48
+    verts, faces, uvs = [], [], []
+    for i in range(nr + 1):
+        t = i / nr
+        r = radius * t
+        d = depth * (1 - t) ** 1.6                    # центр — вглубь (за раструб, +Y)
+        for j in range(na + 1):
+            a = 2 * math.pi * j / na
+            verts.append((r * math.cos(a), d, r * math.sin(a)))
+    for i in range(nr):
+        for j in range(na):
+            a0 = i * (na + 1) + j
+            q = (a0, a0 + 1, a0 + na + 2, a0 + na + 1)
+            faces.append(q)
+            for vi in q:
+                ii, jj = divmod(vi, na + 1)
+                # закрутка: по мере приближения к центру узор проворачивается
+                uvs += [3.0 * jj / na + 1.4 * (1 - ii / nr), ii / nr]
+    me = bpy.data.meshes.new(f"{name}_mesh")
+    me.from_pydata(verts, [], faces)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs)
+    for p in me.polygons:
+        p.use_smooth = True
+    mat = blocks.block_material("nether_portal", alpha="BLEND", emission=5.0,
+                                key="mc_portal_vortex")
+    mat.use_backface_culling = False
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.location = center
+    ob.rotation_mode = "XYZ"
+    yaw = math.radians(facing)
+    end = f_end or (f_close + 12 if f_close else f_open + 400)
+    # вращение вокруг оси воронки (локальная Y), потом разворот по facing
+    for f in (f_open, end):
+        ob.rotation_euler = (0.0, -2 * math.pi * spin * (f - f_open) / 24.0, yaw)
+        ob.keyframe_insert("rotation_euler", frame=f)
+    keys = [(f_open - 1, 0.001), (f_open, 0.02), (f_open + 12, 1.08), (f_open + 18, 1.0)]
+    if f_close:
+        keys += [(f_close, 1.0), (f_close + 4, 1.1), (f_close + 10, 0.001)]
+    for f, s in keys:
+        ob.scale = (s, s, s)
+        ob.keyframe_insert("scale", frame=f)
+    for fc in tex._fcurves(ob):
+        if fc.data_path == "rotation_euler":
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+    key_visible(ob, f_open - 1, True)
+    if f_close:
+        key_visible(ob, f_close + 11, False)
+    # свет
+    ld = bpy.data.lights.new(f"{name}_light", "POINT")
+    ld.color = (0.62, 0.22, 1.0)
+    ld.shadow_soft_size = radius * 0.6
+    ld.use_soft_falloff = True
+    lo = bpy.data.objects.new(f"{name}_light", ld)
+    bpy.context.scene.collection.objects.link(lo)
+    fwd = Vector((math.sin(yaw), -math.cos(yaw), 0.0))
+    lo.location = Vector(center) + fwd * 0.4
+    lk = [(f_open - 1, 0.0), (f_open + 10, light * 1.6), (f_open + 24, light)]
+    if f_close:
+        lk += [(f_close, light), (f_close + 4, light * 1.8), (f_close + 10, 0.0)]
+    for f, e in lk:
+        ld.energy = e
+        ld.keyframe_insert("energy", frame=f)
+    # вспышка при открытии и искры по краю
+    particles.burst(f"{name}_open", tuple(center), f_open + 2, kind="portal", count=34,
+                    speed=(1.5, 4.0), life=(14, 26), size=(0.12, 0.05), gravity=0.0,
+                    seed=seed)
+    f_last = (f_close or f_open + 160)
+    k = 0
+    for f in range(f_open + 6, f_last, 5):
+        a = rnd.uniform(0, 2 * math.pi)
+        side = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        p = Vector(center) + side * math.cos(a) * radius + Vector((0, 0, math.sin(a) * radius))
+        particles.burst(f"{name}_rim{k:03d}", tuple(p), f, kind="portal", count=3,
+                        speed=(0.3, 1.0), life=(14, 24), size=(0.08, 0.03), gravity=0.4,
+                        seed=seed + 1 + k)
+        k += 1
+    if sound:
+        sfx.at(f_open, "portal/trigger", pos=tuple(center), vol=0.9, pitch=0.7)
+        sfx.at(f_open + 8, "portal/portal", pos=tuple(center), vol=0.55, pitch=0.8)
+        if f_close:
+            sfx.at(f_close, "portal/travel", pos=tuple(center), vol=0.35, pitch=1.6,
+                   dur=1.2)
+    return ob
 
 
 def smoke_columns(Z, pts, frames, *, seed=0):
