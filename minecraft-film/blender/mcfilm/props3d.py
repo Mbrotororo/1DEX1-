@@ -406,3 +406,128 @@ def lantern_rest(ob, loc, *, until=None, since=None):
         if "influence" in fc.data_path:
             for kp in fc.keyframe_points:
                 kp.interpolation = "CONSTANT"
+
+
+# ---------------------------------------------------------------------------
+# Колокол (модель блока bell: корпус 6×7×6 px, юбка 8×2×8) на кронштейне
+# ---------------------------------------------------------------------------
+
+def _bell_material():
+    """Одна картинка 16×16 из трёх текстур колокола: bell_side как есть,
+    bell_top в клетку (8..16, 0..8), bell_bottom — в (8..16, 8..16)."""
+    name = "mc_bell_atlas"
+    mat = bpy.data.materials.get(name)
+    if mat:
+        return mat
+    import numpy as np
+
+    def arr(fn):
+        im = tex.image(paths.BLOCKS + "/" + fn)
+        a = np.array(im.pixels[:], dtype=np.float32).reshape(im.size[1], im.size[0], 4)
+        return a[::-1]                      # строка 0 — верхняя (как в файле)
+    side, top, bottom = arr("bell_side.png"), arr("bell_top.png"), arr("bell_bottom.png")
+    atlas = side.copy()
+    atlas[0:8, 8:16] = top[0:8, 0:8]
+    atlas[8:16, 8:16] = bottom[0:8, 0:8]
+    img = tex.new_image("bell_atlas", atlas[::-1].copy())
+    return tex.material(name, img, roughness=0.35, specular=0.6)
+
+
+def bell(name, loc, *, facing=0.0, bracket=1.0, collection=None):
+    """Колокол, подвешенный к стене. loc — точка крепления (ось качания),
+    facing — направление кронштейна от стены (° от +X). Возвращает
+    (корпус-качалка, кронштейн): корпус качается вокруг своей оси X."""
+    m = _bell_material()
+    mesh = blocks._Mesh()
+    body = {f: (1, 0, 7, 7) for f in ("+x", "-x", "+y", "-y")}
+    body["+z"] = body["-z"] = (9, 1, 15, 7)
+    blocks._box_px(mesh, (0, 0, 0), (-3, -3, -9), (3, 3, -2), body, m)
+    lip = {f: (0, 7, 8, 9) for f in ("+x", "-x", "+y", "-y")}
+    lip["+z"] = (8, 0, 16, 8)
+    lip["-z"] = (8, 8, 16, 16)
+    blocks._box_px(mesh, (0, 0, 0), (-4, -4, -11), (4, 4, -9), lip, m)
+    # ушко: короткая перекладина к оси
+    bar = {f: (1, 0, 3, 2) for f in ("+x", "-x", "+y", "-y", "+z", "-z")}
+    blocks._box_px(mesh, (0, 0, 0), (-1, -1, -2), (1, 1, 0), bar, m)
+    ob = mesh.build(name, collection)
+    ob.location = loc
+    ob.rotation_mode = "XYZ"
+    ob.rotation_euler = (0, 0, math.radians(facing - 90))
+    ob.visible_shadow = True
+    # кронштейн: тёмная дубовая балка от стены до оси
+    wood = blocks.block_material("dark_oak_log")
+    bm = blocks._Mesh()
+    full = {f: (0, 0, 16, 16) for f in ("+x", "-x", "+y", "-y", "+z", "-z")}
+    L = int(round(bracket * 16))
+    blocks._box_px(bm, (0, 0, 0), (-1.5, -L, -0.5), (1.5, 2, 2.5), full, wood)
+    br = bm.build(name + "_bracket", collection)
+    br.location = loc
+    br.rotation_euler = (0, 0, math.radians(facing - 90))
+    return ob, br
+
+
+def bell_ring(ob, frame, *, swings=4, amp=34.0, period=10, pos=None):
+    """Удар в колокол: качается всё слабее (вокруг оси X корпуса) + звук."""
+    rz = ob.rotation_euler[2]
+    ob.rotation_euler = (0.0, 0.0, rz)
+    ob.keyframe_insert("rotation_euler", index=0, frame=frame)
+    for k in range(swings * 2):
+        a = amp * (0.72 ** k) * (1 if k % 2 == 0 else -1)
+        ob.rotation_euler = (math.radians(a), 0.0, rz)
+        ob.keyframe_insert("rotation_euler", index=0, frame=frame + period // 2 + k * period)
+    ob.rotation_euler = (0.0, 0.0, rz)
+    ob.keyframe_insert("rotation_euler", index=0, frame=frame + period // 2 + swings * 2 * period)
+    p = tuple(pos) if pos is not None else tuple(ob.location)
+    sfx.at(frame, "block/bell/bell_use01", pos=p, vol=1.0)
+    sfx.at(frame + 2, "block/bell/resonate", pos=p, vol=0.6)
+
+
+# ---------------------------------------------------------------------------
+# Глаза в лесу: пары светящихся точек, бредут и моргают
+# ---------------------------------------------------------------------------
+
+def forest_eyes(name, pts, frames, *, colors=((1.0, 0.15, 0.1),), size=0.16, gap=0.34,
+                seed=0, drift=1.2, appear=(0, 40), collection=None, camera=None):
+    """Десятки глаз в темноте. pts — (x, y, z) середины пар; пары плывут
+    (drift м за шот), моргают, загораются вразнобой за appear кадров.
+    Каждая пара — свой объект (два квадрата), смотрит на camera (или на −Y)."""
+    rnd = random.Random(seed)
+    f0, f1 = frames
+    out = []
+    for i, p in enumerate(pts):
+        col = colors[i % len(colors)]
+        mat = tex.flat(f"{name}_{i}_mat", col, emission=14.0)
+        mesh = blocks._Mesh()
+        h = size / 2
+        for sx in (-gap / 2, gap / 2):
+            q = [(sx - h, 0, -h * 0.6), (sx + h, 0, -h * 0.6), (sx + h, 0, h * 0.6),
+                 (sx - h, 0, h * 0.6)]
+            mesh.quad(q, [(0, 0), (1, 0), (1, 1), (0, 1)], mat)
+        ob = mesh.build(f"{name}_{i}", collection)
+        ob.location = p
+        ob.visible_shadow = False
+        if camera is not None:
+            c = ob.constraints.new("DAMPED_TRACK")
+            c.target = camera
+            c.track_axis = "TRACK_NEGATIVE_Y"
+        # дрейф: медленно, с остановками
+        ang = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(0.4, 1.0) * drift
+        t_on = f0 + rnd.randint(appear[0], appear[1])
+        ob.location = p
+        ob.keyframe_insert("location", frame=f0)
+        ob.location = (p[0] + math.cos(ang) * d, p[1] + math.sin(ang) * d, p[2])
+        ob.keyframe_insert("location", frame=f1)
+        # загорается и моргает (масштаб по Z)
+        ob.scale = (1, 1, 0.0)
+        ob.keyframe_insert("scale", index=2, frame=t_on - 1)
+        ob.scale = (1, 1, 1.0)
+        ob.keyframe_insert("scale", index=2, frame=t_on + 3)
+        f = t_on + rnd.randint(25, 70)
+        while f < f1 - 6:
+            for df, v in ((0, 1.0), (2, 0.0), (5, 1.0)):
+                ob.scale = (1, 1, v)
+                ob.keyframe_insert("scale", index=2, frame=f + df)
+            f += rnd.randint(40, 110)
+        out.append(ob)
+    return out

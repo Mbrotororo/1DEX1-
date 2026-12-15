@@ -1,0 +1,124 @@
+"""s4_070 · Тревога (8 с = 192 кадра). Конец сцены 4.
+
+1DEX1 бьёт в колокол ещё раз — замок просыпается: вдоль стены по очереди
+загораются факелы и фонари, рыцари бегут по стене и на бегу надевают шлемы,
+Шеф высовывается из окна раздачи с окороком: что там?
+
+Камеры: A — из двора на стену: колокол качается, факелы бегут огнём по
+зубцам; B — на дорожке: рыцари пробегают мимо, надевая шлемы;
+C — Шеф в окне кухни.
+"""
+
+import os
+
+from mcfilm import anim, character, items, look, paths, props3d, sets, sfx, villains as V
+
+from shots import s4_common as S4
+
+F0, F1 = 1, 192
+T_RING = 8
+T_TORCH = 20
+T_CUT_B = 74
+T_CUT_C = 140
+KNIGHT_SKINS = ["steve", "kai", "noor"]
+
+
+def build():
+    env = S4.night(F0, F1)
+    Z = env["Z"]
+    top = Z + S4.WALK
+    body, _br = S4.bell(Z)
+
+    # --- 1DEX1 у колокола: бьёт ещё раз, оборачивается к замку ---
+    d = S4.dex(Z, pie=False)
+    at = (S4.BELL[0] - 0.62, -34.55, top)
+    d.place(F0, at, turn=90.0)
+    d.pose(F0, "idle", extra={"head": (-20, 0, 0), "arm_up.R": (-60, 0, -20)})
+    hit = {"arm_up.R": (-150, 0, -10), "arm_lo.R": (-12, 0, 0), "head": (-22, 0, 0),
+           "chest": (-6, 0, 0)}
+    d.pose(T_RING - 5, "idle", extra={"arm_up.R": (-120, 0, -30), "arm_lo.R": (-70, 0, 0),
+                                      "head": (-20, 0, 0)}, easing="EASE_OUT")
+    d.pose(T_RING, "idle", extra=hit, easing="EASE_OUT")
+    d.pose(T_RING + 14, "idle", extra={"head": (-10, -30, 0)}, easing="EASE_IN_OUT")
+    d.place(T_RING + 16, turn=90.0)
+    d.place(T_RING + 30, turn=180.0)                        # смотрит во двор
+    d.pose(T_RING + 30, "idle", extra={"head": (16, 0, 0)}, easing="EASE_IN_OUT")
+    d.face(T_RING + 30, brows="up", mouth=0.3)
+    d.life(F0, F1, seed=470, amount=0.3, blinks=True, gaze=False)
+    d.finish()
+    props3d.bell_ring(body, T_RING, swings=6, amp=40.0, period=12)
+
+    # --- факелы на зубцах и фонари замка по очереди ---
+    S4.wall_torches(Z, T_TORCH)
+    S4.castle_lights(T_TORCH + 4, step=2, order_from=(S4.BELL[0], S4.BELL[1]))
+
+    # --- рыцари бегут по стене на восток и на бегу надевают шлемы ---
+    armor = {"chest": "iron", "legs": "iron", "boots": "iron"}
+    for i, sk in enumerate(KNIGHT_SKINS):
+        ch = character.build(f"WallKnight_{i}", os.path.join(paths.DEFAULT_SKINS, "wide",
+                                                             f"{sk}.png"), armor=armor)
+        items.hold(ch, items.build("iron_sword", obj_name=f"WallKnight_{i}_w"), "R")
+        a = anim.Anim(ch)
+        y = -34.45 if i % 2 == 0 else -34.95
+        x0 = 19.5 - i * 1.6
+        a.place(F0, (x0, y, top), turn=90.0)
+        a.pose(F0, "hold")
+        t0 = T_CUT_B - 26 + i * 6
+        a.place(t0 - 1, (x0, y, top), turn=90.0)
+        t = a.walk(t0, [(x0, y, top), (34.6 - i * 1.4, y, top)], speed=4.6, ease=0.2)
+        # надевает: левая рука вскидывает шлем на голову на бегу
+        T_ON = t0 + 30
+        a.pose(T_ON - 8, "hold", extra={"arm_up.L": (-60, 0, 20), "arm_lo.L": (-80, 0, 0)},
+               reset=False)
+        a.pose(T_ON, "hold", extra={"arm_up.L": (-158, 0, -6), "arm_lo.L": (-64, 0, 0),
+                                    "head": (10, 0, 0)}, reset=False, easing="EASE_OUT")
+        a.pose(T_ON + 8, "hold", extra={"arm_up.L": (-20, 0, 6), "arm_lo.L": (-40, 0, 0)},
+               reset=False, easing="EASE_IN")
+        a.pose(t, "hold", easing="EASE_IN_OUT")
+        a.life(F0, F1, seed=471 + i, amount=0.25, blinks=False)
+        a.finish()
+        helm = S4.iron_helmet(ch)
+        V.put_on(ch, helm, T_ON, side="L")
+        sfx.at(T_ON, "item/armor/equip_iron", obj=a.rig, vol=0.6)
+
+    # --- Шеф в окне раздачи: окорок у груди, озирается ---
+    sets.kitchen_props(Z)
+    chef = character.build("Chef", "skins/04_shef.png")
+    items.hold(chef, items.build("cooked_porkchop", obj_name="Ham"), "R", tilt=60)
+    c = anim.Anim(chef)
+    c.place(F0, (34.5, 9.75, Z), turn=0)
+    c.pose(F0, "idle")
+    lean = {"chest": (24, 0, 0), "head": (-26, 0, 0),
+            "arm_up.L": (-95, 0, 10), "arm_lo.L": (-32, 0, 0),
+            "arm_up.R": (-75, 0, 12), "arm_lo.R": (-70, 0, 0)}
+    c.place(T_CUT_C - 2, (34.5, 9.75, Z))
+    c.place(T_CUT_C + 8, (34.5, 9.35, Z))
+    c.pose(T_CUT_C - 2, {"arm_up.L": (-40, 0, 10), "arm_lo.L": (-95, 0, 0),
+                         "arm_up.R": (-40, 0, -10), "arm_lo.R": (-95, 0, 0)}, reset=False)
+    c.pose(T_CUT_C + 8, lean, easing="EASE_OUT")
+    c.pose(T_CUT_C + 22, dict(lean, head=(-30, 30, 0)), easing="EASE_IN_OUT")
+    c.pose(T_CUT_C + 36, dict(lean, head=(-30, -28, 0)), easing="EASE_IN_OUT")
+    c.pose(F1, dict(lean, head=(-40, 0, 0)), easing="EASE_IN_OUT")       # вверх, на колокол
+    c.face(T_CUT_C + 8, brows="up", mouth=0.5)
+    c.face(F1 - 10, brows="angry", mouth=0.3)
+    c.life(F0, F1, seed=479, amount=0.3, blinks=False)
+    c.finish()
+
+    # --- камеры ---
+    camA = S4.camera("CamA", 24)
+    look.camera_move(camA, [
+        (F0, (31.5, -24.0, Z + 7.5), (35.0, -35.0, top + 2.0), 24),
+        (T_CUT_B, (30.0, -24.5, Z + 8.0), (27.0, -35.0, top + 1.5), 22),
+    ], ease="EASE_IN_OUT", shake=0.015, seed=470)
+    camB = S4.camera("CamB", 28)
+    look.camera_move(camB, [
+        (T_CUT_B, (29.0, -35.55, top + 1.25), (21.0, -34.6, top + 1.4), 28),
+        (T_CUT_C, (29.2, -35.55, top + 1.3), (33.0, -34.6, top + 1.4), 28),
+    ], ease="EASE_IN_OUT", shake=0.02, seed=471)
+    camC = S4.camera("CamC", 30)
+    look.camera_move(camC, [
+        (T_CUT_C, (35.0, 4.6, Z + 1.35), (34.5, 8.6, Z + 1.6), 30),
+        (F1, (34.9, 5.0, Z + 1.38), (34.5, 8.6, Z + 1.7), 34),
+    ], ease="EASE_IN_OUT", shake=0.015, seed=472)
+    S4.cuts([(F0, camA), (T_CUT_B, camB), (T_CUT_C, camC)])
+    return dict(frames=(F0, F1))

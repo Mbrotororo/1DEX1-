@@ -114,11 +114,14 @@ AURA = {
                         (0.7, 1.0)),
                        ("portal", 9.0, (14, 26), (0.10, 0.04), _BODY, 0.9, 0.05,
                         (0.8, 1.0)))),
-    "shadow": dict(core=(0.0, 0.0, 0.0), rim=(0.09, 0.015, 0.14), core_emit=0.0,
-                   rim_emit=1.0, light=None, power=0.0, emit=(
-                       ("aura_black", 9.0, (30, 55), (0.35, 1.0), _BACK, 0.7, 0.3,
+    # только чёрная: фиолетовый отблеск по краю оболочек вблизи камеры рисовал
+    # длинные полосы через кадр (s3_130); клочья дыма — мельче (вблизи камеры
+    # метровые спрайты закрывали полкадра)
+    "shadow": dict(core=(0.0, 0.0, 0.0), rim=(0.015, 0.012, 0.02), core_emit=0.0,
+                   rim_emit=0.0, light=None, power=0.0, emit=(
+                       ("aura_black", 7.0, (28, 48), (0.22, 0.6), _BACK, 0.7, 0.3,
                         (0.8, 1.0)),
-                       ("aura_black", 12.0, (12, 22), (0.13, 0.05), _BODY, 0.45, 0.05,
+                       ("aura_black", 10.0, (12, 22), (0.1, 0.04), _BODY, 0.45, 0.05,
                         (0.8, 1.0)))),
 }
 AURA_LAYERS = (1.6, 2.8, 4.2)   # px: насколько каждая оболочка шире тела
@@ -496,7 +499,14 @@ def helmet(ch, skin_path, name=None):
     return ob
 
 
-def take_off(ch, helm, frame, side="L"):
+def put_on(ch, helm, frame, side="L"):
+    """Надеть шлем: до кадра frame он в руке (hand.L/R), с frame — на голове.
+    В кадре frame рука должна быть у головы (поза «надевает»). Ставить ПОСЛЕ
+    всех ключей рига (a.finish())."""
+    return take_off(ch, helm, frame, side, _on=True)
+
+
+def take_off(ch, helm, frame, side="L", _on=False):
     """Снять шлем: в кадре frame шлем переходит с головы в руку (hand.L/R) —
     ровно там, где был, дальше едет с рукой. Ставить ПОСЛЕ всех ключей рига
     (a.finish()): положение руки берётся из готовой анимации."""
@@ -519,7 +529,9 @@ def take_off(ch, helm, frame, side="L"):
     hand.matrix_parent_inverse = bone_world.inverted() @ world
     hand.matrix_basis = Matrix.Identity(4)
     sc.frame_set(keep)
-    for ob, shown in ((helm, (1, frame - 1)), (hand, (frame, 100000))):
+    spans = ((helm, (frame, 100000)), (hand, (1, frame - 1))) if _on else \
+        ((helm, (1, frame - 1)), (hand, (frame, 100000)))
+    for ob, shown in spans:
         for f, hid in ((shown[0] - 1, True), (shown[0], False), (shown[1], False),
                        (shown[1] + 1, True)):
             if f < 0:

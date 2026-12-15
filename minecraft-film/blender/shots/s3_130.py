@@ -14,16 +14,17 @@ from mcfilm import anim, sfx, villains as V
 from shots import s3_common as S3
 
 F0, F1 = 1, 240
-T_EYES = 14              # первая пара глаз
-T_LOOK = 70              # все поворачивают головы к замку
-T_CUT = 72
-T_TURN = 80
-T_POINT = 112
+T_LOOK = 100             # все поворачивают головы к замку
+T_CUT = 104
+T_TURN = 110
+T_POINT = 142
 
 # у кого загораются глаза (разметка глаз в лице — свечение ровно в глазницах)
 GLOW = {"agent": (1.0, 0.15, 0.1), "infected": (0.35, 1.0, 0.3),
         "shadow": (1.0, 1.0, 1.0), "ghost": (0.85, 0.9, 1.0), "double": (1.0, 0.25, 0.2)}
-WAVE = ["agent", "infected", "shadow", "ghost", "double", "grey", "smile"]
+# волна по кругу (против часовой, как идёт панорама из центра костра): кадр
+WAVE = {"agent": 14, "grey": 24, "infected": 36, "ghost": 46, "smile": 62, "shadow": 78,
+        "double": 92}
 
 
 def build():
@@ -53,11 +54,10 @@ def build():
     cast["smile"] = sm
 
     # волна: глаза загораются один за другим
-    for i, k in enumerate(WAVE):
+    for i, (k, t) in enumerate(WAVE.items()):
         a = cast.get(k)
         if a is None:
             continue
-        t = T_EYES + 7 * i
         V.eyes_glow(a.ch, F0, strength=0.0, start=0.0, dur=1)
         V.eyes_glow(a.ch, t, strength=12.0, start=0.0, dur=5)
         sfx.at(t, "random/click", pos=tuple(a.rig.location), vol=0.25, pitch=0.5 + 0.06 * i)
@@ -96,22 +96,33 @@ def build():
     sfx.at(T_POINT + 6, "synth/whoosh", obj=hb.rig, vol=0.8, pitch=0.65)
     sfx.at(T_POINT + 12, "ambient/weather/thunder1", vol=0.7, pitch=0.8, flat=True)
 
-    # камера 1: у огня, медленно по кругу — глаза загораются один за другим
-    cam1 = S3.camera("Cam1", 20)
-    S3.camera_move(cam1, [
-        (F0, (fx + 0.9, fy - 1.0, gz + 1.15), (fx - 2.0, fy + 3.0, gz + 1.6), 20),
-        (T_CUT, (fx + 0.5, fy - 1.3, gz + 1.2), (fx + 1.5, fy + 3.2, gz + 1.6), 20),
-    ], ease="EASE_IN_OUT", shake=0.008, seed=130)
+    # камера 1: над костром, панорама по кругу — глаза загораются, когда
+    # камера проходит мимо (ведёт на 10° вперёд следующего)
+    cam1 = S3.camera("Cam1", 22)
+    ang = {k: math.degrees(math.atan2(S3.SPOTS[k][1], S3.SPOTS[k][0])) for k in WAVE}
+    keys = []
+    prev = None
+    for k, t in [("agent", F0)] + list(WAVE.items()) + [("double", T_CUT)]:
+        a = ang[k] + (-14 if t == F0 else 4)
+        if prev is not None:
+            a = prev + ((a - prev) % 360)
+        prev = a
+        tgt = (fx + 4.0 * math.cos(math.radians(a)), fy + 4.0 * math.sin(math.radians(a)),
+               gz + 1.6)
+        if not keys or keys[-1][0] < t:
+            keys.append((t, (fx, fy, gz + 1.6), tgt, 22))
+    S3.camera_move(cam1, keys, ease="EASE_IN_OUT", shake=0.006, seed=130)
     # камера 2: со спины Херобрина, низко — злодеи, меч, просвет, замок, луна
+    # (с юго-востока от него: с северо-запада между камерой и ним стоит Тень)
     hp = Vector(hpos)
     side = Vector((-d.y, d.x, 0))
     cam2 = S3.camera("Cam2", 24)
     look_far = hp + d * 60 + Vector((0, 0, 9))
     S3.camera_move(cam2, [
-        (T_CUT, tuple(hp - d * 5.0 + side * 1.2 + Vector((0, 0, 1.1))), tuple(look_far), 22),
-        (T_POINT + 12, tuple(hp - d * 3.8 + side * 0.9 + Vector((0, 0, 1.0))),
+        (T_CUT, tuple(hp - d * 5.0 - side * 1.3 + Vector((0, 0, 1.3))), tuple(look_far), 22),
+        (T_POINT + 12, tuple(hp - d * 3.9 - side * 1.0 + Vector((0, 0, 1.2))),
          tuple(look_far), 22),
-        (F1, tuple(hp - d * 3.2 + side * 0.7 + Vector((0, 0, 0.95))),
+        (F1, tuple(hp - d * 3.4 - side * 0.8 + Vector((0, 0, 1.1))),
          tuple(look_far + Vector((0, 0, 2))), 24),
     ], ease="EASE_IN_OUT", shake=0.008, seed=131)
     S3.cuts([(F0, cam1), (T_CUT, cam2)])
