@@ -515,6 +515,43 @@ class Anim:
             self.pose(frame + k * period // 2, p)
         return frame + times * period
 
+    # ---- смех ---------------------------------------------------------------
+
+    def laugh(self, f0, f1, style="belly", seed=0, period=4, strength=1.0):
+        """Смеётся: плечи и голова трясутся. style: "belly" — рука на животе,
+        "point" — показывает пальцем (правой), "bend" — согнулся пополам,
+        "slap" — хлопает себя по колену."""
+        rnd = random.Random(seed)
+        base = dict(POSES["laugh"])
+        if style == "point":
+            base.update({"arm_up.R": (-86, 0, -8), "arm_lo.R": (-4, 0, 0),
+                         "arm_up.L": (-30, 0, -22), "arm_lo.L": (-80, 0, 0)})
+        elif style == "bend":
+            base.update({"chest": (34, 0, 0), "head": (-22, 0, 0),
+                         "arm_up.R": (-34, 0, 18), "arm_lo.R": (-60, 0, 0),
+                         "arm_up.L": (-34, 0, -18), "arm_lo.L": (-60, 0, 0),
+                         "leg_up.R": (-10, 0, 0), "leg_lo.R": (16, 0, 0),
+                         "leg_up.L": (-10, 0, 0), "leg_lo.L": (16, 0, 0), "drop": 0.8})
+        elif style == "slap":
+            base.update({"chest": (20, 0, 0), "head": (-14, 0, 0),
+                         "arm_up.R": (-26, 0, 6), "arm_lo.R": (-30, 0, 0)})
+        self.pose(f0, base)
+        self.face(f0, mouth=0.8, brows="up", lids=0.35)
+        f, k = f0 + 2, 0
+        while f < f1 - 2:
+            amp = 4.5 * strength * rnd.uniform(0.7, 1.25)
+            sg = 1 if k % 2 else -1
+            ex = {"chest": (sg * amp, 0, 0), "head": (-sg * amp * 0.9, 0, 0), "drop": 0.25 * sg}
+            if style == "slap" and k % 4 == 0:
+                ex["arm_up.R"], ex["arm_lo.R"] = (-30, 0, 0), (-50, 0, 0)
+            self.pose(f, base, extra=ex)
+            if k % 3 == 0:
+                self.face(f, mouth=rnd.uniform(0.6, 1.0))
+            f += period + rnd.choice((0, 0, 1))
+            k += 1
+        self.pose(f1, base)
+        return f1
+
     # ---- ходьба --------------------------------------------------------------
 
     def walk(self, frame, pts, speed=1.4, *, ease=0.35, arms=True, hold_item=False,
