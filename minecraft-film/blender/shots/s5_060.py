@@ -72,8 +72,10 @@ def build():
         x = max(-3.4, min(4.6, s[0]))
         return [(s[0] * 0.5, -38.0), (x * 0.9, -33.0), (x, WALL_Y - 0.85)]
 
-    horde = S5.horde("ZY", 14, (0.5, -47.0), 18, to_wall, spread=(2.2, 4.0),
-                     speed=(1.6, 2.2), seed=564, w=w, Z=Z)
+    # рывок с моста (y -45..-41): все проходят линию решётки (y -37.5) к ~140 кадру,
+    # поэтому падающие прутья никого не протыкают
+    horde = S5.horde("ZY", 14, (0.5, -43.0), 18, to_wall, spread=(2.2, 2.0),
+                     speed=(3.0, 3.6), seed=564, w=w, Z=Z)
     # снаружи у решётки — давят на прутья (после падения)
     outside = S5.horde("ZO", 6, (0.5, -42.5), T_DROP - 40,
                        lambda s, r: [(s[0], -39.1)], spread=(2.0, 1.2), speed=(1.0, 1.4),
@@ -144,8 +146,8 @@ def build():
     ], shake=0.012, seed=560)
     camB = S5.camera("CamB", 30)
     S5.look.camera_move(camB, [
-        (T_CUT_B, (8.8, WALL_Y - 0.8, Z + 1.5), (-1.0, WALL_Y - 0.4, Z + 1.2), 30),
-        (T_CUT_C - 1, (8.2, WALL_Y - 1.4, Z + 1.6), (-1.0, WALL_Y - 0.6, Z + 1.1), 34),
+        (T_CUT_B, (6.2, WALL_Y + 1.2, Z + 1.7), (-2.0, WALL_Y - 0.6, Z + 1.1), 30),
+        (T_CUT_C - 1, (6.0, WALL_Y + 1.0, Z + 1.75), (-2.0, WALL_Y - 0.8, Z + 1.0), 33),
     ], shake=0.015, seed=561)
     camC = S5.camera("CamC", 24)
     S5.look.camera_move(camC, [

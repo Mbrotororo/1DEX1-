@@ -305,6 +305,130 @@ def villain(key, *, frame=1, loc=(0, 0, 0), turn=0.0, **kw):
     return V.build(key, loc=loc, turn=turn, frame=frame, **kw)
 
 
+def grey(*, frame=1, loc=(0, 0, 0), turn=0.0, helmet=True, cape=True, shield=False):
+    """Сэр Грей в рядах Ордена: под шлемом — бледное лицо со шрамами и красным
+    глазом (V.unmasked_skin), плащ с гербом Ордена, копьё в правой руке.
+    → Anim (.ch, .helm, .cape, .shield)."""
+    face = V.unmasked_skin("skins/12_ser_grey.png", "grey_unmasked")
+    g = V.build("grey", name="Grey", loc=loc, skin=face, frame=frame, turn=turn)
+    g.helm = V.helmet(g.ch, "skins/12_ser_grey.png") if helmet else None
+    g.cape = cloth.cape(g.ch, wind=0.5, seed=12) if cape else None
+    g.shield = None
+    if shield:
+        g.shield = items.shield("Grey_shield")
+        items.hold_shield(g.ch, g.shield)
+    return g
+
+
+def hand_point(a, frame, side="L"):
+    """Кончик кисти (мир) в кадре frame — по готовой анимации (после finish)."""
+    from mathutils import Matrix
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    b = a.rig.data.bones[f"hand.{side}"]
+    pb = a.rig.pose.bones[f"hand.{side}"]
+    m = a.rig.matrix_world @ pb.matrix @ Matrix.Translation((0, b.length, 0))
+    return m.translation.copy()
+
+
+def drop_item(ob, frame, land, *, rot=(0.0, 0.0, 0.0), fall=10, sound=None, vol=0.6,
+              center=True):
+    """Предмет выпадает (из руки / с кости): с кадра frame его заменяет копия в
+    мире, которая падает на land (x, y, z) за fall кадров (ускоряясь, как под
+    тяжестью), подпрыгивает и ложится с поворотом rot (градусы, мир).
+    center=True — land это центр предмета (а не его начало координат)."""
+    from mathutils import Euler
+    sc = bpy.context.scene
+    keep = sc.frame_current
+    sc.frame_set(frame)
+    mw = ob.matrix_world.copy()
+    free = ob.copy()
+    free.animation_data_clear()
+    free.name = ob.name + "_free"
+    for c in ob.users_collection:
+        c.objects.link(free)
+    free.parent = None
+    free.matrix_world = mw
+    free.rotation_mode = "XYZ"
+    loc0, rot0 = mw.translation.copy(), mw.to_euler("XYZ")
+    land = Vector(land)
+    end = [math.radians(v) for v in rot]
+    # ближайший к начальному эквивалент углов, чтобы не крутило лишний раз
+    end = [e + round((r - e) / (2 * math.pi)) * 2 * math.pi for e, r in zip(end, rot0)]
+    if center:
+        bb = [Vector(c) for c in ob.bound_box]
+        c_loc = sum(bb, Vector()) / 8.0
+        sc_v = mw.to_scale()
+        off = Euler(end, "XYZ").to_matrix() @ Vector((c_loc.x * sc_v.x, c_loc.y * sc_v.y,
+                                                       c_loc.z * sc_v.z))
+        land = land - off
+    keys = [(frame, loc0, rot0), (frame + fall, land, end),
+            (frame + fall + 3, land + Vector((0, 0, 0.06)), end),
+            (frame + fall + 6, land, end)]
+    for f, lc, rt in keys:
+        free.location = lc
+        free.rotation_euler = rt
+        free.keyframe_insert("location", frame=f)
+        free.keyframe_insert("rotation_euler", frame=f)
+    from mcfilm import tex
+    for fc in tex.fcurves(free):
+        for kp in fc.keyframe_points:
+            if abs(kp.co[0] - frame) < 0.5:
+                kp.interpolation = "BEZIER"
+                kp.easing = "EASE_IN"
+    key_visible(ob, frame, False)
+    key_visible(free, frame, True)
+    sc.frame_set(keep)
+    if sound:
+        sfx.at(frame + fall, sound, pos=tuple(land), vol=vol)
+    return free
+
+
+def cape_tear(a, cape, f_rip, f_drop, land, *, side="L", yaw=0.0, fall=9):
+    """Плащ сорван: с f_rip он висит в кулаке (отвесно, колышется), в f_drop
+    падает и ложится плашмя на land (x, y, z — верхний край). yaw — куда
+    вытянется лежащий плащ (градусы, 0 — на +Y)."""
+    free = cape.copy()
+    free.animation_data_clear()
+    free.name = cape.name + "_torn"
+    for c in cape.users_collection:
+        c.objects.link(free)
+    free.parent = None
+    free.rotation_mode = "XYZ"
+    free.matrix_world = cape.matrix_world.copy()
+    sc = bpy.context.scene
+    sc.frame_set(f_rip)
+    yaw0 = cape.matrix_world.to_euler("XYZ")[2]
+    for f in range(f_rip, f_drop + 1):
+        p = hand_point(a, f, side)
+        free.location = p + Vector((0, 0, 0.04))
+        sway = math.radians(6.0 * math.sin((f - f_rip) * 0.45))
+        free.rotation_euler = (sway, 0.0, yaw0 + math.radians(20.0 * (f - f_rip) / max(1, f_drop - f_rip)))
+        free.keyframe_insert("location", frame=f)
+        free.keyframe_insert("rotation_euler", frame=f)
+    lie = (math.radians(90.0), 0.0, math.radians(yaw))
+    land = Vector(land)
+    for f, lc, rt in ((f_drop + fall, land, lie), (f_drop + fall + 3, land + Vector((0, 0, 0.04)), lie),
+                      (f_drop + fall + 5, land, lie)):
+        free.location = lc
+        free.rotation_euler = rt
+        free.keyframe_insert("location", frame=f)
+        free.keyframe_insert("rotation_euler", frame=f)
+    # лёг — волна ткани гаснет
+    for md in free.modifiers:
+        if md.type == "WAVE":
+            for f, on in ((f_drop + fall - 1, True), (f_drop + fall, False)):
+                md.show_render = md.show_viewport = on
+                md.keyframe_insert("show_render", frame=f)
+                md.keyframe_insert("show_viewport", frame=f)
+    key_visible(cape, f_rip, False)
+    key_visible(free, f_rip, True)
+    sfx.at(f_rip, "step/cloth" + random.choice("1234"), obj=a.rig, vol=0.9, pitch=0.8)
+    sfx.at(f_rip + 1, "random/break", obj=a.rig, vol=0.25, pitch=1.6)
+    sfx.at(f_drop + fall, "step/cloth1", pos=tuple(land), vol=0.6)
+    return free
+
+
 # --------------------------------------------------------------------- нежить
 def horde(prefix, n, center, f0, path_fn, *, spread=(4.0, 3.0), speed=(0.6, 0.95), seed=0,
           glow=True, skeleton_every=0, w=None, Z=None):

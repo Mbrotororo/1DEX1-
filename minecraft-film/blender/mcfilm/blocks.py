@@ -334,7 +334,9 @@ def prop(name, block, a=(0, 0, 0), b=(16, 16, 16), *, faces=None, collection=Non
         if faces and f in faces:
             mm = block_material(faces[f])
         else:
-            mm = m["top"] if f == "+z" else m["bottom"] if f == "-z" else m["side"]
+            # у факела, цепи, фонаря одна текстура на все грани
+            mm = m.get("top", m["side"]) if f == "+z" else \
+                m.get("bottom", m["side"]) if f == "-z" else m["side"]
         _box_px(mesh, origin, a, b, {f: uvs[f]}, mm, faces=(f,))
     return mesh.build(name, collection)
 

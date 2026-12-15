@@ -681,7 +681,8 @@ def build_castle(w, z0, rng):
         if yy0 < y < yy1:
             continue
         for x in (-4, 4):
-            w.set((x, y, z0), "cobblestone_slab")
+            # подставка — целый блок (полублок оставлял щель: бревно висело в воздухе)
+            w.set((x, y, z0), "cobblestone")
             w.set((x, y, z0 + 1), "spruce_log")
             w.set((x, y, z0 + 2), "lantern")
 

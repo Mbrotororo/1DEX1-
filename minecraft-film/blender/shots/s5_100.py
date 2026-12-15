@@ -113,7 +113,9 @@ def build():
         d.pose(f + 5, "idle", extra={"head": (6, 0, 0)}, easing="EASE_IN_OUT")
     d.face(T_D + 4, lids=0.1, brows=0.0, mouth=0.0)
     # разворот и бег к верхней ступени
-    f = d.walk(T_D + 18, [(DEX[0], DEX[1], Z + TOP), (27.6, -33.7, Z + TOP),
+    # огибает фонарь на дорожке (блок 28,-34: центр 28.5,-33.5) с юга
+    f = d.walk(T_D + 18, [(DEX[0], DEX[1], Z + TOP), (29.0, -34.4, Z + TOP),
+                          (27.9, -34.45, Z + TOP), (26.65, -33.4, Z + TOP),
                           (STAIR_TOP[0], STAIR_TOP[1], Z + TOP)], speed=4.6, ease=0.2)
     d.life(F0, F1, seed=5120, amount=0.6)
     d.finish()
@@ -132,8 +134,8 @@ def build():
     ], shake=0.01, seed=5131)
     camC = S5.camera("CamC", 24)
     S5.look.camera_move(camC, [
-        (T_C, (4.0, -25.5, Z + 1.0), (-2.0, 6.0, Z + 14.0), 24),
-        (T_D - 1, (3.8, -25.0, Z + 0.95), (-2.4, 8.0, Z + 16.0), 24),
+        (T_C, (3.6, -26.2, Z + 0.9), (-1.0, 6.0, Z + 12.0), 22),
+        (T_D - 1, (3.4, -25.8, Z + 0.9), (-1.4, 8.0, Z + 14.0), 22),
     ], shake=0.012, seed=5132)
     camD = S5.camera("CamD", 30)
     S5.look.camera_move(camD, [
