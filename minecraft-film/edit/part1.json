@@ -6,10 +6,18 @@
     {"shot": "s1_030"},
     {"shot": "s1_040"},
     {"shot": "s1_050"},
-    {"shot": "s1_060"}
+    {"shot": "s1_060"},
+    {"shot": "s1_070"},
+    {"shot": "s1_080"},
+    {"shot": "s1_090"},
+    {"shot": "s1_100"},
+    {"shot": "s1_110"},
+    {"shot": "s1_120"}
   ],
   "music": [
     {"track": "Heroic Age.mp3", "at": 0.0, "from": 0.0, "fade_in": 1.5,
-     "fade_out": 2.0, "until": 44.0, "volume": 0.85}
+     "fade_out": 3.0, "until": 97.4, "volume": 0.85},
+    {"track": "Clenched Teeth.mp3", "at": 99.0, "from": 0.0, "fade_in": 0.8,
+     "fade_out": 1.0, "volume": 0.85}
   ]
 }

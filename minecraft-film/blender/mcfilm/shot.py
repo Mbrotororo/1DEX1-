@@ -19,6 +19,9 @@ import bpy
 QUALITY = {
     # тени — главная цена на процессоре: 1/4 разрешения теней ≈ в 2,7 раза быстрее,
     # на превью разницы почти не видно; число сэмплов влияет почти линейно
+    # самый быстрый черновик монтажа: проверить ритм и движение
+    "animatic": dict(res=(480, 270), samples=1, motion_blur=False, vol_tile="16", step=2,
+                     vol_samples=12, shadow_pool="512", shadow_scale=0.25),
     "preview": dict(res=(640, 360), samples=2, motion_blur=False, vol_tile="16", step=2,
                     vol_samples=24, shadow_pool="1024", shadow_scale=0.25),
     "draft": dict(res=(1280, 720), samples=8, motion_blur=False, vol_tile="8", step=1,
