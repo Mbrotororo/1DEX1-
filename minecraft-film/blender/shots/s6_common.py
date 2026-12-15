@@ -446,7 +446,7 @@ def light_to_held(light, held, frame, *, up=0.55):
     top = Vector((sum(v.x for v in bb) / 8, sum(v.y for v in bb) / 8, max(v.z for v in bb)))
     light.parent = None
     light.location = top + Vector((0.0, 0.0, up))
-    sc.view_layer.update()
+    bpy.context.view_layer.update()
     mw = light.matrix_world.copy()
     light.parent = held
     light.matrix_parent_inverse = held.matrix_world.inverted()

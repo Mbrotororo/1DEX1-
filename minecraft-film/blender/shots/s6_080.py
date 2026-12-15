@@ -92,9 +92,11 @@ def build():
     a.face(T_D - 6, brows="angry", mouth=0.3, lids=0.0)
     a.pose(F_FLIP + 2, "tuck", extra=HUG)
     a.pose(F_FLIP + N_FLIP, "tuck", extra=HUG)
-    for k in range(N_FLIP + 1):
+    # после окна — дальше падает по той же параболе (до крыши зала — в s6_090)
+    for k in range(F1 - F_FLIP + 1):
         t = k / N_FLIP
         d, z = flip_path(G, t)
+        z = max(z, Z + 14.0)
         a.place(F_FLIP + k, (S6.C[0] + NW[0] * d, S6.C[1] + NW[1] * d, z), interp="LINEAR")
     path = 'pose.bones["cog"].rotation_euler'
     a.key(path, 0, F_FLIP, 0.0, "BEZIER", "cog", "EASE_IN_OUT")
