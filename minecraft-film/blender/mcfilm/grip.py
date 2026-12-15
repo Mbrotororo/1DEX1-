@@ -202,20 +202,12 @@ def _settle(frames=None, *, log=True):
     if not items:
         return {}
     boxes = hitbox.boxes(hitbox.bodies())
-    # в одной руке несколько предметов (пирог → надкушенный) — кисть у них
-    # общая, её не трогаем: только наклон в кулаке
-    per_hand = {}
-    for ob, mode in items:
-        if mode == "hand":
-            k = (ob.parent.name, ob.parent_bone)
-            per_hand[k] = per_hand.get(k, 0) + 1
     data = {}
     for ob, mode in items:
         pts = hitbox.item_points(ob)
         cen = pts.mean(axis=0)
         rad = float(np.linalg.norm(pts - cen, axis=1).max())
         roll_ok = (mode == "hand" and ob.parent.type == "ARMATURE"
-                   and per_hand.get((ob.parent.name, ob.parent_bone), 0) == 1
                    and f"arm_lo.{ob.parent_bone.split('.')[1]}" in ob.parent.pose.bones
                    and float(np.linalg.norm(list(ob.get("grip_off", (0.0, 0.0, 0.0))))) < 1e-4)
         if roll_ok:
@@ -244,7 +236,9 @@ def _settle(frames=None, *, log=True):
                    + np.abs(d["roll"]) * W_ROLL)
             if d["mode"] != "hand":
                 dev = dp * W_ANGLE
-            if ob.hide_render or ob.hide_get():
+            hidden = ob.hide_render or ob.hide_get()
+            d.setdefault("vis", []).append(not hidden)
+            if hidden:
                 d["cost"].append(dev)
                 d.setdefault("over", []).append(np.zeros(len(dev)))
                 continue
@@ -282,35 +276,66 @@ def _settle(frames=None, *, log=True):
             d.setdefault("over", []).append(over)
     sc.frame_set(keep)
 
-    report = {}
+    for d in data.values():
+        d["cost"] = np.array(d["cost"])
+        d["over"] = np.array(d["over"])
+    # предметы в одной руке (пирог → надкушенный пирог): кисть у них общая.
+    # Если на экране они по очереди — один путь на всех (на каждом кадре цена
+    # того, что виден); если вместе — кисть не трогаем, только наклон в кулаке
+    groups, hands = [], {}
     for name, d in data.items():
-        cost = np.array(d["cost"])
-        path = _viterbi(cost, trans=_trans(d["pitch"], d["roll"]))
-        ang = d["pitch"][path]
-        rl = d["roll"][path]
-        over = d.get("over")
-        bad = []
-        if over:
-            ov = np.array(over)
-            bad = [frames_list[i] for i in range(len(path)) if ov[i, path[i]] > 1e-6]
+        if d["roll_ok"]:
+            hands.setdefault((d["ob"].parent.name, d["ob"].parent_bone), []).append(name)
+        else:
+            groups.append([name])
+    for names in hands.values():
+        if len(names) > 1:
+            V = np.array([data[n]["vis"] for n in names])
+            if (V.sum(axis=0) > 1).any():
+                for n in names:
+                    d = data[n]
+                    d["cost"][:, np.abs(d["roll"]) > 1e-6] = np.inf
+                    groups.append([n])
+                continue
+        groups.append(names)
+
+    report = {}
+    for names in groups:
+        ds = [data[n] for n in names]
+        d0 = ds[0]
+        if len(ds) == 1:
+            cost = d0["cost"]
+        else:
+            V = np.array([d["vis"] for d in ds])
+            who = np.where(V.any(axis=0), V.argmax(axis=0), 0)
+            cost = np.array([ds[w]["cost"][i] for i, w in enumerate(who)])
+        path = _viterbi(cost, trans=_trans(d0["pitch"], d0["roll"]))
+        ang = d0["pitch"][path]
+        rl = d0["roll"][path]
         moved = (np.abs(ang) > 1e-6) | (np.abs(rl) > 1e-6)
-        if not np.any(moved):
-            report[name] = (0.0, d["worst0"], bad)
-            continue
-        _apply(d["ob"], frames_list, d["base"], ang, d["mode"], d["cen"])
         if np.any(np.abs(rl) > 1e-6):
-            _apply_roll(d["ob"], frames_list, rl)
-        report[name] = (float(np.abs(ang).max()), d["worst0"], bad)
-        if os.environ.get("MCFILM_GRIP_DEBUG"):
-            print(f"[grip] {name} углы: " + " ".join(
-                f"{frames_list[i]}:{ang[i]:.0f}/{rl[i]:.0f}" for i in range(0, len(path), 3)),
-                flush=True)
-        if log:
-            on = [frames_list[i] for i in range(len(path)) if moved[i]]
-            print(f"[grip] {name}: до {np.abs(ang).max():.0f}° в кулаке, кисть до "
-                  f"{np.abs(rl).max():.0f}° на кадрах {on[0]}–{on[-1]} "
-                  f"(было до {d['worst0'] * 100:.1f} см)"
-                  + (f"; не убрать: {len(bad)} кадр." if bad else ""), flush=True)
+            _apply_roll(d0["ob"], frames_list, rl)
+        for name, d in zip(names, ds):
+            vis = np.array(d.get("vis", [True] * len(path)))
+            bad = [frames_list[i] for i in range(len(path))
+                   if vis[i] and d["over"][i, path[i]] > 1e-6]
+            if not np.any(moved):
+                report[name] = (0.0, d["worst0"], bad)
+                continue
+            _apply(d["ob"], frames_list, d["base"], ang, d["mode"], d["cen"])
+            report[name] = (float(np.abs(ang).max()), d["worst0"], bad)
+            if os.environ.get("MCFILM_GRIP_DEBUG"):
+                print(f"[grip] {name} углы: " + " ".join(
+                    f"{frames_list[i]}:{ang[i]:.0f}/{rl[i]:.0f}" for i in range(0, len(path), 3)),
+                    flush=True)
+            if log:
+                on = [frames_list[i] for i in range(len(path)) if moved[i]]
+                print(f"[grip] {name}: до {np.abs(ang).max():.0f}° в кулаке, кисть до "
+                      f"{np.abs(rl).max():.0f}° на кадрах {on[0]}–{on[-1]} "
+                      f"(было до {d['worst0'] * 100:.1f} см)"
+                      + (f"; кисть общая с {', '.join(n for n in names if n != name)}"
+                         if len(names) > 1 else "")
+                      + (f"; не убрать: {len(bad)} кадр." if bad else ""), flush=True)
     return report
 
 
