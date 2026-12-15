@@ -55,6 +55,12 @@ BOW = {"chest": (40, 0, 0), "head": (14, 0, 0),
        "leg_up.R": (16, 0, 0), "leg_lo.R": (10, 0, 0), "drop": 0.6}
 
 
+def _with_pie(name):
+    """Поза name, но правая рука держит пирог: углы HOLD_PIE вместо её углов
+    (extra= прибавил бы их к рукам позы — рука ушла бы за голову)."""
+    return dict(anim.POSES[name], **HOLD_PIE)
+
+
 def _near(cur, want):
     return cur + ((want - cur + 180.0) % 360.0 - 180.0)
 
@@ -115,11 +121,11 @@ def build():
     T_HOP = f
     south = _near(a._turn, 0.0)
     a.place(T_HOP, turn=south)
-    a.pose(T_HOP, "crouch", extra=HOLD_PIE)
+    a.pose(T_HOP, _with_pie("crouch"))
     _arc(a, T_HOP + 2, 9, (*HOP_FROM, Z), (*HOP_TO, Z + 1.0), 0.7, turn=south)
-    a.pose(T_HOP + 6, "tuck", extra=HOLD_PIE)
+    a.pose(T_HOP + 6, _with_pie("tuck"))
     T_LAND = T_HOP + 11
-    a.pose(T_LAND, "crouch", extra=HOLD_PIE)
+    a.pose(T_LAND, _with_pie("crouch"))
     a.face(T_HOP, brows="angry", mouth=0.1)
     # вверх по лестнице: разворот на восток прямо на ступени
     east = _near(south, 90.0)

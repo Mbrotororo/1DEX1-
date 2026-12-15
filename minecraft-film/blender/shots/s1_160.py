@@ -47,6 +47,12 @@ SLIDE = {"chest": (-22, 0, 0), "head": (30, 0, 0),
 HOLD_PIE = {"arm_up.R": (-50, 0, 10), "arm_lo.R": (-70, 0, 0)}
 
 
+def _with_pie(name):
+    """Поза name, но правая рука держит пирог: углы HOLD_PIE вместо её углов
+    (extra= прибавил бы их к рукам позы — рука ушла бы за голову)."""
+    return dict(anim.POSES[name], **HOLD_PIE)
+
+
 def _near(cur, want):
     return cur + ((want - cur + 180.0) % 360.0 - 180.0)
 
@@ -95,17 +101,17 @@ def build():
     a.place(f, turn=south)
     T_HOP = f
     # прыжок на кузов (верх Z+1,5)
-    a.pose(T_HOP, "crouch", extra=HOLD_PIE)
+    a.pose(T_HOP, _with_pie("crouch"))
     _arc(a, T_HOP + 2, 8, (CART_X, 5.45, Z), (CART_X, 3.45, Z + 1.5), 0.45, turn=south)
-    a.pose(T_HOP + 6, "tuck", extra=HOLD_PIE)
-    a.pose(T_HOP + 10, "crouch", extra=HOLD_PIE)
+    a.pose(T_HOP + 6, _with_pie("tuck"))
+    a.pose(T_HOP + 10, _with_pie("crouch"))
     # с кузова — сальто вперёд, приземление за колесом
     T_FLIP = T_HOP + 11
     _arc(a, T_FLIP, 17, (CART_X, 3.45, Z + 1.5), (CART_X, -0.1, Z), 1.0, spin=360, turn=south)
-    a.pose(T_FLIP + 2, "tuck", extra=HOLD_PIE)
-    a.pose(T_FLIP + 14, "tuck", extra=HOLD_PIE)
+    a.pose(T_FLIP + 2, _with_pie("tuck"))
+    a.pose(T_FLIP + 14, _with_pie("tuck"))
     T_LAND = T_FLIP + 17
-    a.pose(T_LAND, "crouch", extra=HOLD_PIE)
+    a.pose(T_LAND, _with_pie("crouch"))
     a.face(T_FLIP, brows="up", mouth=0.35)
     a.face(T_LAND + 2, brows="angry", mouth=0.1)
     particles.burst("LandDust", (CART_X, -0.1, Z + 0.05), T_LAND, kind="poof", count=8,
@@ -126,16 +132,16 @@ def build():
     a.tilt(T_SLIDE, x=0)
     a.tilt(T_SLIDE + 3, x=-62)
     a.tilt(T_SLIDE + n_sl - 4, x=-58)
-    a.pose(T_SLIDE, "crouch", extra=HOLD_PIE)
+    a.pose(T_SLIDE, _with_pie("crouch"))
     a.pose(T_SLIDE + 3, SLIDE)
-    a.pose(T_SLIDE + n_sl - 4, SLIDE, extra={"head": (40, 0, 0)})
+    a.pose(T_SLIDE + n_sl - 4, SLIDE, extra={"head": (10, 0, 0)})   # голова 40°
     a.face(T_SLIDE + 6, brows="up", mouth=0.2)
     a.look(T_SLIDE + 8, 0)
     # встаёт и убегает на юго-запад, к лестнице на южную стену
     T_UP = T_SLIDE + n_sl
     a.tilt(T_UP + 5, x=0)
     a.place(T_UP + 5, (SLIDE_X, y1, Z))
-    a.pose(T_UP + 3, "crouch", extra=HOLD_PIE)
+    a.pose(T_UP + 3, _with_pie("crouch"))
     a.pose(T_UP + 7, "idle", extra=HOLD_PIE)
     a.face(T_UP + 6, brows="one_up", mouth=0.12)
     a.walk(T_UP + 8, [(SLIDE_X, y1, Z), (17.4, -14.2, Z), (15.0, -20.0, Z)], speed=6.4,
@@ -187,7 +193,7 @@ def build():
                override={"arm_up.R": (-150, 0, 16), "arm_lo.R": (-40, 0, 0)})
     c.place(f, turn=0)
     T_DIVE = f + 1
-    c.pose(T_DIVE, "crouch", extra={"arm_up.R": (-60, 0, -10), "arm_up.L": (-60, 0, 10)})
+    c.pose(T_DIVE, "crouch", extra={"arm_up.R": (-60, 0, -10), "arm_up.L": (-60, 0, 10)})  # прибавка
     n_dv = 9
     for k in range(n_dv + 1):
         t = k / n_dv

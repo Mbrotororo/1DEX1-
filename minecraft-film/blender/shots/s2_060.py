@@ -144,7 +144,7 @@ def build():
     a.pose(T_TURN, "idle", extra={"head": (6, 0, 0)}, easing="EASE_IN_OUT")
     a.face(T_TURN + 2, brows="angry", mouth=0.0)
     # приседает и прыгает «рыбкой»
-    a.pose(T_TURN + 8, "crouch", extra={"arm_up.R": (30, 0, -8), "arm_up.L": (30, 0, 8)},
+    a.pose(T_TURN + 8, "crouch", extra={"arm_up.R": (30, 0, -8), "arm_up.L": (30, 0, 8)},  # прибавка
            easing="EASE_IN")
     F_JUMP, N_AIR = T_TURN + 12, 14
     DIVE = {"arm_up.R": (-180, 0, 6), "arm_lo.R": (0, 0, 0),
@@ -185,8 +185,8 @@ def build():
     a.tilt(T_SPR + 6, 50, 0)
     a.place(T_SPR + 6, (LAND[0], LAND[1] + 0.4, G + 0.32))
     # пружиной вверх: руки остаются поднятыми, пока тело не оторвалось от пола
-    a.pose(T_SPR + 6, "crouch", extra={"arm_up.R": (-150, 0, 8), "arm_up.L": (-150, 0, -8),
-                                       "arm_lo.R": (0, 0, 0), "arm_lo.L": (0, 0, 0)})
+    a.pose(T_SPR + 6, dict(anim.POSES["crouch"], **{"arm_up.R": (-150, 0, 8), "arm_up.L": (-150, 0, -8),
+                                                  "arm_lo.R": (0, 0, 0), "arm_lo.L": (0, 0, 0)}))
     a.tilt(T_SPR + 12, 0, 0)
     a.place(T_SPR + 12, (*UP_AT, G))
     a.pose(T_SPR + 12, "crouch")

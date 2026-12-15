@@ -132,13 +132,13 @@ def build():
     c.face(F0, brows=0, mouth=0.1)
     T_PUT = 14
     c.pose(T_PUT, PUT, easing="EASE_IN_OUT")
-    c.pose(T_PUT + 6, PUT, extra={"arm_up.L": (-64, 0, 10)})
+    c.pose(T_PUT + 6, PUT, extra={"arm_up.L": (6, 0, 0)})          # extra прибавляется к позе
     # нюхает пар: голова вверх, глаза закрыты, довольный
     c.pose(T_PUT + 14, SNIFF, easing="EASE_OUT")
     c.lids(T_PUT + 10, 0.0)
     c.lids(T_PUT + 15, 1.0)
     c.face(T_PUT + 15, brows="up", mouth=0.25)
-    c.pose(T_PUT + 28, SNIFF, extra={"head": (-20, 0, 6)})
+    c.pose(T_PUT + 28, SNIFF, extra={"head": (-4, 0, 6)})
     c.lids(T_PUT + 30, 1.0)
     c.lids(T_PUT + 33, 0.0)
     c.face(T_PUT + 33, brows=0, mouth=0.1)
@@ -208,10 +208,10 @@ def build():
     a.pose(F0, HIDE)
     a.face(F0, brows="up", mouth=0.0)
     a.look(F0, 1)                                     # косится на окно
-    a.pose(30, HIDE, extra={"head": (-8, 44, 0)})
-    a.pose(48, HIDE, extra={"head": (-2, 30, 0)})
+    a.pose(30, HIDE, extra={"head": (-4, 10, 0)})                   # голова (-8, 44)
+    a.pose(48, HIDE, extra={"head": (2, -4, 0)})                    # голова (-2, 30)
     a.look(52, 0)
-    a.pose(T_PUT + 36, HIDE, extra={"head": (-10, 48, 0), "chest": (4, 10, 0)})  # выглядывает
+    a.pose(T_PUT + 36, HIDE, extra={"head": (-6, 14, 0), "chest": (-6, 10, 0)})  # выглядывает
     a.face(T_PUT + 40, brows="one_up", mouth=0.12)
     # крадётся к окну
     t_sn = T_PUT + 50
@@ -223,14 +223,14 @@ def build():
     T_GRAB = T_REACH + 8
     a.pose(T_REACH, REACH_IN, easing="EASE_OUT")
     a.face(T_REACH, brows="up", mouth=0.1)
-    a.pose(T_GRAB, REACH_IN, extra={"arm_up.R": (-72, 0, 4), "chest": (22, 0, 0)})
+    a.pose(T_GRAB, REACH_IN, extra={"arm_up.R": (6, 0, 0), "chest": (4, 0, 0)})
     a.pose(T_GRAB + 7, "idle", extra={"arm_up.R": (-50, 0, 10), "arm_lo.R": (-60, 0, 0)},
            easing="EASE_IN_OUT")
     T_BITE = T_GRAB + 16
     a.pose(T_BITE - 3, EAT, easing="EASE_OUT")
     a.face(T_BITE - 4, brows=0, mouth=0.6)
     a.face(T_BITE, mouth=0.0)
-    a.pose(T_BITE + 3, EAT, extra={"arm_up.R": (-38, 0, 22), "arm_lo.R": (-86, 0, 0)})
+    a.pose(T_BITE + 3, EAT, extra={"arm_up.R": (6, 0, 0), "arm_lo.R": (10, 0, 0)})
     # жуёт
     for i, fr in enumerate(range(T_BITE + 4, T_C + 12, 5)):
         a.face(fr, mouth=0.22 if i % 2 == 0 else 0.03)
@@ -241,10 +241,10 @@ def build():
     T_FREEZE = T_C + 14
     a.lids(T_FREEZE, 0.0)
     a.face(T_FREEZE, brows="up", mouth=0.12)
-    a.pose(T_FREEZE, EAT, extra={"arm_up.R": (-36, 0, 22), "arm_lo.R": (-80, 0, 0),
-                                  "head": (-6, 0, 0)})
-    a.pose(T_D, EAT, extra={"arm_up.R": (-36, 0, 22), "arm_lo.R": (-80, 0, 0),
-                             "head": (-6, 0, 0)})
+    a.pose(T_FREEZE, EAT, extra={"arm_up.R": (8, 0, 0), "arm_lo.R": (16, 0, 0),
+                                  "head": (-2, 0, 0)})
+    a.pose(T_D, EAT, extra={"arm_up.R": (8, 0, 0), "arm_lo.R": (16, 0, 0),
+                             "head": (-2, 0, 0)})
     # виноватая улыбка, медленно опускает пирог
     a.pose(T_E + 6, "idle", extra={"arm_up.R": (-34, 0, 14), "arm_lo.R": (-46, 0, 0),
                                     "head": (2, 0, 8)}, easing="EASE_IN_OUT")

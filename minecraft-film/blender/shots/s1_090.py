@@ -196,7 +196,7 @@ def build():
     f = a.walk(t2 + 15, [back, run2], speed=4.0, ease=0.15, override=UP)
     a.pose(f, "two_hand_up")
     hit2 = f + 3
-    a.pose(hit2, "two_hand", extra={"chest": (18, 0, 0), "arm_up.R": (-40, 0, 0),
+    a.pose(hit2, "two_hand", extra={"chest": (18, 0, 0), "arm_up.R": (-40, 0, 0),  # прибавка
                                     "arm_up.L": (-40, 0, 0)}, easing="EASE_IN")
     g.pose(hit2 - 6, sets.GREY_DUEL)
     g.pose(hit2 - 2, dict(sets.GREY_DUEL, **sets.GREY_BLOCK), easing="EASE_OUT")
@@ -228,7 +228,7 @@ def build():
     a.pose(t3, "two_hand", extra={"chest": (-8, 0, 0), "head": (-6, 0, 0)})     # вдох
     a.pose(t3 + 12, "two_hand", extra={"chest": (4, 0, 0)})                    # выдох
     a.face(t3 + 8, brows="angry", mouth=0.0)
-    a.pose(t3 + 18, SPIN, extra={"chest": (0, 30, 0)})                         # замах
+    a.pose(t3 + 18, SPIN, extra={"chest": (0, 30, 0)})              # замах (прибавка)
     t_sp = t3 + 22
     turn0 = a._turn
     x0, y0, z0 = a._loc
@@ -237,7 +237,7 @@ def build():
         u = k / n_sp
         a.place(t_sp + k, (x0, y0, z0 + 0.22 * 4 * u * (1 - u)),
                 turn=turn0 - 360 * (u * u * (3 - 2 * u)), interp="LINEAR")
-    a.pose(t_sp, SPIN, extra={"leg_up.R": (-20, 0, 0), "leg_lo.R": (30, 0, 0)})
+    a.pose(t_sp, SPIN, extra={"leg_up.R": (-20, 0, 0), "leg_lo.R": (30, 0, 0)})  # прибавка
     a.pose(t_sp + n_sp // 2, SPIN, extra={"leg_up.L": (-30, 0, 0), "leg_lo.L": (40, 0, 0)})
     t_rel = t_sp + round(n_sp * 0.8)
     a.pose(t_rel, SPIN)
