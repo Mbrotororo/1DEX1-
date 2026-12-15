@@ -18,6 +18,8 @@ import numpy as np
 PX = 0.0586
 L = 6 * PX                 # бедро и голень по 6 px
 HALF = 2.25 * PX           # полуширина ноги со вторым слоем скина (штаны)
+SOLE = 0.25 * PX           # насколько слой ниже конца кости (подошва)
+SINK = 0.25 * PX           # подошва внешнего слоя на столько в опоре (как у стоящего)
 
 PEN_W = 2.0e4              # 1 см проникновения — 200
 REACH_W = 2.0e4            # 1 см недотянутой опоры — 200
@@ -31,42 +33,49 @@ B_GRID = np.radians(np.arange(0.0, 156.0, 5.0))
 AA, BB = (g.ravel() for g in np.meshgrid(A_GRID, B_GRID, indexing="ij"))
 
 _T = np.linspace(0.0, 1.0, 7)
-_W = np.array([-HALF, 0.0, HALF])
+
+
+GEO = {"half": HALF, "sole": SOLE}     # solve() подменяет на размеры своей ноги
 
 
 def leg_points(hz, a, b):
     """Точки коробок ноги (s вперёд от бедра, z) для углов a (бедро от
     вертикали вперёд), b (сгиб колена); hz, a, b — массивы одной формы.
+    Голень — до подошвы (на GEO["sole"] ниже конца кости).
     Возвращает (s, z) формы (..., P)."""
     hz, a, b = np.broadcast_arrays(np.asarray(hz, float), np.asarray(a, float),
                                    np.asarray(b, float))
+    half, sole = GEO["half"], GEO["sole"]
     c = a - b
     ks, kz = L * np.sin(a), hz - L * np.cos(a)
-    fs, fz = ks + L * np.sin(c), kz - L * np.cos(c)
+    fs, fz = ks + (L + sole) * np.sin(c), kz - (L + sole) * np.cos(c)
     pts_s, pts_z = [], []
     for (s0, z0, s1, z1, ang) in ((0.0, hz, ks, kz, a), (ks, kz, fs, fz, c)):
         ns, nz = np.cos(ang), np.sin(ang)          # поперёк коробки
         for t in _T:
-            for w in _W:
+            for w in (-half, 0.0, half):
                 pts_s.append(s0 + (s1 - s0) * t + w * ns)
                 pts_z.append(z0 + (z1 - z0) * t + w * nz)
     return np.stack(pts_s, -1), np.stack(pts_z, -1)
 
 
 def penetration(ps, pz, prof, s0, ds):
-    """Наибольшая глубина точек под полом (м, ≥ 0) по последней оси."""
+    """Наибольшая глубина точек под полом (м, ≥ 0) по последней оси;
+    SINK (подошва внешнего слоя в опоре, как у стоящего) — не в счёт."""
     i = np.clip(np.floor((ps - s0) / ds).astype(int), 0, len(prof) - 2)
     floor = np.maximum(prof[i], prof[i + 1])
-    return np.maximum(floor - pz, 0.0).max(-1)
+    return np.maximum(floor - pz - SINK - 0.002, 0.0).max(-1)
 
 
 def stance_ik(hz, fs, fz):
     """IK опорной ноги: стопа (fs вперёд от бедра, fz — верх ступени),
-    нижний угол подошвы на ступени. Возвращает a, b, недотяг (м)."""
+    нижний угол подошвы — на SINK ниже верха ступени. Возвращает a, b,
+    недотяг (м)."""
     hz = np.asarray(hz, float)
+    half, sole = GEO["half"], GEO["sole"]
     shin = np.zeros_like(hz)
     for _ in range(4):
-        down = hz - (fz + HALF * np.abs(np.sin(shin)) + 0.004)
+        down = hz - (fz + sole * np.cos(shin) + half * np.abs(np.sin(shin)) - SINK + 0.004)
         d = np.hypot(fs, down)
         dd = np.clip(d, 0.12, 2 * L * 0.999)
         phi = np.arctan2(fs, down)
@@ -76,13 +85,15 @@ def stance_ik(hz, fs, fz):
     return a, 2 * alpha, np.maximum(d - 2 * L * 0.999, 0.0)
 
 
-def solve(hz_nom, legs, s0, ds, *, dz_lo=-0.25, dz_hi=0.15, dz_step=0.01):
+def solve(hz_nom, legs, s0, ds, *, dz_lo=-0.25, dz_hi=0.15, dz_step=0.01,
+          half=HALF, sole=SOLE):
     """hz_nom — (n,) нормальная высота бедренного сустава по кадрам.
     legs — {"R"/"L": dict(kind=(n,) 0 нет/1 опора/2 перенос/3 углы заданы,
                           tgt=(n, 2) стопа (s, z), prof=(n, m) пол,
                           fixed=(n, 2) углы a, b для kind 3)}.
     kind 3 — нога ходьбы (её не меняем), но таз выбирается и с её учётом.
     Возвращает hz (n,) и {сторона: (a, b) массивы (n,), NaN где kind 0/3}."""
+    GEO["half"], GEO["sole"] = half, sole
     hz_nom = np.asarray(hz_nom, float)
     n = len(hz_nom)
     offs = np.arange(dz_lo, dz_hi + 1e-9, dz_step)
@@ -165,7 +176,7 @@ def solve(hz_nom, legs, s0, ds, *, dz_lo=-0.25, dz_hi=0.15, dz_step=0.01):
 def _swing_cost(hz, a, b, tgt, prof, s0, ds):
     ps, pz = leg_points(hz, a, b)
     pen = penetration(ps, pz, prof, s0, ds)
-    c = a - b
+    c = a - b               # tgt — конец кости (как у опорной), не подошва
     fs = L * np.sin(a) + L * np.sin(c)
     fz = hz - L * np.cos(a) - L * np.cos(c)
     return PEN_W * pen + TRACK_W * ((fs - tgt[0]) ** 2 + (fz - tgt[1]) ** 2)

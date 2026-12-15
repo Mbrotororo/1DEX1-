@@ -69,7 +69,7 @@ def build():
     f_top = next(fr for fr in range(1, f) if fx.evaluate(fr) >= 26.55)
     treads = [(12.25 + 0.5 * k, -31.9, Z + 0.5 + 0.5 * k) for k in range(25, 30)]
     # шагом, не бегом: опоры перекрываются (обе стопы на ступенях), без «полёта»
-    b.climb(1, f_top, treads, first="R", ahead=0.45, behind=0.15, lean=10.0)
+    b.climb(1, f_top, treads, first="R", ahead=0.40, behind=0.10, lean=10.0)
     b.pose(f + 2, "hold")
     b.place(f + 2, turn=-100)
     b.pose(max(f + 6, 94), {"head": (14, 0, 0)}, reset=False)

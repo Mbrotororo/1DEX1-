@@ -18,8 +18,9 @@ def build():
     a = anim.Anim(dex)
     feet = (32.15, -28.0, bed + 0.12)
     a.place(1, feet, turn=-90)
-    a.tilt(1, x=anim.LIE)              # плечи чуть выше: голова-куб толще тела
-    lying = {"head": (14, 0, 0), "chest": (6, 0, 0),
+    # как в конце s1_040: плашмя, грудь приподнята (голова-куб не в сене)
+    a.tilt(1, x=-90)
+    lying = {"head": (12, 0, 0), "chest": (24, 0, 0),
              "arm_up.R": (-28, 0, 14), "arm_lo.R": (-78, 0, 0),
              "arm_up.L": (-8, 0, 7), "arm_lo.L": (-14, 0, 0)}
     a.pose(1, lying)
@@ -40,7 +41,7 @@ def build():
     a.face(33, lids=0.0, brows="up", mouth=0.6)
     a.pose(36, lying)
     # вскакивает «доской»: вокруг пяток, с подпрыгиванием
-    a.tilt(37, x=anim.LIE)
+    a.tilt(37, x=-90)
     a.place(37, feet)
     a.tilt(43, x=8)
     a.place(43, (feet[0], feet[1], bed + 0.45))
@@ -68,7 +69,7 @@ def build():
     look.dust("ShedDust", (26.5, -30.5, Z), (36, -22.5, Z + 5), density=0.012)
     look.point("Shed_fill", (31.0, -26.0, Z + 3.5), color=(1.0, 0.85, 0.7), power=160,
                radius=1.0)
-    look.spot("Sunbeam", (34.2, -30.2, Z + 6.6), (33.75, -28.0, bed + 0.4),
+    look.spot("Sunbeam", (34.2, -30.2, Z + 6.6), (33.65, -28.0, bed + 0.64),
               power=1500, angle=7, blend=0.5, shadow=False)
 
     # камера внутри сарая (к северу от чурбана): сено → прыжок → кувырок →
@@ -76,7 +77,7 @@ def build():
     cam = look.camera(lens=28, loc=(29.0, -25.6, Z + 1.9))
     cam.data.clip_end = 1500
     look.camera_move(cam, [
-        (F0, (29.0, -25.6, Z + 1.9), (33.0, -28.0, bed + 0.4), 28),
+        (F0, (29.0, -25.6, Z + 1.9), (33.0, -28.0, bed + 0.5), 28),
         (36, (29.0, -25.6, Z + 1.9), (32.6, -28.0, bed + 0.6), 28),
         (46, (29.0, -25.6, Z + 2.0), (32.2, -28.0, bed + 1.1), 26),
         (64, (28.9, -25.7, Z + 1.9), (30.6, -28.0, Z + 0.8), 26),

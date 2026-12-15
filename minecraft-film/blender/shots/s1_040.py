@@ -25,27 +25,29 @@ def build():
     a = anim.Anim(dex)
     feet = (32.15, -28.0, bed + 0.12)
     a.place(1, feet, turn=-90)
-    a.tilt(1, x=anim.LIE)              # плечи чуть выше: голова-куб толще тела
-    sleep = {"head": (-4, 14, 0),
+    # лежит плашмя, а грудь приподнята на 20° (как на подушке): голова-куб
+    # (8 px) толще тела (4 px) и, повёрнутая во сне, углом ушла бы в сено
+    a.tilt(1, x=-90)
+    sleep = {"head": (-4, 10, 0), "chest": (20, 0, 0),
              "arm_up.R": (-28, 0, 14), "arm_lo.R": (-78, 0, 0),       # топор на груди
              "arm_up.L": (-8, 0, 7), "arm_lo.L": (-14, 0, 0),         # рука вдоль тела
              "leg_up.R": (-8, 0, -5), "leg_lo.R": (12, 0, 0),
-             "leg_up.L": (6, 0, 7), "leg_lo.L": (3, 0, 0)}
+             "leg_up.L": (-2, 0, 7), "leg_lo.L": (3, 0, 0)}
     a.pose(1, sleep)
     a.lids(1, 1.0)
     a.face(1, mouth=0.25, brows=0)
     # глубокое дыхание во сне — сильнее, чем дыхание стоя
     for f in range(1, 150, 40):
-        a.pose(f, sleep, extra={"chest": (0, 0, 0)})
+        a.pose(f, sleep)
         a.pose(f + 20, sleep, extra={"chest": (-3, 0, 0), "drop": -0.6})
     a.face(30, mouth=0.35)
     a.face(70, mouth=0.15)
     # колокол (кадр ~60): морщится во сне, отворачивает голову
     a.face(62, brows="sad", mouth=0.05)
-    a.pose(66, sleep, extra={"head": (0, -24, 0)})
+    a.pose(66, sleep, extra={"head": (0, -26, 0)})   # итого −16°
     a.face(80, brows=0, mouth=0.25)
-    a.pose(100, sleep, extra={"head": (0, -18, 0)})
-    a.pose(118, sleep, extra={"head": (0, 0, 0)})   # голова обратно — прямо под луч
+    a.pose(100, sleep, extra={"head": (0, -20, 0)})
+    a.pose(118, sleep, extra={"head": (0, -10, 0)})  # голова обратно — прямо под луч
     # луч на глазу (~кадр 125): щурится, открывает правый глаз
     a.face(126, brows="down", mouth=0.05)
     a.lids(126, 1.0)
@@ -65,8 +67,8 @@ def build():
     a.look(232, -1)
     a.look(250, 1)
     a.look(266, 0)
-    a.pose(222, sleep, extra={"head": (10, 6, 0)})  # приподнимает голову
-    a.pose(F1, sleep, extra={"head": (16, 0, 0), "chest": (6, 0, 0)})
+    a.pose(222, sleep, extra={"head": (10, -4, 0)})  # приподнимает голову
+    a.pose(F1, sleep, extra={"head": (16, -10, 0), "chest": (4, 0, 0)})   # = лёжа в s1_050
     a.finish()
 
     # --- свет: утро в тени стены, луч сквозь щель в крыше ---
@@ -75,7 +77,8 @@ def build():
     look.world("golden", elev=9, azim=130, fog_density=0)
     look.sun("golden", elev=9, azim=130, power=4.0)
     look.compositor(grade="warm", bloom=0.7, vignette=0.4)
-    head = (33.75, -28.0, bed + 0.36)
+    # лицо: грудь приподнята на 20° — оно выше и ближе к ногам, чем лёжа плашмя
+    head = (33.65, -28.0, bed + 0.64)
     # луч ползёт по сену к лицу: прожектор над щелью, цель едет по ключам
     aim = bpy.data.objects.new("Sunbeam_target", None)
     bpy.context.scene.collection.objects.link(aim)
@@ -96,8 +99,8 @@ def build():
     cam = look.camera(lens=30, loc=(34.6, -31.8, Z + 2.5), fstop=4.0, focus=4.0)
     cam.data.clip_end = 1500
     tgt = look.camera_move(cam, [
-        (F0, (34.6, -31.8, Z + 2.5), (33.2, -28.0, bed + 0.3), 30),
-        (110, (34.4, -30.6, Z + 2.2), (33.5, -28.0, bed + 0.3), 35),
+        (F0, (34.6, -31.8, Z + 2.5), (33.2, -28.0, bed + 0.4), 30),
+        (110, (34.4, -30.6, Z + 2.2), (33.45, -28.0, bed + 0.5), 35),
         # сверху со стороны ног: лицо в кадре «головой вверх», видны оба глаза
         (F1, (32.5, -28.1, bed + 1.75), head, 38),
     ], ease="EASE_IN_OUT", shake=0.02, seed=4)

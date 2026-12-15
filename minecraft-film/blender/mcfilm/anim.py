@@ -924,7 +924,11 @@ class Anim:
             return sup[-1][1]
 
         slope = max(0.0, (sup[-1][1] - sup[0][1]) / max(sup[-1][0] - sup[0][0], 1e-6))
-        hip_h = math.sqrt(reach ** 2 - behind ** 2) - slope * behind - 0.02
+        half, sole = self._leg_geo()
+        from . import climbsolve
+        # сапоги длиннее ноги: таз выше на столько же
+        hip_h = math.sqrt(reach ** 2 - behind ** 2) - slope * behind - 0.02 + \
+            (sole - climbsolve.SINK)
 
         def first_frame(cond, default):
             for f in frames:
@@ -976,7 +980,6 @@ class Anim:
 
         # поиск позы по кадрам (climbsolve): таз и углы ног без проникновений
         import numpy as np
-        from . import climbsolve
         s0, ds = -0.9, 0.02
         sg = np.arange(s0, 0.9 + 1e-9, ds)
         hz_nom = np.array([z_sup(S[f]) + hip_h for f in frames])
@@ -1011,7 +1014,7 @@ class Anim:
                             best = z
                     pf[i, j] = best
             legs[sd] = dict(kind=kind, tgt=tgt, prof=pf, fixed=fixed)
-        hz, sol = climbsolve.solve(hz_nom, legs, s0, ds)
+        hz, sol = climbsolve.solve(hz_nom, legs, s0, ds, half=half, sole=sole)
         pen = climbsolve.evaluate(hz, sol, legs, s0, ds)
         out = {}
         for i, f in enumerate(frames):
@@ -1054,6 +1057,39 @@ class Anim:
         if f_end > f0 + blend:
             self.free(f0 + blend, f_end)
         return cont
+
+    def _leg_geo(self):
+        """Полуширина ноги и насколько низ ниже конца кости голени — по мешу
+        (второй слой скина, броня: сапоги на 1 px шире и ниже)."""
+        from . import climbsolve
+        arm = self.rig.data
+        if "leg_lo.R" not in arm.bones:
+            return climbsolve.HALF, climbsolve.SOLE
+        half, sole = 0.0, 0.0
+        for side in ("R", "L"):
+            for bn in (f"leg_up.{side}", f"leg_lo.{side}"):
+                b = arm.bones[bn]
+                ax = b.tail_local
+                for ob in self.rig.children:
+                    if ob.type != "MESH" or not ob.vertex_groups:
+                        continue
+                    gi = ob.vertex_groups.get(bn)
+                    if gi is None:
+                        continue
+                    m = ob.matrix_parent_inverse @ ob.matrix_basis
+                    for v in ob.data.vertices:
+                        if not v.groups:
+                            continue
+                        g = max(v.groups, key=lambda g: g.weight)
+                        if g.group != gi.index:
+                            continue
+                        co = m @ v.co
+                        half = max(half, abs(co.x - ax.x), abs(co.y - ax.y))
+                        if bn.startswith("leg_lo"):
+                            sole = max(sole, ax.z - co.z)
+        if half <= 0.0:
+            return climbsolve.HALF, climbsolve.SOLE
+        return half, sole
 
     # ---- жизнь ---------------------------------------------------------------
 

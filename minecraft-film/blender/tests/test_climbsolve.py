@@ -5,8 +5,8 @@ python3 blender/tests/test_climbsolve.py
 
 Лестница — поле высот: ступень k (центр s = 0,5·k) с верхом 0,5·k. Корень
 бежит со скоростью 5,2 м/с (как в s1_170), опоры чередуются. Код выхода 1,
-если где-то нога входит в ступень глубже 5 мм или опорная стопа не
-достаёт до своей ступени."""
+если где-то нога входит в ступень глубже 1 см или опорная стопа не
+достаёт до своей ступени больше чем на 1 см."""
 
 import importlib.util
 import os
@@ -27,11 +27,22 @@ def floor_at(x):
 
 
 def main():
-    v, n = 0.215, 34
+    bad = 0
+    # бег (5,2 м/с, как 1DEX1 в s1_170) — без брони; шаг (1,4 м/с, как
+    # стражник в s1_020) — и без брони, и в железных сапогах (+1 px вширь и вниз)
+    boots = (3.0 * cs.PX, 1.0 * cs.PX)
+    bad += case("бег, скин", 0.215, 34, 0.30, 0.0, (cs.HALF, cs.SOLE))
+    bad += case("шаг, скин", 1.4 / 24, 44, 0.40, 0.10, (cs.HALF, cs.SOLE))
+    bad += case("шаг, сапоги", 1.4 / 24, 44, 0.40, 0.10, boots)
+    print("OK" if not bad else f"ОШИБОК: {bad}")
+    return 1 if bad else 0
+
+
+def case(name, v, n, ahead, behind, geo):
     S = np.arange(n) * v - 0.1
     s0, ds = -0.9, 0.02
     sg = np.arange(s0, 0.9 + 1e-9, ds)
-    ahead, back, lift = 0.30, 0.05, 0.06
+    back, lift = 0.05, 0.06
     treads = [(0.5 * k - back, 0.5 * k) for k in range(0, 20)]
 
     def first(cond, d):
@@ -42,7 +53,7 @@ def main():
     for j, t in enumerate(treads[1:]):
         st = 0.5 * (j + 1)
         fl = first(lambda i: S[i] >= st - ahead, n)
-        fo = first(lambda i: S[i] >= st, n + 1)
+        fo = first(lambda i: S[i] >= st + behind, n + 1)
         cont["R" if j % 2 == 0 else "L"].append((t, fl, max(fo, fl + 1)))
 
     def target(sd, i):
@@ -74,25 +85,28 @@ def main():
             tgt[i] = (t[0] - S[i], t[1])
             prof[i] = floor_at(S[i] + sg)
         legs[sd] = dict(kind=kind, tgt=tgt, prof=prof, fixed=np.zeros((n, 2)))
-    hz_nom = np.clip(S, 0, None) + 0.67
-    hz, ang = cs.solve(hz_nom, legs, s0, ds)
+    hz_nom = np.clip(S, 0, None) + 0.67 + (geo[1] - cs.SINK)   # сапог длиннее ноги
+    return run(name, geo[0], geo[1], hz_nom, legs, s0, ds, n)
+
+
+def run(name, half, sole, hz_nom, legs, s0, ds, n):
+    hz, ang = cs.solve(hz_nom, legs, s0, ds, half=half, sole=sole)
     pen = cs.evaluate(hz, ang, legs, s0, ds)
     bad = 0
     for sd in "RL":
         worst = float(pen[sd].max())
-        print(f"{sd}: наибольшее проникновение {worst * 100:.1f} см")
-        if worst > 0.005:
+        print(f"{name} {sd}: наибольшее проникновение {worst * 100:.1f} см")
+        if worst > 0.01:            # угол сапога ≤ 1 см (проверка шотов — 3 см)
             bad += 1
         # опорная стопа на ступени
         for i in range(n):
             if legs[sd]["kind"][i] != 1:
                 continue
             _, _, viol = cs.stance_ik(np.array([hz[i]]), *legs[sd]["tgt"][i])
-            if viol[0] > 0.005:
-                print(f"{sd} кадр {i}: опора не достаёт на {viol[0] * 100:.1f} см")
+            if viol[0] > 0.01:          # стопа над ступенью меньше 1 см — не видно
+                print(f"{name} {sd} кадр {i}: опора не достаёт на {viol[0] * 100:.1f} см")
                 bad += 1
-    print("OK" if not bad else f"ОШИБОК: {bad}")
-    return 1 if bad else 0
+    return bad
 
 
 if __name__ == "__main__":
