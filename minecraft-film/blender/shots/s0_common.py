@@ -166,3 +166,113 @@ def cheer(a, f0, f1, *, period=14, seed=0):
         a.pose(f, "cheer", extra={"head": (-28 + rng.uniform(-5, 5), rng.uniform(-10, 10), 0)},
                easing="EASE_IN_OUT")
         f += period
+
+
+def picture_dragon(name, path, f_live, f1, *, scale=1.0, period=2.0, phase=0.0, glide=()):
+    """Дракон Легенды: до f_live стоит картинкой (крылья расправлены), потом летит
+    по path = [(кадр, (x, y, z)), ...] (первый кадр пути — f_live)."""
+    import math as _m
+    from mcfilm import dragon
+    p0 = path[0][1]
+    p1 = path[1][1]
+    turn = _m.degrees(_m.atan2(p1[0] - p0[0], -(p1[1] - p0[1])))
+    d = dragon.build(name, location=p0, facing=turn, scale=scale)
+    st = {**dragon.rest_state(phase), **dragon.GLIDE}
+    dragon.hold_state(d, 1, st, loc=p0, turn=turn)
+    dragon.hold_state(d, f_live - 1, st, loc=p0, turn=turn)
+    dragon.fly(d, f_live, f1, path, period=period, phase=phase,
+               glide=[(f_live, f_live + 8)] + list(glide))
+    return d
+
+
+def cuts(cams):
+    """Склейки внутри шота: маркеры с камерами (как s2_common.cuts)."""
+    import bpy as _bpy
+    sc = _bpy.context.scene
+    for fr, cam in cams:
+        m = sc.timeline_markers.new(f"cut_{fr}", frame=fr)
+        m.camera = cam
+    sc.camera = cams[0][1]
+
+
+RUINS = (72, -96)                   # руины в долине к востоку от дороги (ровно, трава)
+RUINS_Z = 16                        # первый ряд блоков над землёй
+
+
+def ruins(w, seed=11):
+    """Руины в долине: обломки стен и колонн из каменного кирпича (мшистого,
+    треснувшего), упавшие блоки, трава сквозь пол. Здесь лёг последний дракон."""
+    rng = random.Random(seed)
+    cx, cy = RUINS
+    z0 = RUINS_Z
+    mats = ["stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks", "stone_bricks",
+            "mossy_cobblestone"]
+    # пол: разбитая площадка 15×13
+    for x in range(cx - 7, cx + 8):
+        for y in range(cy - 6, cy + 7):
+            if rng.random() < 0.62:
+                w.set((x, y, z0 - 1), rng.choice(["stone_bricks", "cracked_stone_bricks",
+                                                   "mossy_stone_bricks"]))
+    # обломки стен по периметру: высота 1–4, с дырами
+    for x in range(cx - 8, cx + 9):
+        for y in (cy - 7, cy + 7):
+            h = max(0, int(rng.gauss(2.0, 1.2)))
+            for z in range(z0, z0 + h):
+                if rng.random() < 0.85:
+                    w.set((x, y, z), rng.choice(mats))
+    for y in range(cy - 6, cy + 7):
+        for x in (cx - 8, cx + 8):
+            h = max(0, int(rng.gauss(1.6, 1.3)))
+            for z in range(z0, z0 + h):
+                if rng.random() < 0.85:
+                    w.set((x, y, z), rng.choice(mats))
+    # колонны по углам и одна целая
+    for (x, y), h in (((cx - 5, cy - 4), 5), ((cx + 5, cy - 4), 3), ((cx - 5, cy + 4), 2),
+                      ((cx + 5, cy + 4), 6)):
+        for z in range(z0, z0 + h):
+            w.set((x, y, z), "chiseled_stone_bricks" if z == z0 + h - 1 else "stone_bricks")
+    # упавшие блоки вокруг
+    for _ in range(26):
+        x, y = cx + rng.randint(-12, 12), cy + rng.randint(-11, 11)
+        if abs(x - cx) < 4 and abs(y - cy) < 4:
+            continue
+        if w.get((x, y, z0)) is None:
+            w.set((x, y, z0), rng.choice(mats + ["cobblestone"]))
+    # трава и папоротник сквозь пол
+    for _ in range(60):
+        x, y = cx + rng.randint(-9, 9), cy + rng.randint(-8, 8)
+        if w.get((x, y, z0)) is None and abs(x - cx) + abs(y - cy) > 3:
+            w.set((x, y, z0), rng.choice(["short_grass", "short_grass", "fern"]))
+
+
+def dissolve(d, frame, *, camera=None, seed=0, dur=24, flash=60.0):
+    """Дракон рассыпается в свет: глаза и тело вспыхивают, из тела летят белые
+    искры, дракон за dur кадров тает (уменьшается в точку), на месте — вспышка."""
+    import bpy as _bpy
+    from mcfilm import dragon, particles
+    rig = d.rig
+    s0 = tuple(rig.scale)
+    rig.keyframe_insert("scale", frame=frame)
+    rig.scale = (0.0, 0.0, 0.0)
+    rig.keyframe_insert("scale", frame=frame + dur)
+    dragon.eyes(d, frame - 12, 6.0)
+    dragon.eyes(d, frame, 40.0)
+    p = rig.location.copy()
+    rnd = random.Random(seed)
+    for k in range(5):
+        particles.burst(f"{rig.name}_light{k}", (p.x, p.y, p.z), frame + k * dur // 5,
+                        kind="light", count=26, speed=(1.5, 7.0), life=(18, 40),
+                        size=(0.5, 0.15), gravity=0.6, camera=camera,
+                        seed=rnd.randint(0, 9999), radius=2.5 * s0[0])
+    lt = _bpy.data.lights.new(f"{rig.name}_flash", "POINT")
+    lt.color = (1.0, 0.95, 0.85)
+    lt.shadow_soft_size = 3.0
+    ob = _bpy.data.objects.new(f"{rig.name}_flash", lt)
+    _bpy.context.scene.collection.objects.link(ob)
+    ob.location = p
+    for f, e in ((frame - 1, 0.0), (frame + dur // 2, flash * 1000.0), (frame + dur + 14, 0.0)):
+        lt.energy = e
+        lt.keyframe_insert("energy", frame=f)
+    from mcfilm import sfx
+    sfx.at(frame, "mob/enderdragon/end", obj=rig, vol=0.5, reach=8.0)
+    return ob

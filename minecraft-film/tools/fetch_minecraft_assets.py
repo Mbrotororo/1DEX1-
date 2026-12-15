@@ -98,6 +98,9 @@ SOUND_PREFIXES = (
     "block/lantern/", "block/barrel/", "block/wood/", "block/ladder/",
     "block/hay/", "block/note_block/", "item/bucket/", "random/swim", "random/splash",
     "entity/item/", "ambient/weather/",
+    # Легенда, осада, тоннели: страницы книги, крипер, вагонетки, падения
+    "item/book/", "mob/creeper/", "minecart/", "entity/generic/", "block/vine/",
+    "block/grass/", "block/gravel/", "mob/spider/",
 )
 
 

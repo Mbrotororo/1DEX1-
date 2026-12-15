@@ -25,7 +25,7 @@ from .solid import Solid
 FPS = 24
 G = 9.81
 RED = [(0.42, 0.015, 0.02), (0.55, 0.03, 0.03), (0.33, 0.01, 0.015), (0.62, 0.05, 0.04)]
-_STAIN_LAYER = 0   # «этаж» следующего пятна (stain)
+_STAIN_CELLS = {}  # клетка 1 м → верхний занятый «этаж» пятен (stain)
 DARK = [(0.20, 0.10, 0.05), (0.15, 0.08, 0.04)]          # «зомби»: тёмная, бурая
 
 
@@ -313,9 +313,13 @@ def stain(name, point, normal, frame, *, size=0.35, seed=0, palette=None, grow=1
     nx, ny, nz = normal
     # каждое новое пятно на своём «этаже» (0,6 мм): пятна, легшие друг на друга,
     # не в одной плоскости и не мерцают
-    global _STAIN_LAYER
-    _STAIN_LAYER = (_STAIN_LAYER + 1) % 14
-    lift = 0.003 + _STAIN_LAYER * 0.0006
+    # «этаж» выше всех пятен в соседних клетках (1 м): два пятна рядом никогда
+    # не окажутся на одной высоте, сколько бы их ни было в сцене
+    cell = (math.floor(point[0]), math.floor(point[1]), math.floor(point[2]))
+    layer = 1 + max((_STAIN_CELLS.get((cell[0] + i, cell[1] + j, cell[2] + k), 0)
+                     for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)), default=0)
+    _STAIN_CELLS[cell] = layer
+    lift = 0.003 + min(layer, 40) * 0.0006
     ob.location = (point[0] + nx * lift, point[1] + ny * lift, point[2] + nz * lift)
     if nz > 0.5:
         ob.rotation_euler = (0, 0, rnd.randrange(4) * math.pi / 2)

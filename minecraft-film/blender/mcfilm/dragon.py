@@ -438,7 +438,7 @@ def _lerp_state(a, b, t):
     if t <= 0:
         return a
     if t >= 1:
-        return b
+        return {**a, **b}     # b может задавать только часть частей (GLIDE)
     out = dict(a)
     for k, vb in b.items():
         va = a.get(k)

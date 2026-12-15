@@ -336,14 +336,18 @@ def compositor(scene=None, grade="warm", bloom=0.55, vignette=0.38, threshold=0.
 
 
 def storybook(scene=None, *, sepia=0.6, ink=0.85, ink_lo=0.10, ink_hi=0.45, ink_blur=1.6,
-              paper=1.0, vignette=0.55, bloom=0.25, steps=0, ink_color=(0.16, 0.09, 0.04)):
+              paper=1.0, vignette=0.55, bloom=0.25, steps=0, ink_color=(0.16, 0.09, 0.04),
+              reveal=False):
     """«Старая книга» (Легенда): тёплый приглушённый цвет, чернильные контуры,
     бумага props/paper.png поверх кадра (умножением), тёмные края.
 
     Возвращает словарь входов для ключей (подвижные ручки стиля):
       "sepia"  — насыщенность (1 − sepia; 1 = полный цвет),
       "ink"    — сила контуров, "paper" — сила бумаги (0 = обычный кадр),
-      "blank"  — 1 = чистая страница (кадра нет, только бумага)."""
+      "blank"  — 1 = чистая страница (кадра нет, только бумага),
+      "wash"   — 1 = на странице только чернильные линии (цвета ещё нет),
+      "reveal" — (только reveal=True) размер пятна (x, y), в котором уже
+                 проступили чернила: линии расходятся от середины кадра."""
     import os
 
     from . import paths, tex
@@ -427,7 +431,24 @@ def storybook(scene=None, *, sepia=0.6, ink=0.85, ink_lo=0.10, ink_hi=0.45, ink_
     mul.inputs[1].default_value = ink
     knobs["ink"] = mul.inputs[1]
     L.new(mr.outputs["Result"], mul.inputs[0])
-    cur, _ = mix(cur, ink_color, mul.outputs[0])
+    ink_fac = mul.outputs[0]
+    if reveal:
+        # чернила расходятся пятном от середины (край пятна размыт)
+        rm = n.new("CompositorNodeEllipseMask")
+        _set_input(rm, "Size", (0.0, 0.0))
+        knobs["reveal"] = [i for i in rm.inputs if i.name == "Size"][0]
+        rb = n.new("CompositorNodeBlur")
+        _set_input(rb, "Size", (120.0, 120.0))
+        L.new(rm.outputs[0], rb.inputs[0])
+        m2 = n.new("ShaderNodeMath")
+        m2.operation = "MULTIPLY"
+        L.new(ink_fac, m2.inputs[0])
+        L.new(rb.outputs[0], m2.inputs[1])
+        ink_fac = m2.outputs[0]
+    # «только линии»: цвет кадра смыт до белого (бумага ляжет сверху)
+    cur, f_wash = mix(cur, (1.0, 1.0, 1.0), 0.0)
+    knobs["wash"] = f_wash
+    cur, _ = mix(cur, ink_color, ink_fac)
     # бумага умножением
     img = tex.image(os.path.join(paths.FILM, "props", "paper.png"))
     pim = n.new("CompositorNodeImage")
