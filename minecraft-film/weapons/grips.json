@@ -1,0 +1,107 @@
+{
+ "beliy_bow": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "beliy_bow_pulling_0": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "beliy_bow_pulling_1": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "beliy_bow_pulling_2": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "crimson_lance": {
+  "grip": [
+   10.0,
+   21.0
+  ],
+  "px": 0.046
+ },
+ "double_staff": {
+  "grip": [
+   9.0,
+   22.0
+  ],
+  "px": 0.044
+ },
+ "grey_spear": {
+  "grip": [
+   10.0,
+   21.0
+  ],
+  "px": 0.046
+ },
+ "herobrine_greatsword": {
+  "grip": [
+   6.0,
+   26.0
+  ],
+  "px": 0.031
+ },
+ "keeper_staff": {
+  "grip": [
+   9.0,
+   22.0
+  ],
+  "px": 0.044
+ },
+ "knight_bow": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "knight_bow_pulling_0": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "knight_bow_pulling_1": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "knight_bow_pulling_2": {
+  "grip": [
+   16.0,
+   16.0
+  ],
+  "px": null
+ },
+ "reaper_scythe": {
+  "grip": [
+   9.0,
+   22.0
+  ],
+  "px": 0.048
+ },
+ "shadow_katana": {
+  "grip": [
+   2.0,
+   14.0
+  ],
+  "px": null
+ }
+}

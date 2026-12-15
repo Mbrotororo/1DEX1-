@@ -1,0 +1,108 @@
+"""s3_070 · БАГРОВЫЙ (8 с = 192 кадра).
+
+Багровый раскручивает красное копьё над головой — свист — и резким выпадом
+останавливает остриё в сантиметре от носа Агента. Агент даже не моргает,
+только переводит глаза на остриё. Стоп-кадр в красный.
+"""
+
+import math
+
+from mathutils import Vector
+
+from mcfilm import look, sfx, villains as V
+from mcfilm.fidget import _key_item
+
+from shots import s3_common as S3
+
+F0, F1 = 1, 192
+T_SPIN = (24, 84)
+T_THRUST = 96
+T_FREEZE = 122
+
+
+def build():
+    S3.camp((F0, F1))
+    S3.bench()
+    present = ["creeper", "reaper", "infected", "shadow", "ghost"]
+    cast = S3.crowd((F0, F1), present, seed=70)
+
+    # Агент у карты: не моргает, смотрит на остриё
+    adx, ady = S3.SPOTS["agent"]
+    ax, ay, az = S3.at(adx, ady)
+    ag = V.build("agent", loc=(ax, ay, az), turn=90, frame=F0)
+    ag.pose(F0, "idle", extra={"head": (18, 0, 0), "chest": (8, 0, 0)})
+    ag.pose(T_THRUST - 2, "idle", extra={"head": (18, 0, 0), "chest": (8, 0, 0)})
+    ag.pose(T_THRUST + 10, "idle", extra={"head": (6, -6, 0), "chest": (4, 0, 0)})
+    ag.look(T_THRUST + 14, -1)
+    ag.look(T_FREEZE - 4, 0)
+    ag.life(F0, T_FREEZE - 2, seed=71, amount=0.2, blinks=False, gaze=False)
+    S3.hold_still(ag, T_FREEZE, 14)
+    ag.finish()
+
+    cdx, cdy = S3.SPOTS["crimson"]
+    cx, cy, cz = S3.at(cdx, cdy)
+    head = Vector((ax, ay, az + 1.62))
+    to_ag = Vector((ax - cx, ay - cy, 0)).normalized()
+    turn_ag = math.degrees(math.atan2(to_ag.x, -to_ag.y))
+    cr = V.build("crimson", loc=(cx, cy, cz), turn=S3.face_fire(cdx, cdy), frame=F0)
+    lance = cr.weapon
+    lance["grip_free"] = 0                    # хват ведём сами (раскрутка)
+    cr.pose(F0, "hold")
+    # рука вверх — копьё над головой крутится «вертолётом»
+    up = {"arm_up.R": (-172, 0, 10), "arm_lo.R": (-6, 0, 0), "head": (-14, 0, 0),
+          "arm_up.L": (-20, 0, 20), "arm_lo.L": (-30, 0, 0)}
+    cr.pose(T_SPIN[0] - 10, "hold", extra={"head": (-6, 0, 0)})
+    cr.pose(T_SPIN[0], up, easing="EASE_OUT")
+    cr.pose(T_SPIN[1], up)
+    cr.place(T_SPIN[1], turn=S3.face_fire(cdx, cdy))
+    cr.place(T_THRUST - 4, turn=turn_ag)
+    # выпад: шаг вперёд, рука вперёд, копьё горизонтально к носу Агента
+    lunge = {"chest": (10, -10, 0), "head": (-4, 8, 0),
+             "arm_up.R": (-86, 0, 2), "arm_lo.R": (-2, 0, 0),
+             "arm_up.L": (-40, 0, 40), "arm_lo.L": (-20, 0, 0),
+             "leg_up.R": (-36, 0, 0), "leg_lo.R": (34, 0, 0),
+             "leg_up.L": (22, 0, 0), "leg_lo.L": (8, 0, 0), "drop": 1.2}
+    cr.pose(T_THRUST - 8, dict(up, **{"arm_up.R": (-120, 0, 10)}), easing="EASE_IN")
+    cr.pose(T_THRUST, lunge, easing="EASE_OUT")
+    cr.pose(T_FREEZE - 2, lunge)
+    S3.hold_still(cr, T_FREEZE, 14)
+    cr.life(F0, T_SPIN[0] - 12, seed=72, amount=0.3, blinks=False, gaze=False)
+    cr.finish()
+
+    # копьё: раскрутка вокруг предплечья (6 оборотов, разгон и торможение),
+    # потом — вдоль руки, остриё к носу
+    tilt = float(lance.get("grip_tilt", 40.0))
+    _key_item(lance, T_SPIN[0] - 10, 0.0)
+    _key_item(lance, T_SPIN[0], 0.0, axis=(0.0, 1.0, 0.0), pre=tilt)
+    n = T_SPIN[1] - T_SPIN[0]
+    total = 6 * 360.0
+    for i in range(1, n + 1):
+        u = i / n
+        ease = u * u * (3 - 2 * u)
+        _key_item(lance, T_SPIN[0] + i, total * ease, axis=(0.0, 1.0, 0.0), pre=tilt)
+        if i % 8 == 0:
+            sfx.at(T_SPIN[0] + i, "synth/whoosh", obj=cr.rig, vol=0.45, pitch=1.2)
+    _key_item(lance, T_THRUST - 8, total, axis=(0.0, 1.0, 0.0), pre=tilt + 40)
+    _key_item(lance, T_THRUST, total, axis=(0.0, 1.0, 0.0), pre=tilt + 82)
+    _key_item(lance, T_FREEZE + 14, total, axis=(0.0, 1.0, 0.0), pre=tilt + 82)
+    sfx.at(T_THRUST - 2, "item/spear/lunge", obj=cr.rig, vol=0.6)
+    sfx.at(T_THRUST, "synth/whoosh", obj=cr.rig, vol=0.9, pitch=0.8)
+
+    # камера: сбоку от линии Багровый — Агент; профили, остриё у носа
+    mid = (Vector((cx, cy, cz)) + Vector((ax, ay, az))) / 2
+    perp = Vector((to_ag.y, -to_ag.x, 0))
+    cam = S3.camera("Cam", 30)
+    c0 = mid + perp * 3.4
+    S3.camera_move(cam, [
+        (F0, tuple(c0 + Vector((0, 0, 1.6)) - to_ag * 0.8), (cx, cy, cz + 1.9), 26),
+        (T_SPIN[1], tuple(c0 + Vector((0, 0, 1.7)) - to_ag * 0.4), (cx, cy, cz + 2.0), 26),
+        (T_THRUST, tuple(mid + perp * 2.4 + Vector((0, 0, 1.55))),
+         tuple(head - to_ag * 0.35), 36),
+        (T_FREEZE, tuple(mid + perp * 1.7 + to_ag * 0.4 + Vector((0, 0, 1.6))),
+         tuple(head - to_ag * 0.2), 44),
+        (F1, tuple(mid + perp * 1.7 + to_ag * 0.4 + Vector((0, 0, 1.6))),
+         tuple(head - to_ag * 0.2), 44),
+    ], ease="EASE_IN_OUT", shake=0.01, seed=70)
+    S3.freeze_tint(T_FREEZE, V.COLOR["crimson"])
+    _ = cast
+    return dict(frames=(F0, F1))

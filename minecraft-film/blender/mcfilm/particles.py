@@ -27,7 +27,41 @@ KINDS = {
     "chip": ([f"generic_{i}" for i in range(7, -1, -1)], (0.62, 0.46, 0.28), 0.0),
     # белый свет: дракон рассыпается в свет (Легенда, смерть дракона)
     "light": ([f"generic_{i}" for i in range(7, -1, -1)], (1.0, 0.97, 0.88), 9.0),
+    # ауры злодеев: клубы чёрного дыма (Тень), тёмно-фиолетовый светящийся (Жнец)
+    "aura_black": ([f"big_smoke_{i}" for i in range(12)], (0.012, 0.010, 0.016), 0.0),
+    "aura_purple": ([f"big_smoke_{i}" for i in range(12)], (0.30, 0.06, 0.70), 1.3),
 }
+
+
+AUTO_VIEW = "FX_AutoView"
+
+
+def auto_view():
+    """Пустышка «в камере» для спрайтов, которые создаются раньше камер шота
+    (ауры злодеев). Камеры к ней подключает wire_auto_view() после build()."""
+    ob = bpy.data.objects.get(AUTO_VIEW)
+    if ob is None:
+        ob = bpy.data.objects.new(AUTO_VIEW, None)
+        bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def wire_auto_view(scene=None):
+    """Пустышка auto_view() едет за активной камерой: по склейкам (маркеры
+    с камерой), иначе за scene.camera."""
+    from . import look
+    s = scene or bpy.context.scene
+    ob = bpy.data.objects.get(AUTO_VIEW)
+    if ob is None or ob.constraints:
+        return
+    cuts = [(m.frame, m.camera) for m in s.timeline_markers if m.camera]
+    if not cuts and s.camera:
+        cuts = [(1, s.camera)]
+    if not cuts:
+        return
+    proxy = look.view_proxy(cuts, name=AUTO_VIEW + "_wire")
+    c = ob.constraints.new("COPY_LOCATION")
+    c.target = proxy
 
 
 def _atlas(kind):

@@ -46,6 +46,20 @@ def find(name):
     raise FileNotFoundError(name)
 
 
+_CUSTOM = None
+
+
+def custom(base):
+    """Кастомное оружие (weapons/grips.json от tools/make_weapons.py): хват и
+    размер пикселя по умолчанию; None — обычный предмет игры."""
+    global _CUSTOM
+    if _CUSTOM is None:
+        import json
+        p = os.path.join(paths.FILM, "weapons", "grips.json")
+        _CUSTOM = json.load(open(p)) if os.path.exists(p) else {}
+    return _CUSTOM.get(base)
+
+
 def _grip_for(name, size):
     for k, g in GRIPS.items():
         if k != "default" and k in name:
@@ -64,8 +78,9 @@ def build(name, *, thick=1.5, px=None, grip=None, collection=None, obj_name=None
     arr = tex.pixels(img)                       # строка 0 — нижняя
     h, w = arr.shape[:2]
     size = max(w, h)
-    px = px or ITEM_PX * 16 / size              # 32×32 — того же размера, но детальнее
-    gx, gy = grip or _grip_for(base, size)
+    cu = custom(base)
+    px = px or (cu and cu.get("px")) or ITEM_PX * 16 / size   # 32×32 — того же размера
+    gx, gy = grip or (cu and cu["grip"]) or _grip_for(base, size)
     gyu = h - gy                                 # grip в координатах «y вверх»
     solid = arr[..., 3] > 0.5
     t = thick / 2
@@ -102,7 +117,7 @@ def build(name, *, thick=1.5, px=None, grip=None, collection=None, obj_name=None
                 quad([(x1, y1, -t * px), (x0, y1, -t * px), (x0, y1, t * px), (x1, y1, t * px)], c)
 
     if flip_x is None:
-        flip_x = "spear" in base
+        flip_x = "spear" in base and not cu     # у своих спрайтов остриё уже справа
     if flip_x:
         # поворот на 180° вокруг вертикали: спереди видна зеркальная картинка,
         # грани не выворачиваются

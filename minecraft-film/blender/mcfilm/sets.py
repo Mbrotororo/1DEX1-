@@ -81,7 +81,7 @@ def training_yard(Z, mode="spar", frames=(1, 240), seed=0):
         k.life(f0, f1, seed=600 + i + seed, amount=0.5, blinks=False)
 
     grey = character.build("SirGrey", "skins/12_ser_grey.png")
-    items.hold(grey, items.build("netherite_spear_in_hand", px=0.05, obj_name="Grey_spear"),
+    items.hold(grey, items.build("grey_spear", px=0.05, obj_name="Grey_spear"),
                "R", tilt=80)
     items.hold_shield(grey, items.shield("Grey_shield"))
     g = anim.Anim(grey)

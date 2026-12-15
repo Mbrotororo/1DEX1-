@@ -42,7 +42,8 @@ mod = importlib.import_module(f"shots.{name}")
 info = mod.build() or {}
 sc = bpy.context.scene
 # оружие в руках не проходит сквозь тела (свои и чужие): автоматический хват
-from mcfilm import grip  # noqa: E402
+from mcfilm import grip, particles  # noqa: E402
+particles.wire_auto_view(sc)      # спрайты аур смотрят в активную камеру
 grip.settle(info.get("frames", (sc.frame_start, sc.frame_end)))
 f0, f1 = frames or info.get("frames", (sc.frame_start, sc.frame_end))
 sc.frame_start, sc.frame_end = f0, f1

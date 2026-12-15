@@ -152,7 +152,10 @@ CARRIES = {
 }
 
 DEFAULT_CARRY = {"axe": ("rest_down", "low", "upright", "point"),
-                 "sword": ("rest_down", "low", "upright", "point")}
+                 "sword": ("rest_down", "low", "upright", "point"),
+                 # копья, косы, посохи: древком к земле, наперевес, остриём вперёд
+                 "spear": ("low", "upright", "point"),
+                 "trident": ("low", "upright", "point")}
 # строй рыцарей: спокойные положения, без «целится»
 CROWD_CARRY = ("rest_down", "low", "upright")
 
@@ -182,8 +185,16 @@ def _anchor(bone, base, side):
 GRIP_OFFSET = {"sword": 20.0}
 
 
+# кастомное оружие (weapons/): к какому типу движений относится
+KIND_ALIAS = (("katana", "sword"), ("greatsword", "sword"), ("lance", "spear"),
+              ("scythe", "spear"), ("staff", "spear"), ("crossbow", "bow"))
+
+
 def _kind(ob):
     nm = ob.name.lower() + " " + " ".join(m.name for m in ob.data.materials if m)
+    for k, v in KIND_ALIAS:
+        if k in nm:
+            return v
     for k in ("sword", "axe", "bow", "spear", "trident"):
         if k in nm:
             return k

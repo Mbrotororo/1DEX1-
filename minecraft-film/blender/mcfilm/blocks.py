@@ -117,6 +117,20 @@ for n, t, tint in (("short_grass", "short_grass", GRASS), ("fern", "fern", GRASS
                    ("tall_grass_top", "tall_grass_top", GRASS)):
     DEFS[n] = dict(kind="cross", side=t, alpha="CLIP", tint=tint, solid=False)
 DEFS["cobweb"] = dict(kind="cross", side="cobweb", alpha="CLIP", tint=None, solid=False)
+# тёмный лес (сцена 3): грибы, сухие кусты, большой папоротник
+for n, t, tint in (("brown_mushroom", "brown_mushroom", None),
+                   ("red_mushroom", "red_mushroom", None),
+                   ("dead_bush", "dead_bush", None),
+                   ("large_fern_bottom", "large_fern_bottom", GRASS),
+                   ("large_fern_top", "large_fern_top", GRASS)):
+    DEFS[n] = dict(kind="cross", side=t, alpha="CLIP", tint=tint, solid=False)
+# пламя костра (анимированная текстура из .mcmeta, светится)
+DEFS["soul_campfire_fire"] = dict(kind="cross", side="soul_campfire_fire", alpha="CLIP",
+                                  emission=6.0, tint=None, solid=False)
+DEFS["campfire_fire"] = dict(kind="cross", side="campfire_fire", alpha="CLIP",
+                             emission=6.0, tint=None, solid=False)
+DEFS["soul_fire"] = dict(kind="cross", side="soul_fire_0", alpha="CLIP",
+                         emission=6.0, tint=None, solid=False)
 
 
 # ---------------------------------------------------------------------------

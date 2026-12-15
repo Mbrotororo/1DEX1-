@@ -239,8 +239,18 @@ def _box(acc, m, lo, hi, tex_uv, size, bone, *, inflate=0.0, rows=None, tw=64, t
 
 
 # части тела: (кость, lo, hi, uv базы, uv слоя, размер, раздувание слоя)
-def _parts(slim):
+def _parts(slim, thin=False):
     aw = 3 if slim else 4
+    if thin:
+        # скелет: руки и ноги 2×12×2 (как в игре), по центру прежних костей
+        return {
+            "head": ("head", (-4, -4, 24), (4, 4, 32), (0, 0), (32, 0), (8, 8, 8), 0.5),
+            "body": ("chest", (-4, -2, 12), (4, 2, 24), (16, 16), (16, 32), (8, 12, 4), 0.25),
+            "arm.R": ("arm_up.R", (-7, -1, 12), (-5, 1, 24), (40, 16), (40, 32), (2, 12, 2), 0.25),
+            "arm.L": ("arm_up.L", (5, -1, 12), (7, 1, 24), (32, 48), (48, 48), (2, 12, 2), 0.25),
+            "leg.R": ("leg_up.R", (-3, -1, 0), (-1, 1, 12), (0, 16), (0, 32), (2, 12, 2), 0.25),
+            "leg.L": ("leg_up.L", (1, -1, 0), (3, 1, 12), (16, 48), (0, 48), (2, 12, 2), 0.25),
+        }
     return {
         "head": ("head", (-4, -4, 24), (4, 4, 32), (0, 0), (32, 0), (8, 8, 8), 0.5),
         "body": ("chest", (-4, -2, 12), (4, 2, 24), (16, 16), (16, 32), (8, 12, 4), 0.25),
@@ -470,7 +480,7 @@ def _armor_layers(armor):
 
 
 def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
-          location=(0, 0, 0), facing=0.0):
+          location=(0, 0, 0), facing=0.0, thin=False):
     """Собирает персонажа. skin — путь к PNG (64x64). face — ключ FACES или dict."""
     if not os.path.isabs(skin):
         skin = os.path.join(paths.FILM, skin)
@@ -490,7 +500,7 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
                           specular=0.2)
 
     acc = _Acc()
-    for key, (bone, lo, hi, uv_base, uv_over, size, inf) in _parts(slim).items():
+    for key, (bone, lo, hi, uv_base, uv_over, size, inf) in _parts(slim, thin).items():
         part = (bone, key)
         _add_part(acc, m_skin, part, lo, hi, uv_base, size, 0.0)
         _add_part(acc, m_skin, part, lo, hi, uv_over, size, inf)

@@ -105,7 +105,7 @@ def build():
         bpy.data.objects[nm].hide_render = True
         bpy.data.objects[nm].hide_viewport = True
     gx, gy = sets.GREY_SPOT
-    stuck = items.build("netherite_spear_in_hand", px=0.05, obj_name="Grey_spear_stuck")
+    stuck = items.build("grey_spear", px=0.05, obj_name="Grey_spear_stuck")
     stuck.rotation_mode = "ZYX"
     stuck.rotation_euler = (0.0, math.radians(-90), math.radians(-45))
     stuck.location = (gx - 0.8, gy + 0.5, Z + 0.5)

@@ -45,7 +45,7 @@ def build():
     # --- Грей: копьё воткнуто в землю, бросает правой ---
     g = cast["grey"]
     bpy.data.objects["Grey_spear"].hide_render = True
-    stuck = items.build("netherite_spear_in_hand", px=0.05, obj_name="Grey_spear_stuck")
+    stuck = items.build("grey_spear", px=0.05, obj_name="Grey_spear_stuck")
     # диагональ спрайта (остриё вправо-вверх) ставим вертикально: Z −45°, затем Y −90°
     stuck.rotation_mode = "ZYX"
     stuck.rotation_euler = (0.0, math.radians(-90), math.radians(-45))
