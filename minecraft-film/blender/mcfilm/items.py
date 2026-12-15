@@ -186,6 +186,9 @@ def attach(ob, rig, bone, loc, rot=(0.0, 0.0, 0.0)):
     ob.parent_bone = bone
     bpy.context.view_layer.update()
     ob.matrix_world = want
+    if bone.startswith("hand."):
+        # где рукоять в осях кисти: по ней проверка «в кулаке» (check_contacts)
+        ob["grip_off"] = list(rig.data.bones[bone].matrix_local.inverted() @ Vector(loc))
     return ob
 
 
