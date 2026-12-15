@@ -82,7 +82,10 @@ def build():
     a.place(F0, p0, turn=anim.Anim.heading(p1[0] - p0[0], p1[1] - p0[1]))
     a.face(F0, brows=0, mouth=0.2)
     f = sets.keep_climb(a, F0, 38.6, 39.5, Z, speed=1.7, turn_rate=540, override=ARM)
-    f = a.hop_to(f, (*S2.ARRIVE, Z + S2.FLOOR), height=0.25, override=ARM)
+    # приземлился у северной стены (0,55 м) и, присев, разворачивается на юг:
+    # правая рука не отведена назад — иначе в развороте локтем в стену
+    f = a.hop_to(f, (*S2.ARRIVE, Z + S2.FLOOR), height=0.25,
+                 override=dict(ARM, **{"arm_up.R": (-10, 0, -6), "arm_lo.R": (-24, 0, 0)}))
     south = a._turn + ((anim.Anim.heading(S2.DEX_STOP[0] - S2.ARRIVE[0],
                                            S2.DEX_STOP[1] - S2.ARRIVE[1]) - a._turn + 180)
                        % 360 - 180)
