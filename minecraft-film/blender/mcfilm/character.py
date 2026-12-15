@@ -113,21 +113,34 @@ def _face_uvs(rect, tw, th, flip_u=False):
     return [_uv(x0, y1, tw, th), _uv(x1, y1, tw, th), _uv(x1, y0, tw, th), _uv(x0, y0, tw, th)]
 
 
+def _bend_weight(z, bend):
+    """Вес вершины на высоте z (px) в полосе сгиба: кость, или {кость: вес}."""
+    zs, up, lo, half = bend
+    t = min(1.0, max(0.0, (zs + half - z) / (2.0 * half)))
+    t = t * t * (3.0 - 2.0 * t)
+    if t <= 1e-6:
+        return up
+    if t >= 1.0 - 1e-6:
+        return lo
+    return {up: 1.0 - t, lo: t}
+
+
 def _box(acc, m, lo, hi, tex_uv, size, bone, *, inflate=0.0, rows=None, tw=64, th=64,
          mirror=False, faces=("front", "back", "right", "left", "top", "bottom"),
-         seam=None, scale=None, cut=None, inset=(0.0, 0.0)):
+         seam=None, scale=None, cut=None, inset=(0.0, 0.0), bend=None):
     """Коробка Minecraft с развёрткой как в игре.
 
     lo, hi  — углы коробки в px (x, y, z) до раздувания;
     tex_uv  — (u, v) угол развёртки в скине; size — (w, h, d) в px;
-    rows    — (r0, r1): какие ряды боковых граней брать (для половин сгиба);
-    seam    — (низ, кость_низа) для шарнирных граней под этой половиной;
-    cut     — "bottom"/"top": этот край — разрез сгиба, по высоте не раздувать.
-              Иначе у раздутых слоёв (второй слой, броня) половины руки и ноги
-              заходят друг на друга полосой 2×inflate, и их боковины лежат в одной
-              плоскости — на локте и колене мерцает (z-fighting);
+    rows    — (r0, r1): какие ряды боковых граней брать;
+    seam    — (низ, кость_низа) для шарнирных граней под этой половиной (старый сгиб,
+              остался для мобов);
+    cut     — "bottom"/"top": этот край — разрез, по высоте не раздувать;
     inset   — (по X, по Y[, по Z: низ и верх]) px: насколько грани этой части утоплены
-              внутрь (INSET).
+              внутрь (INSET);
+    bend    — (z сгиба px, кость верха, кость низа, полуширина полосы px): одна
+              коробка, бока нарезаны полосками, вершины в полосе сгиба делят вес
+              между костями (сгиб как в Mine-imator, без щелей и клиньев).
     """
     u, v = tex_uv
     w, h, d = size
@@ -163,6 +176,49 @@ def _box(acc, m, lo, hi, tex_uv, size, bone, *, inflate=0.0, rows=None, tw=64, t
     }
     outward = {"front": (0, -1, 0), "back": (0, 1, 0), "right": (-1, 0, 0),
                "left": (1, 0, 0), "top": (0, 0, 1), "bottom": (0, 0, -1)}
+    if bend is not None:
+        # полоски по высоте: ровно через полосу сгиба, по BEND_STEPS на половину
+        zs, _, _, half = bend
+        lv = {z0, z1}
+        for k in range(-BEND_STEPS, BEND_STEPS + 1):
+            zk = zs + half * k / BEND_STEPS
+            if z0 + 1e-6 < zk < z1 - 1e-6:
+                lv.add(zk)
+        lv = sorted(lv)
+        wt = lambda z: _bend_weight(z, bend)  # noqa: E731
+
+        def grow(z):
+            # на внутренней стороне сгиба полоски боковины складываются в одной
+            # плоскости и мерцают — нижние полоски чуть дальше наружу (BEND_GROW px)
+            g = wt(z)
+            t = 0.0 if isinstance(g, str) and g == bend[1] else \
+                1.0 if isinstance(g, str) else g[bend[2]]
+            return BEND_GROW * t
+
+        offs = {"front": (0, -1), "back": (0, 1), "right": (-1, 0), "left": (1, 0)}
+        for f in faces:
+            if f in ("top", "bottom"):
+                zz = z1 if f == "top" else z0
+                g = grow(zz)
+                pts = [P(c[0] + (g if c[0] == x1 else -g), c[1] + (g if c[1] == y1 else -g),
+                         c[2]) for c in corners[f]]
+                acc.quad(pts, _face_uvs(rects[f], tw, th, flip_u=mirror), m, wt(zz),
+                         outward[f])
+                continue
+            rx0, ry0, rx1, ry1 = rects[f]
+            ty = lambda z: ry0 + (z1 - z) / (z1 - z0) * (ry1 - ry0)  # noqa: E731
+            ox, oy = offs[f]
+            for za, zb in zip(lv[:-1], lv[1:]):
+                c = corners[f]
+                ga, gb = grow(za), grow(zb)
+                pts = [P(c[0][0] + ox * ga, c[0][1] + oy * ga, za),
+                       P(c[1][0] + ox * ga, c[1][1] + oy * ga, za),
+                       P(c[2][0] + ox * gb, c[2][1] + oy * gb, zb),
+                       P(c[3][0] + ox * gb, c[3][1] + oy * gb, zb)]
+                uvs = _face_uvs((rx0, ty(zb), rx1, ty(za)), tw, th, flip_u=mirror)
+                g0, g1 = wt(za), wt(zb)
+                acc.quad(pts, uvs, m, [g0, g0, g1, g1], outward[f])
+        return
     for f in faces:
         pts = [P(*c) for c in corners[f]]
         acc.quad(pts, _face_uvs(rects[f], tw, th, flip_u=mirror), m, bone, outward[f])
@@ -194,6 +250,10 @@ def _parts(slim):
         "leg.L": ("leg_up.L", (0, -2, 0), (4, 2, 12), (16, 48), (0, 48), (4, 12, 4), 0.25),
     }
 
+
+BEND_HALF = 2.0   # px: полуширина полосы сгиба (локоть, колено, пояс)
+BEND_STEPS = 4    # полосок на каждую половину полосы (дуга без изломов)
+BEND_GROW = 0.04  # px: низ части на столько шире верха (складка без мерцания)
 
 SPLIT = {  # сгиб: (ряд, кость верхней половины, кость нижней половины)
     "body": (6, "chest", "hips"),
@@ -231,18 +291,13 @@ def _add_part(acc, m, part, lo, hi, tex_uv, size, inflate, *, tw=64, th=64, mirr
         key = part[1]
         split, up_bone, lo_bone = SPLIT[key]
         zs = hi[2] - split
-        # верхняя половина: ряды 0..split, без низа; под ней шарнир
-        _box(acc, m, (lo[0], lo[1], zs), hi, tex_uv, size, up_bone, inflate=inflate,
-             rows=(0, split), tw=tw, th=th, mirror=mirror,
-             faces=("front", "back", "right", "left", "top"), seam=lo_bone, cut="bottom",
-             inset=ins_up)
-        # нижняя половина
-        _box(acc, m, lo, (hi[0], hi[1], zs), tex_uv, size, lo_bone, inflate=inflate,
-             rows=(split, h), tw=tw, th=th, mirror=mirror,
-             faces=("front", "back", "right", "left", "bottom"), cut="top", inset=ins_lo)
-        if inflate:
-            # у раздутых половин крышки на стыке не нужны, у базовых тоже
-            pass
+        # одна коробка; сгиб — полоса ±BEND_HALF px вокруг стыка. Утопленность —
+        # наибольшая из двух половин (половины больше не накладываются друг на друга)
+        n = max(len(ins_up), len(ins_lo))
+        pad = lambda t: tuple(t) + (0.0,) * (n - len(t))  # noqa: E731
+        ins = tuple(max(a, b) for a, b in zip(pad(ins_up), pad(ins_lo)))
+        _box(acc, m, lo, hi, tex_uv, size, up_bone, inflate=inflate, tw=tw, th=th,
+             mirror=mirror, inset=ins, bend=(zs, up_bone, lo_bone, BEND_HALF))
     else:
         _box(acc, m, lo, hi, tex_uv, size, part[0], inflate=inflate, tw=tw, th=th,
              mirror=mirror)
@@ -517,12 +572,17 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
     # группы вершин
     groups = {}
     for i, g in enumerate(acc.grp):
-        groups.setdefault(g, []).append(i)
-    for g, idx in groups.items():
+        for bn, wv in (g.items() if isinstance(g, dict) else ((g, 1.0),)):
+            groups.setdefault(bn, {}).setdefault(round(wv, 6), []).append(i)
+    for g, by_w in groups.items():
         vg = ob.vertex_groups.new(name=g)
-        vg.add(idx, 1.0, "REPLACE")
+        for wv, idx in by_w.items():
+            vg.add(idx, wv, "REPLACE")
     mod = ob.modifiers.new("Armature", "ARMATURE")
     mod.object = rig
+    # сгиб: двойные кватернионы — полоса сгиба поворачивается дугой вокруг сустава,
+    # а не сплющивается (у вершин с одной костью разницы нет)
+    mod.use_deform_preserve_volume = True
     ob.parent = rig
     for p in me.polygons:
         p.use_smooth = False

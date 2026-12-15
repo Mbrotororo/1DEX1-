@@ -316,7 +316,10 @@ def _pairs(frame, rec, members, sg, dvals, objs):
             if bb[b, 3] <= bb[a, 2] + 1e-9 or bb[a, 3] <= bb[b, 2] + 1e-9:
                 continue
             same_obj = objs[a] == objs[b]
-            dd = abs(dvals[a] - dvals[b])
+            # зазор — по собственным нормалям граней (полоски сгиба наклонены по-разному,
+            # и общая нормаль кластера дала бы ложный «нулевой» зазор между слоями)
+            dc = C_all[members[a]] - C_all[members[b]]
+            dd = max(abs(float(dc @ N_all[members[a]])), abs(float(dc @ N_all[members[b]])))
             ovl = clip_poly([tuple(x) for x in polys[a]], [tuple(x) for x in polys[b]])
             if ovl < MIN_OVL:
                 continue
@@ -361,6 +364,13 @@ def uv_check():
         sel = np.where(lt == 4)[0]
         if not len(sel):
             continue
+        # полоса сгиба персонажа (вершины с весом двух костей) тянется нарочно
+        if ob.vertex_groups and len(ob.data.vertices) == len(co):
+            mixed = np.array([sum(1 for g in v.groups if g.weight > 1e-4) > 1
+                              for v in ob.data.vertices])
+            sel = sel[~mixed[lv[ls[sel][:, None] + np.arange(4)[None, :]]].any(1)]
+            if not len(sel):
+                continue
         L = ls[sel][:, None] + np.arange(4)[None, :]
         P = co[lv[L]]
         U = uv[L]

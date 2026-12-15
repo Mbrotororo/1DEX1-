@@ -25,6 +25,7 @@ from .solid import Solid
 FPS = 24
 G = 9.81
 RED = [(0.42, 0.015, 0.02), (0.55, 0.03, 0.03), (0.33, 0.01, 0.015), (0.62, 0.05, 0.04)]
+_STAIN_LAYER = 0   # «этаж» следующего пятна (stain)
 DARK = [(0.20, 0.10, 0.05), (0.15, 0.08, 0.04)]          # «зомби»: тёмная, бурая
 
 
@@ -310,7 +311,11 @@ def stain(name, point, normal, frame, *, size=0.35, seed=0, palette=None, grow=1
     ob = bpy.data.objects.new(name, me)
     coll.objects.link(ob)
     nx, ny, nz = normal
-    lift = 0.003 + rnd.random() * 0.002
+    # каждое новое пятно на своём «этаже» (0,6 мм): пятна, легшие друг на друга,
+    # не в одной плоскости и не мерцают
+    global _STAIN_LAYER
+    _STAIN_LAYER = (_STAIN_LAYER + 1) % 14
+    lift = 0.003 + _STAIN_LAYER * 0.0006
     ob.location = (point[0] + nx * lift, point[1] + ny * lift, point[2] + nz * lift)
     if nz > 0.5:
         ob.rotation_euler = (0, 0, rnd.randrange(4) * math.pi / 2)
