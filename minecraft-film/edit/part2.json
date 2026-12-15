@@ -1,0 +1,263 @@
+{
+ "fps": 24,
+ "music_gain": 0.7,
+ "sfx_volume": 1.8,
+ "shots": [
+  {
+   "shot": "s3_010",
+   "in": 1,
+   "out": 288
+  },
+  {
+   "shot": "s3_020",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s3_030",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s3_040",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s3_050",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s3_060",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s3_070",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s3_080",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s3_090",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s3_100",
+   "in": 1,
+   "out": 336
+  },
+  {
+   "shot": "s3_110",
+   "in": 1,
+   "out": 384
+  },
+  {
+   "shot": "s3_120",
+   "in": 1,
+   "out": 288
+  },
+  {
+   "shot": "s3_130",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s4_010",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s4_020",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s4_030",
+   "in": 1,
+   "out": 288
+  },
+  {
+   "shot": "s4_040",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s4_050",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s4_060",
+   "in": 1,
+   "out": 144
+  },
+  {
+   "shot": "s4_070",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s5_010",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s5_020",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s5_030",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s5_040",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s5_050",
+   "in": 1,
+   "out": 144
+  },
+  {
+   "shot": "s5_060",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s5_070",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s5_080",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s5_090",
+   "in": 1,
+   "out": 288
+  },
+  {
+   "shot": "s5_100",
+   "in": 1,
+   "out": 144
+  },
+  {
+   "shot": "s5_110",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s5_120",
+   "in": 1,
+   "out": 288
+  },
+  {
+   "shot": "s5_130",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s5_140",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s5_150",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s5_160",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s5_170",
+   "in": 1,
+   "out": 600
+  },
+  {
+   "shot": "s5_180",
+   "in": 1,
+   "out": 120
+  },
+  {
+   "shot": "s5_190",
+   "in": 1,
+   "out": 480
+  },
+  {
+   "shot": "s5_200",
+   "in": 1,
+   "out": 192
+  }
+ ],
+ "music": [
+  {
+   "track": "Black Vortex.mp3",
+   "at": 0.0,
+   "from": 0.0,
+   "fade_in": 2.0,
+   "fade_out": 1.5,
+   "until": 82.0,
+   "volume": 0.85
+  },
+  {
+   "track": "Evil March.mp3",
+   "at": 81.5,
+   "from": 0.0,
+   "fade_in": 0.5,
+   "fade_out": 2.0,
+   "until": 134.0,
+   "volume": 0.85
+  },
+  {
+   "track": "Colossus.mp3",
+   "at": 134.0,
+   "from": 0.0,
+   "fade_in": 2.0,
+   "fade_out": 2.0,
+   "until": 198.0,
+   "volume": 0.8
+  },
+  {
+   "track": "Five Armies.mp3",
+   "at": 198.0,
+   "from": 0.0,
+   "fade_in": 1.0,
+   "fade_out": 0.4,
+   "until": 287.67,
+   "volume": 0.85
+  },
+  {
+   "track": "Stoneworld Battle.mp3",
+   "at": 287.67,
+   "from": 0.0,
+   "fade_in": 0.1,
+   "fade_out": 0.25,
+   "until": 323.0,
+   "volume": 0.85
+  },
+  {
+   "track": "Stoneworld Battle.mp3",
+   "at": 340.5,
+   "from": 120.0,
+   "fade_in": 1.5,
+   "fade_out": 3.0,
+   "until": 401.0,
+   "volume": 0.85
+  }
+ ]
+}
