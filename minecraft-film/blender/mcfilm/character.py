@@ -56,6 +56,13 @@ FACES = {
                              move=False, lid="000000"),
     "15_hranitelnica":  dict(eyes=[(1, 4, 2, 2), (5, 4, 2, 2)], lid="e8dcda", move=False,
                              brows="c9b2ae", mouth=(3, 6, 2)),
+    # Шеф: в скине лицо белое, глаз нет — их закрывают очки (ряды 5–6 второго слоя).
+    # Рисуем глаза под оправой, а очки выносим на отдельную кость «glasses»,
+    # чтобы они могли сползать на нос (s1_150).
+    "04_shef":          dict(eyes=[(1, 5, 2, 1), (5, 5, 2, 1)], lid="f3f3f3",
+                             paint=[(1, 5, "ffffff"), (2, 5, "1c1c1c"),
+                                    (5, 5, "1c1c1c"), (6, 5, "ffffff")],
+                             brows="2b2b2b", mouth=(3, 7, 2), glasses=(5, 7)),
 }
 
 # ---------------------------------------------------------------------------
@@ -222,11 +229,29 @@ def _face_px(arr, x, y):
 
 
 def _prepare_skin(skin_path, name, face):
+    """Скин для меша (+ сведения о зрачках) и отдельная картинка очков (или None)."""
     img = tex.image(skin_path)
-    if not face or not face.get("eyes") or not face.get("move", True):
-        return img, {}
+    face = face or {}
+    paint, glasses = face.get("paint"), face.get("glasses")
+    moving = face.get("eyes") and face.get("move", True)
+    if not (paint or glasses or moving):
+        return img, {}, None
     arr = tex.pixels(img).copy()
+    for (x, y, c) in paint or ():                      # дорисовать пиксели лица
+        arr[64 - 1 - (8 + y), 8 + x, :3] = _hex(c)
+        arr[64 - 1 - (8 + y), 8 + x, 3] = 1.0
+    g_img = None
+    if glasses:                                        # вырезать очки из второго слоя головы
+        r0, r1 = glasses
+        g = np.zeros_like(arr)
+        for yy in range(8 + r0, 8 + r1):
+            row = 64 - 1 - yy
+            g[row, 32:64] = arr[row, 32:64]
+            arr[row, 32:64, 3] = 0.0
+        g_img = tex.new_image(f"{name}_glasses", g)
     info = {}
+    if not moving:
+        return tex.new_image(f"{name}_skin", arr), info, g_img
     for i, (ex, ey, ew, eh) in enumerate(face["eyes"]):
         cols = [_face_px(arr, ex + k, ey) for k in range(ew)]
         lum = [c[:3].sum() for c in cols]
@@ -241,7 +266,7 @@ def _prepare_skin(skin_path, name, face):
             for r in range(eh):
                 yy = 64 - 1 - (8 + ey + r)
                 arr[yy, 8 + ex + k, :3] = sclera
-    return tex.new_image(f"{name}_skin", arr), info
+    return tex.new_image(f"{name}_skin", arr), info, g_img
 
 
 def _face_rig(acc, face, info, skin_arr, name):
@@ -322,6 +347,9 @@ def _bones(slim, face):
     if face and face.get("mouth"):
         mx, my, mw = face["mouth"]
         b["mouth"] = ((-4 + mx + mw / 2, -4, 32 - my), "head", 0.5, True)
+    if face and face.get("glasses"):
+        # кость очков: Y позы — вверх/вниз по лицу (в px*PX), Z позы — от лица (-Y мира)
+        b["glasses"] = ((0, 0, 32 - face["glasses"][0]), "head", 1, True)
     return b
 
 
@@ -362,7 +390,7 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
     if slim is None:
         a = src_arr[64 - 1 - 20]
         slim = a[54, 3] < 0.5 and a[55, 3] < 0.5
-    skin_img, eye_info = _prepare_skin(skin, name, face)
+    skin_img, eye_info, glasses_img = _prepare_skin(skin, name, face)
     m_skin = tex.material(f"{name}_skin", skin_img, alpha="CLIP", roughness=0.85,
                           specular=0.2)
 
@@ -400,6 +428,16 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
                           1.0, tw=64, th=32, mirror=mir)
 
     _face_rig(acc, face, eye_info, src_arr, name)
+    if glasses_img is not None:
+        # очки — тот же второй слой головы (раздут на 0,5 px, ряд = 1,125 px),
+        # только их ряды, чуть впереди слоя, на своей кости
+        r0, r1 = face["glasses"]
+        m_gl = tex.material(f"{name}_glasses", glasses_img, alpha="CLIP", roughness=0.25,
+                            specular=0.7)
+        k = 9.0 / 8.0
+        e = 4.56
+        _box(acc, m_gl, (-e, -e, 32.5 - k * r1), (e, e, 32.5 - k * r0), (32, 0), (8, 8, 8),
+             "glasses", rows=(r0, r1), faces=("front", "right", "left", "back"))
 
     # --- меш ---
     me = bpy.data.meshes.new(f"{name}_mesh")

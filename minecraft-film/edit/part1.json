@@ -1,23 +1,103 @@
 {
   "fps": 24,
   "shots": [
-    {"shot": "s1_010"},
-    {"shot": "s1_020"},
-    {"shot": "s1_030"},
-    {"shot": "s1_040"},
-    {"shot": "s1_050"},
-    {"shot": "s1_060"},
-    {"shot": "s1_070"},
-    {"shot": "s1_080"},
-    {"shot": "s1_090"},
-    {"shot": "s1_100"},
-    {"shot": "s1_110"},
-    {"shot": "s1_120"}
+    {
+      "shot": "s1_010"
+    },
+    {
+      "shot": "s1_020"
+    },
+    {
+      "shot": "s1_030"
+    },
+    {
+      "shot": "s1_040"
+    },
+    {
+      "shot": "s1_050"
+    },
+    {
+      "shot": "s1_060"
+    },
+    {
+      "shot": "s1_070"
+    },
+    {
+      "shot": "s1_080"
+    },
+    {
+      "shot": "s1_090"
+    },
+    {
+      "shot": "s1_100"
+    },
+    {
+      "shot": "s1_110"
+    },
+    {
+      "shot": "s1_120"
+    },
+    {
+      "shot": "s1_130"
+    },
+    {
+      "shot": "s1_140"
+    },
+    {
+      "shot": "s1_150"
+    },
+    {
+      "shot": "s1_160"
+    },
+    {
+      "shot": "s1_170"
+    }
   ],
   "music": [
-    {"track": "Heroic Age.mp3", "at": 0.0, "from": 0.0, "fade_in": 1.5,
-     "fade_out": 3.0, "until": 97.4, "volume": 0.85},
-    {"track": "Clenched Teeth.mp3", "at": 99.0, "from": 0.0, "fade_in": 0.8,
-     "fade_out": 1.0, "volume": 0.85}
+    {
+      "track": "Heroic Age.mp3",
+      "at": 0.0,
+      "from": 0.0,
+      "fade_in": 1.5,
+      "fade_out": 3.0,
+      "until": 97.4,
+      "volume": 0.85
+    },
+    {
+      "track": "Clenched Teeth.mp3",
+      "at": 99.0,
+      "from": 0.0,
+      "fade_in": 0.8,
+      "fade_out": 0.12,
+      "volume": 0.85,
+      "until": 115.45
+    },
+    {
+      "track": "Clenched Teeth.mp3",
+      "at": 117.6,
+      "from": 18.6,
+      "fade_in": 1.8,
+      "fade_out": 1.6,
+      "until": 132.9,
+      "volume": 0.55
+    },
+    {
+      "track": "Mistake the Getaway.mp3",
+      "at": 132.9,
+      "from": 64.0,
+      "fade_in": 1.5,
+      "fade_out": 0.8,
+      "until": 144.2,
+      "volume": 0.85
+    },
+    {
+      "track": "Mistake the Getaway.mp3",
+      "at": 143.6,
+      "from": 87.0,
+      "fade_in": 0.6,
+      "fade_out": 3.2,
+      "until": 167.3,
+      "volume": 0.85
+    }
   ]
 }

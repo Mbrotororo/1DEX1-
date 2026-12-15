@@ -304,6 +304,64 @@ def hall(w, x0, y0, x1, y1, z0, h, rng, *, along="x", walls=None, pillars="spruc
     return gable_roof(w, x0, y0, x1, y1, z0 + h, along=along, mat=roof_mat, rng=rng)
 
 
+def kitchen_interior(w, kx0, ky0, kx1, ky1, z0):
+    """Кухня изнутри: пол на уровне двора, очаг под трубой, печи, стол, запасы.
+    Окно раздачи x kx1-5..kx1-3 на южной стене: проём z0+1..z0+2 (низ на уровне
+    пояса), подоконник — z0. Дверь x kx0+6 на южной стене. Окорока на крюках и еда
+    на столах — предметы, их ставит sets.kitchen_props."""
+    # пол: снимаем нижний ряд коробки, кладём доски на уровень земли двора
+    w.fill((kx0 + 1, ky0 + 1, z0), (kx1 - 1, ky1 - 1, z0), None)
+    for x in range(kx0 + 1, kx1):
+        for y in range(ky0 + 1, ky1):
+            w.set((x, y, z0 - 1), "spruce_planks")
+    # окно раздачи: проём 3×2 без стекла, из него высовывается Шеф (s1_030, s1_150)
+    w.clear((kx1 - 5, ky0, z0 + 1), (kx1 - 3, ky0, z0 + 2))
+    for x in range(kx1 - 5, kx1 - 2):
+        w.set((x, ky0, z0), "spruce_planks")                             # подоконник
+    # дверь во двор
+    dx = kx0 + 6
+    w.clear((dx, ky0, z0), (dx, ky0, z0 + 1))
+    # очаг у западной стены, дымоход к трубе
+    hx, hy = kx0 + 1, ky0 + 2
+    for dy in (-1, 1):
+        for z in range(z0, z0 + 3):
+            w.set((hx, hy + dy, z), "bricks")
+    w.set((hx, hy, z0), "furnace_on", "e")
+    w.set((hx, hy, z0 + 1), "smoker_on", "e")
+    w.set((hx, hy, z0 + 2), "bricks")
+    for z in range(z0 + 3, z0 + 6):
+        w.set((hx, hy, z), "bricks")
+        w.set((hx + 1, hy, z), "bricks")
+    # северная стена: бочки, верстак, коптильня, печь, разделочный прилавок
+    yn = ky1 - 1
+    w.set((kx0 + 3, yn, z0), "barrel")
+    w.set((kx0 + 4, yn, z0), "barrel")
+    w.set((kx0 + 3, yn, z0 + 1), "barrel")
+    w.set((kx0 + 6, yn, z0), "crafting_table")
+    w.set((kx0 + 7, yn, z0), "smoker_on", "s")
+    w.set((kx0 + 8, yn, z0), "furnace_on", "s")
+    for x in range(kx0 + 9, kx0 + 12):
+        w.set((x, yn, z0), "spruce_planks")
+    w.set((kx1 - 1, yn, z0), "barrel")
+    w.set((kx1 - 1, yn - 1, z0), "barrel")
+    w.set((kx1 - 1, yn, z0 + 1), "barrel")
+    # стол посередине (на нём еда — sets.kitchen_props)
+    for x in range(kx0 + 5, kx0 + 8):
+        w.set((x, ky0 + 6, z0), "spruce_slab", "top")
+    # запасы в юго-восточном углу, рядом с окном раздачи
+    w.set((kx1 - 1, ky0 + 1, z0), "pumpkin")
+    w.set((kx1 - 1, ky0 + 2, z0), "melon")
+    w.set((kx1 - 1, ky0 + 1, z0 + 1), "pumpkin")
+    w.set((kx1 - 2, ky0 + 1, z0), "hay_block")
+    # крюки для окороков (сами окорока — sets.kitchen_props, KITCHEN_HOOKS)
+    for (x, y) in ((kx0 + 2, ky0 + 7), (kx0 + 3, ky0 + 8), (kx1 - 2, ky0 + 4)):
+        w.set((x, y, z0 + 5), "iron_chain")
+    # фонари на цепях с балки
+    for (x, y) in ((kx0 + 6, ky0 + 4), (kx1 - 4, ky0 + 7)):
+        w.set((x, y, z0 + 5), "iron_chain")
+        w.set((x, y, z0 + 4), "lantern")
+
+
 def chimney(w, x, y, z0, z1):
     for z in range(z0, z1):
         w.set((x, y, z), "bricks")
@@ -431,12 +489,7 @@ def build_castle(w, z0, rng):
          walls=lambda *_: rng.choice(["cobblestone", "cobblestone", "mossy_cobblestone"]),
          pillars="spruce_log", roof_mat="spruce")
     chimney(w, kx0 + 2, ky0 + 2, z0 + 6, z0 + 15)
-    w.set(((kx0 + kx1) // 2, ky0, z0 + 1), "furnace_on", "s")
-    w.set(((kx0 + kx1) // 2 + 1, ky0, z0 + 1), "glass_pane", "x")
-    # окно раздачи: проём 3×2 без стекла, из него высовывается Шеф (s1_030, s1_150)
-    w.clear((kx1 - 5, ky0, z0 + 1), (kx1 - 3, ky0, z0 + 2))
-    for x in range(kx1 - 5, kx1 - 2):
-        w.set((x, ky0, z0), "spruce_planks")                             # подоконник
+    kitchen_interior(w, kx0, ky0, kx1, ky1, z0)
 
     # дровяной сарай: открытый навес на столбах, поленница, чурбан
     sx0, sy0, sx1, sy1 = L["woodshed"]

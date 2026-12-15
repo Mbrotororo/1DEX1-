@@ -37,6 +37,27 @@ CHICKEN_BONES = {"body": None, "head": "body", "leg.R": "body", "leg.L": "body",
                  "wing.R": "body", "wing.L": "body"}
 
 
+# Лошадь (AbstractEquineModel): тело, «шея-голова» на общем pivot с наклоном 30°,
+# хвост — от тела, четыре ноги. Текстура 64×64 (horse_<масть>.png).
+_HP = (0, 4, -12)               # pivot шеи и головы
+HORSE = [
+    ("body", (0, 11, 5), (-5, -8, -17), (10, 10, 22), (0, 32), (0, 0, 0), False),
+    ("neck", _HP, (-2.05, -6, -2), (4, 12, 7), (0, 35), (30, 0, 0), False),
+    ("neck", _HP, (-3, -11, -2), (6, 5, 7), (0, 13), (30, 0, 0), False),          # голова
+    ("neck", _HP, (-1, -11, 5.01), (2, 16, 2), (56, 36), (30, 0, 0), False),      # грива
+    ("neck", _HP, (-2, -11, -7), (4, 5, 5), (0, 25), (30, 0, 0), False),          # морда
+    ("neck", _HP, (0.55, -13, 4), (2, 3, 1), (19, 16), (30, 0, 0), False),        # ухо Л
+    ("neck", _HP, (-2.55, -13, 4), (2, 3, 1), (19, 16), (30, 0, 0), False),       # ухо П
+    ("tail", (0, 6, 7), (-1.5, 0, 0), (3, 14, 4), (42, 36), (30, 0, 0), False),
+    ("leg.BL", (4, 14, 7), (-3, -1.01, -1), (4, 11, 4), (48, 21), (0, 0, 0), True),
+    ("leg.BR", (-4, 14, 7), (-1, -1.01, -1), (4, 11, 4), (48, 21), (0, 0, 0), False),
+    ("leg.FL", (4, 14, -10), (-3, -1.01, -1.9), (4, 11, 4), (48, 21), (0, 0, 0), True),
+    ("leg.FR", (-4, 14, -10), (-1, -1.01, -1.9), (4, 11, 4), (48, 21), (0, 0, 0), False),
+]
+HORSE_BONES = {"body": None, "neck": "body", "tail": "body", "leg.BL": "body",
+               "leg.BR": "body", "leg.FL": "body", "leg.FR": "body"}
+
+
 def _to_ours(p):
     x, y, z = p
     return Vector((x, z, 24 - y))
@@ -165,5 +186,51 @@ def walk(mob, frame, pts, speed=1.0, *, peck=False, flap=False):
     a.bone_rot("leg.L", frame + n + 3, (0, 0, 0))
     a.bone_rot("wing.R", frame + n + 3, (0, 0, 0))
     a.bone_rot("wing.L", frame + n + 3, (0, 0, 0))
+    a.finish()
+    return frame + n
+
+
+def horse(name="Horse", coat="brown", location=(0, 0, 0), facing=0.0, collection=None):
+    """Лошадь Minecraft. coat: white creamy chestnut brown black gray darkbrown."""
+    t = os.path.join(paths.MOBS, "horse", f"horse_{coat}.png")
+    return _build(name, "horse", HORSE, HORSE_BONES, t, 64, 64, location, facing, collection)
+
+
+def horse_walk(mob, frame, pts, speed=1.2, *, turn_rate=90.0):
+    """Лошадь идёт (или скачет при speed > 4) по ломаной: ноги диагональными
+    парами, как в игре; голова кивает, хвост покачивается. Возвращает кадр конца."""
+    a = anim.Anim(mob)
+    pts = [tuple(p) for p in pts]
+    seg = list(zip(pts, pts[1:]))
+    lens = [math.dist(p[:2], q[:2]) for p, q in seg]
+    total = sum(lens)
+    n = max(2, round(total / speed * anim.FPS))
+    turn = math.degrees(mob.rig.rotation_euler[2])
+    gallop = speed > 4.0
+    for k in range(n + 1):
+        s = total * k / n
+        acc = 0.0
+        for (p, q), L in zip(seg, lens):
+            if s <= acc + L or (p, q) == seg[-1]:
+                u = 0 if L == 0 else min(max((s - acc) / L, 0), 1)
+                pos = tuple(p[i] + (q[i] - p[i]) * u for i in range(3))
+                want = anim.Anim.heading(q[0] - p[0], q[1] - p[1])
+                break
+            acc += L
+        d = (want - turn + 180) % 360 - 180
+        turn += max(-turn_rate / anim.FPS, min(turn_rate / anim.FPS, d))
+        f = frame + k
+        a.place(f, pos, turn, interp="LINEAR")
+        limb = s / (MPX * 9)                  # шаг ноги ~ 9 px
+        amt = min(1.0, k / 5, (n - k) / 5)
+        sw = math.degrees(math.cos(limb * 0.6662) * (1.1 if gallop else 0.8) * amt * 0.6)
+        a.bone_rot("leg.FR", f, (sw, 0, 0))
+        a.bone_rot("leg.BL", f, (sw, 0, 0))
+        a.bone_rot("leg.FL", f, (-sw, 0, 0))
+        a.bone_rot("leg.BR", f, (-sw, 0, 0))
+        a.bone_rot("neck", f, ((8 if gallop else 4) * amt * math.sin(limb * 0.6662 * 2), 0, 0))
+        a.bone_rot("tail", f, (-10 * amt, 0, 8 * math.sin(k * 0.35)))
+    for b in ("leg.FR", "leg.FL", "leg.BR", "leg.BL", "neck", "tail"):
+        a.bone_rot(b, frame + n + 4, (0, 0, 0))
     a.finish()
     return frame + n

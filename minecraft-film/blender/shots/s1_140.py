@@ -90,6 +90,7 @@ def build():
     camB = look.camera("CamB", lens=42, loc=(14.7, -26.5, Z + 2.0), fstop=3.5, focus=5.6)
     camC = look.camera("CamC", lens=38, loc=(13.4, -30.7, Z + 2.5), fstop=3.5, focus=3.5)
     camD = look.camera("CamD", lens=30, loc=(18.6, -28.4, Z + 1.7))
+    camE = look.camera("CamE", lens=38, loc=(15.7, -29.5, Z + 1.25))
 
     # --- Белый ---
     beliy = character.build("Beliy", "skins/11_beliy.png")
@@ -220,25 +221,29 @@ def build():
     # объясняет: топор из-за спины, пожимает плечами
     a.pose(T_C + 4, "hold", extra={"head": (-8, 0, 0)})
     a.face(T_C + 4, brows=0, mouth=0.05)
-    shrug = dict(anim.POSES["shrug"], **{"arm_lo.R": (-70, 30, 0)})
+    # правая рука с топором остаётся низко: лезвие не должно закрывать лицо
+    shrug = dict(anim.POSES["shrug"], **{"arm_up.R": (-6, 0, -30), "arm_lo.R": (-30, 0, 0)})
     a.pose(T_C + 10, shrug, easing="EASE_OUT")
     a.pose(T_C + 17, shrug, extra={"head": (0, 0, 10)})
-    # кивок на стойку (за спиной Белого, справа от 1DEX1) — левой рукой
-    a.pose(T_C + 24, {"arm_up.L": (-70, 0, -34), "arm_lo.L": (-10, 0, 0),
-                      "arm_up.R": (-18, 0, -3), "arm_lo.R": (-14, 0, 0),
-                      "head": (4, -30, 0), "chest": (0, -14, 0)})
-    a.pose(T_C + 31, {"arm_up.L": (-66, 0, -34), "arm_lo.L": (-10, 0, 0),
-                      "arm_up.R": (-18, 0, -3), "arm_lo.R": (-14, 0, 0),
-                      "head": (14, -30, 0), "chest": (0, -14, 0)})
-    # топором — на поленницу в сарае (слева от него, на востоке)
-    a.pose(T_C + 40, {"arm_up.R": (-82, 0, -6), "arm_lo.R": (-8, 0, 0),
-                      "head": (2, 40, 0), "chest": (0, 22, 0)}, easing="EASE_OUT")
-    a.pose(T_C + 47, {"arm_up.R": (-78, 0, -6), "arm_lo.R": (-8, 0, 0),
-                      "head": (12, 40, 0), "chest": (0, 22, 0)})
-    # разводит руками: так положено
-    a.pose(T_C + 57, "arms_wide", extra={"head": (6, 0, 8), "arm_lo.R": (-30, 0, 0)})
+    # кивок на стойку (за спиной Белого, справа от 1DEX1) — топором, низко
+    a.pose(T_C + 24, {"arm_up.R": (-38, 0, -30), "arm_lo.R": (-8, 0, 0),
+                      "arm_up.L": (0, 0, 3), "arm_lo.L": (-6, 0, 0),
+                      "head": (4, -30, 0), "chest": (0, -10, 0)})
+    a.pose(T_C + 31, {"arm_up.R": (-34, 0, -30), "arm_lo.R": (-8, 0, 0),
+                      "arm_up.L": (0, 0, 3), "arm_lo.L": (-6, 0, 0),
+                      "head": (14, -30, 0), "chest": (0, -10, 0)})
+    # левой рукой — на поленницу в сарае (слева от него, на востоке)
+    a.pose(T_C + 40, {"arm_up.L": (-62, 0, 48), "arm_lo.L": (-8, 0, 0),
+                      "arm_up.R": (-10, 0, -4), "arm_lo.R": (-20, 0, 0),
+                      "head": (2, 40, 0), "chest": (0, 18, 0)}, easing="EASE_OUT")
+    a.pose(T_C + 47, {"arm_up.L": (-58, 0, 48), "arm_lo.L": (-8, 0, 0),
+                      "arm_up.R": (-10, 0, -4), "arm_lo.R": (-20, 0, 0),
+                      "head": (12, 40, 0), "chest": (0, 18, 0)})
+    # разводит руками: так положено (правая с топором — прямая, топор висит в стороне)
+    wide = {"head": (6, 0, 8), "arm_up.R": (-14, 0, -42), "arm_lo.R": (-6, 0, 0)}
+    a.pose(T_C + 57, "arms_wide", extra=wide)
     a.face(T_C + 57, brows="up", mouth=0.1)
-    a.pose(T_D - 2, "arms_wide", extra={"head": (6, 0, 6), "arm_lo.R": (-30, 0, 0)})
+    a.pose(T_D - 2, "arms_wide", extra=dict(wide, head=(6, 0, 6)))
     a.pose(T_D + 10, "hold", extra={"head": (-6, 0, 0)})
     # Белый подходит — 1DEX1 поворачивается к нему, показывает топор
     a.place(T_D + 30, (*DEX, Z), turn=to_beliy0)
@@ -256,10 +261,15 @@ def build():
     a.pose(T_CHEST + 10, "hold", extra={"head": (26, 0, 0), "chest": (-6, 0, 0)})
     a.face(T_CHEST, brows=0, mouth=0.05)
     # Белый ушёл: на топор, потом на свою грудь
-    a.pose(T_CHEST + 22, "hold", extra={"head": (10, -26, 0)})
-    a.pose(T_CHEST + 30, PRESENT, extra={"head": (16, -10, 0)})
-    a.pose(F1 - 12, PRESENT, extra={"head": (34, 0, 0)})
-    a.pose(F1, PRESENT, extra={"head": (36, 0, 0)})
+    # Белый прошёл мимо — 1DEX1 разворачивается к свету (к камере E): лицо видно
+    a.place(T_CHEST + 16, (*DEX, Z), turn=to_beliy1)
+    a.place(T_CHEST + 32, (*DEX, Z), turn=24)
+    a.pose(T_CHEST + 22, "hold", extra={"head": (10, -12, 0)})
+    a.pose(T_CHEST + 30, PRESENT, extra={"head": (14, -4, 0)})
+    a.pose(F1 - 12, PRESENT, extra={"head": (18, 4, 0)})     # на свою грудь
+    a.pose(F1, PRESENT, extra={"head": (20, 4, 0)})
+    a.lids(F1 - 18, 0.0)
+    a.lids(F1 - 10, 0.35)                                # задумался: веки чуть ниже
     a.face(F1 - 14, brows="sad", mouth=0.05)
     a.face(F1 - 2, brows="one_up", mouth=0.12)
     a.life(1, F1, seed=140, amount=0.35)
@@ -301,7 +311,8 @@ def build():
        q1.to_matrix().to_4x4())
     kr(T_TOSS + 1 + n + 4, Matrix.Translation(land) @ q1.to_matrix().to_4x4())
     sc.frame_set(F0)
-    print(f"s1_140: take={T_TAKE} toss={T_TOSS} chest={T_CHEST}")
+    T_E = T_CHEST + 20                                 # склейка на финальный крупный
+    print(f"s1_140: take={T_TAKE} toss={T_TOSS} chest={T_CHEST} E={T_E}")
 
     # --- свет ---
     sc2 = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
@@ -316,7 +327,7 @@ def build():
                radius=1.0)
 
     # --- камеры ---
-    for cam in (camA, camB, camC, camD):
+    for cam in (camA, camB, camC, camD, camE):
         cam.data.clip_end = 2200
     look.camera_move(camA, [
         (F0, (11.6, -24.0, Z + 2.6), (13.8, -31.0, Z + 2.2), 28),
@@ -335,9 +346,15 @@ def build():
         (T_D + 60, (18.4, -28.3, Z + 1.65), (13.6, -28.4, Z + 1.55), 32),
         (T_TAKE, (18.2, -28.0, Z + 1.65), (12.9, -28.2, Z + 1.5), 32),
         (T_CHEST, (17.6, -27.9, Z + 1.65), (13.9, -27.8, Z + 1.55), 36),
-        (F1, (17.4, -27.8, Z + 1.62), (14.0, -27.4, Z + 1.55), 42),
+        (T_E, (17.5, -27.85, Z + 1.64), (13.95, -27.7, Z + 1.55), 38),
     ], ease="EASE_IN_OUT", shake=0.025, seed=34)
-    for fr, cam in ((F0, camA), (T_B, camB), (T_C, camC), (T_D, camD)):
+    # E: финал — лицо 1DEX1 (3/4 с юго-востока, чуть снизу — под чёлку), Белый
+    # уходит на северо-запад за его спиной; медленный наезд
+    look.camera_move(camE, [
+        (T_E, (15.7, -29.5, Z + 1.25), (14.0, -27.35, Z + 1.6), 38),
+        (F1, (15.5, -29.3, Z + 1.25), (14.0, -27.35, Z + 1.62), 46),
+    ], ease="EASE_IN_OUT", shake=0.02, seed=35)
+    for fr, cam in ((F0, camA), (T_B, camB), (T_C, camC), (T_D, camD), (T_E, camE)):
         m = sc.timeline_markers.new(f"cut_{fr}", frame=fr)
         m.camera = cam
     sc.camera = camA

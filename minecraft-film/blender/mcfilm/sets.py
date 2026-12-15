@@ -143,3 +143,48 @@ def rack_swords(Z, n=3):
         sw.matrix_world = rack_sword_matrix(sw, Z, x)
         out.append(sw)
     return out
+
+
+# --- кухня (castle.kitchen_interior): x 24..38, y 8..20, пол = Z ---
+KITCHEN_WINDOW = (33, 36)          # проём окна раздачи по x (южная стена y = 8)
+KITCHEN_SILL_Z = 1.0               # верх подоконника над Z
+KITCHEN_HOOKS = ((26, 15), (27, 16), (36, 12))   # крюки с окороками (цепь z0+5)
+
+
+def _lay(ob, x, y, z, yaw=0.0, px=None):
+    """Предмет лежит плашмя (спрайт в плоскости XY), центр в (x, y), низ на z."""
+    import math
+    t = 0.75 * (px or items.ITEM_PX)
+    ob.location = (x, y, z + t)
+    ob.rotation_euler = (0.0, 0.0, math.radians(yaw))
+    return ob
+
+
+def kitchen_props(Z, seed=5):
+    """Еда на столах и окорока на крюках. Возвращает {"hams": [...], "food": [...]}."""
+    import math
+    from . import blocks
+    rng = random.Random(seed)
+    food = []
+    table_z = Z + 1.0                                   # стол — верхние полублоки
+    for name, (x, y), yaw in (("bread", (29.4, 14.55), 20), ("apple", (29.85, 14.3), -10),
+                              ("apple", (30.05, 14.65), 35), ("cooked_chicken", (30.6, 14.45), 75),
+                              ("carrot", (30.85, 14.15), -40)):
+        food.append(_lay(items.build(name, grip=(8, 8), obj_name=f"K_{name}"), x, y, table_z, yaw))
+    # торт — на восточном краю стола: в крупном плане Шефа (из окна) он не «сидит» на плече
+    cake = blocks.prop("K_cake", "cake", (1, 1, 0), (15, 15, 8))
+    cake.location = (31.55, 14.55, table_z + 0.25)
+    cake.rotation_euler = (0, 0, math.radians(8))
+    food.append(cake)
+    for name, (x, y), yaw in (("cooked_beef", (33.45, 19.5), 15), ("potato", (34.2, 19.35), 60),
+                              ("potato", (34.45, 19.6), -20), ("carrot", (35.3, 19.45), 100),
+                              ("bowl", (35.7, 19.6), 0)):
+        food.append(_lay(items.build(name, grip=(8, 8), obj_name=f"K_{name}"), x, y, table_z, yaw))
+    hams = []
+    for i, (x, y) in enumerate(KITCHEN_HOOKS):
+        h = items.build("cooked_porkchop", grip=(8, 3), px=items.ITEM_PX * 1.25,
+                        obj_name=f"K_ham_{i}")
+        h.location = (x + 0.5, y + 0.5, Z + 5.02)
+        h.rotation_euler = (math.radians(90), 0, math.radians(rng.uniform(0, 180)))
+        hams.append(h)
+    return {"hams": hams, "food": food}

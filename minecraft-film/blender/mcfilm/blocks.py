@@ -88,6 +88,13 @@ _cube("crafting_table", top="crafting_table_top", bottom="oak_planks",
 _cube("furnace", top="furnace_top", side="furnace_side", front="furnace_front")
 _cube("furnace_on", top="furnace_top", side="furnace_side", front="furnace_front_on")
 _cube("bookshelf", top="oak_planks", side="bookshelf")
+_cube("smoker_on", top="smoker_top", bottom="smoker_bottom", side="smoker_side",
+      front="smoker_front_on")
+_cube("pumpkin", top="pumpkin_top", side="pumpkin_side")
+_cube("melon", top="melon_top", side="melon_side")
+# только для prop(): торт, створка двери (своя развёртка через faces)
+_cube("cake", top="cake_top", bottom="cake_bottom", side="cake_side")
+_cube("spruce_door", "spruce_door_bottom", alpha="CLIP", solid=False)
 _cube("tnt", top="tnt_top", bottom="tnt_bottom", side="tnt_side")
 _cube("oak_leaves", "oak_leaves", alpha="CLIP", tint=FOLIAGE)
 _cube("dark_oak_leaves", "dark_oak_leaves", alpha="CLIP", tint=FOLIAGE)

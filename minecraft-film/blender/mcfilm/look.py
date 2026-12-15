@@ -186,10 +186,13 @@ def sun(preset="golden", name="Sun", scene=None, power=None, elev=None, azim=Non
     return ob
 
 
-def point(name, loc, color=(1.0, 0.7, 0.4), power=60.0, radius=0.2, scene=None):
+def point(name, loc, color=(1.0, 0.7, 0.4), power=60.0, radius=0.2, scene=None, volume=0.0):
+    """Точечный свет (очаг, подсветка). volume — вклад в объёмы (дымку, пыль):
+    по умолчанию 0 — иначе в дымке долины вокруг ламп в помещении пятна-«снежинки»."""
     s = scene or bpy.context.scene
     ld = bpy.data.lights.new(name, "POINT")
     ld.energy, ld.color, ld.shadow_soft_size = power, color, radius
+    ld.volume_factor = volume
     ob = bpy.data.objects.new(name, ld)
     ob.location = loc
     s.collection.objects.link(ob)
@@ -212,11 +215,13 @@ def spot(name, loc, target, color=(1.0, 0.82, 0.6), power=800.0, angle=12.0, ble
 
 
 def area(name, loc, target, size=2.0, power=300.0, color=(1.0, 0.85, 0.65), shadow=True,
-         scene=None):
-    """Мягкий прямоугольный свет: отражение от освещённой стены/двора, окно."""
+         scene=None, volume=0.0):
+    """Мягкий прямоугольный свет: отражение от освещённой стены/двора, окно.
+    volume — вклад в объёмы (см. point): заполняющий свет дымку не подсвечивает."""
     s = scene or bpy.context.scene
     ld = bpy.data.lights.new(name, "AREA")
     ld.energy, ld.color, ld.size = power, color, size
+    ld.volume_factor = volume
     ld.use_shadow = shadow
     ob = bpy.data.objects.new(name, ld)
     ob.location = loc
