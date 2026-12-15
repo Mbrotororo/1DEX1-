@@ -157,6 +157,27 @@ def build():
         cloth.cape_swing(cape, t_go + 6, 0)
         cloth.cape_swing(cape, t_go + 18, 18)
         cloth.cape_swing(cape, F1, 16)
+    # строй расступается: Командор уходит на север между K1 и K2, а места на него
+    # с руками там нет (руки и меч K1 прошли бы сквозь его руку) — когда он
+    # подходит, оба делают шаг в сторону и снова встают лицом к трибуне
+    sc = bpy.context.scene
+    keep = sc.frame_current
+    t_near = fgo
+    for fr in range(t_go + 8, fgo + 1):
+        sc.frame_set(fr)
+        if c.rig.matrix_world.translation.y > sets.LINE_Y - 1.7:
+            t_near = fr
+            break
+    sc.frame_set(keep)
+    sword_arm = {"arm_up.R": (-18, 0, -3), "arm_lo.R": (-14, 0, 0)}
+    for i, dx in ((1, -0.4), (2, 0.4)):
+        k = knights[i]
+        x0 = sets.LINE_X[i]
+        e = k.walk(t_near - 16, [(x0, sets.LINE_Y, Z), (x0 + dx, sets.LINE_Y, Z)], speed=0.9,
+                   hold_item=True, override=sword_arm)
+        back = k._turn + ((180.0 - k._turn + 180.0) % 360.0 - 180.0)   # к трибуне коротким путём
+        k.place(e + 7, turn=back)
+        k.pose(e + 2, "hold", extra={"chest": (-3, 0, 0), "head": (-4, 0, 0)})
     a.pose(t_go + 10, right, extra={"head": (-2, 30, 0)})           # провожает взглядом
     a.pose(F1, right, extra={"head": (6, 34, 0)})
 
