@@ -64,15 +64,25 @@ def night(F0, F1, *, moon=True, torches=0.35):
         d = look.sun_vector(MOON_EL, MOON_AZ)
         c = (DEX_X, EDGE_Y, Z + WALK)
         loc = (c[0] + d[0] * 600, c[1] + d[1] * 600, c[2] + d[2] * 600)
-        m = props3d.moon("BloodMoon", loc, size=80.0, face=c)
+        m = props3d.moon("BloodMoon", loc, size=230.0, face=c)
         m.active_material.node_tree.nodes["Tint"].inputs["B"].default_value = props3d.MOON_RED
         out["moon"] = m
+    # ночные облака — тёмные, чуть подсвечены луной (днём они светятся сами)
+    cl = bpy.data.materials.get("MC_Clouds")
+    if cl is not None:
+        b = cl.node_tree.nodes.get("Principled BSDF")
+        b.inputs["Base Color"].default_value = (0.32, 0.3, 0.34, 1)
+        b.inputs["Emission Color"].default_value = (0.5, 0.18, 0.2, 1)
+        b.inputs["Emission Strength"].default_value = 0.035
+    seat = Vector((DEX_X + 0.8, EDGE_Y, Z + WALK))
     for ob in bpy.data.objects:
         if ob.type == "LIGHT":
             if ob.data.type in ("SUN", "AREA"):
                 ob.data.volume_factor = 0.0
             elif ob.name.startswith("Castle_L"):
-                ob.data.energy *= torches
+                # фонари у места, где сидят герои, горят в полную силу — свет на лица
+                near = (ob.location - seat).length < 9.0
+                ob.data.energy *= 1.4 if near else torches
                 ob.data.volume_factor = 0.0
     look.compositor(grade="night", bloom=0.6, vignette=0.42, threshold=0.8)
     sc.view_settings.exposure = 1.1
@@ -120,7 +130,7 @@ def white(Z, *, name="Beliy", bow_on_wall=True):
     a = anim.Anim(ch)
     a.ch = ch
     if bow_on_wall:
-        bow = items.build("bow", obj_name="Beliy_bow")
+        bow = items.build("beliy_bow", obj_name="Beliy_bow")
         lie(bow, (WHITE_X + 0.75, -33.75, Z + WALK), yaw=80)
         a.bow = bow
     return a

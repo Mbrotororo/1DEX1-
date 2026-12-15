@@ -106,12 +106,14 @@ def build():
     side = Vector((-d.y, d.x, 0))
     tx2, ty2 = t_gh[0], t_gh[1]
     tz2 = S3.ground_z(tx2, ty2)
-    c2 = Vector((tx2, ty2, 0)) + d * 3.2 + side * 3.0
+    # дальше в сторону: Призрак идёт от дерева к огню мимо камеры —
+    # при 3 м сбоку он проходил в метре от объектива и закрывал кадр
+    c2 = Vector((tx2, ty2, 0)) + d * 2.4 + side * 4.4
     S3.camera_move(cam2, [
         (T_CUT, (c2.x, c2.y, tz2 + 1.5), (tx2, ty2, tz2 + 1.2), 28),
         (T_GH + 50, (c2.x, c2.y, tz2 + 1.4), (front.x, front.y, tz2 + 1.2), 28),
-        (T_GH_FREEZE, (c2.x + d.x * 0.8, c2.y + d.y * 0.8, tz2 + 1.5), (gx, gy, gz + 1.4), 32),
-        (F1, (c2.x + d.x * 0.8, c2.y + d.y * 0.8, tz2 + 1.5), (gx, gy, gz + 1.4), 32),
+        (T_GH_FREEZE, (c2.x + d.x * 0.3, c2.y + d.y * 0.3, tz2 + 1.55), (gx, gy, gz + 1.4), 30),
+        (F1, (c2.x + d.x * 0.3, c2.y + d.y * 0.3, tz2 + 1.55), (gx, gy, gz + 1.4), 30),
     ], ease="EASE_IN_OUT", shake=0.01, seed=61)
     S3.cuts([(F0, cam1), (T_CUT, cam2)])
     S3.freeze_tint(T_SH_FREEZE, V.COLOR["shadow"])
