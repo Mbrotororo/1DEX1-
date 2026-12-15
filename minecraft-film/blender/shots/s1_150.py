@@ -273,7 +273,9 @@ def build():
     bpy.context.view_layer.update()          # иначе matrix_world ещё единичная
     m_sill = pie.matrix_world.copy()
     kp = _Keyer(pie)
-    _vis(pie_c, [(F0, T_PUT + 3)])
+    # пирог выходит из кулака Шефа и входит в кулак 1DEX1: эти кулаки ему не помеха
+    pie["grip_skip"] = ["Chef_RIG:arm_lo.L", "1DEX1_RIG:arm_lo.R"]
+    _vis(pie_c, [(F0, T_PUT)])           # на T_PUT пирог на окне стоит там же, где был в руке
     _vis(pie, [(T_PUT, T_GRAB + 3)])
     _vis(pie_h, [(T_GRAB + 3, T_BITE)])
     _vis(pie_hb, [(T_BITE, F1 + 1)])
