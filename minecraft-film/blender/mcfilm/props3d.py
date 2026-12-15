@@ -53,28 +53,40 @@ def _uv_box(a, b):
 
 
 def _egg_material():
-    """Чёрное яйцо: фиолетовые крапинки слабо светятся (сила — ключами)."""
+    """Яйцо как в игре: ванильная текстура dragon_egg.png — почти чёрное, с
+    тёмно-фиолетовыми крапинками, матовое (без бликов). Крапинки чуть
+    светятся своим же фиолетовым; сила свечения — ключами (стук сердца)."""
     name = "dragon_egg_glow"
     mat = bpy.data.materials.get(name)
     if mat:
         return mat
     img = tex.image(paths.BLOCKS + "/dragon_egg.png")
-    mat = tex.material(name, img, roughness=0.45, specular=0.35, emission=2.2)
+    mat = tex.material(name, img, roughness=0.85, specular=0.12, emission=2.2)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     timg = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
-    # свечение только у фиолетовых пикселей: (синий − зелёный) × 4
+    # цвет: текстура чуть светлее и сочнее — узор виден даже ночью, как в игре
+    hs = nt.nodes.new("ShaderNodeHueSaturation")
+    hs.inputs["Saturation"].default_value = 1.3
+    hs.inputs["Value"].default_value = 2.2
+    nt.links.new(timg.outputs["Color"], hs.inputs["Color"])
+    for l in list(nt.links):
+        if l.to_socket == bsdf.inputs["Base Color"]:
+            nt.links.remove(l)
+    nt.links.new(hs.outputs["Color"], bsdf.inputs["Base Color"])
+    # маска крапинок: фиолетовые пиксели (синий заметно больше зелёного)
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     sub = nt.nodes.new("ShaderNodeMath")
     sub.operation = "SUBTRACT"
     mul = nt.nodes.new("ShaderNodeMath")
     mul.operation = "MULTIPLY"
-    mul.inputs[1].default_value = 4.0
+    mul.inputs[1].default_value = 60.0
     mul.use_clamp = True
     mix = nt.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     mix.inputs["A"].default_value = (0, 0, 0, 1)
-    mix.inputs["B"].default_value = (0.62, 0.22, 1.0, 1)
+    # тот же фиолетовый, что в текстуре (45, 1, 51), только ярче — без белёсого
+    mix.inputs["B"].default_value = (0.10, 0.0, 0.14, 1)
     nt.links.new(timg.outputs["Color"], sep.inputs["Color"])
     nt.links.new(sep.outputs["Blue"], sub.inputs[0])
     nt.links.new(sep.outputs["Green"], sub.inputs[1])

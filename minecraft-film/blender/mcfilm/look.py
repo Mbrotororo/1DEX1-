@@ -261,6 +261,9 @@ def dust(name, lo, hi, density=0.03, color=(1.0, 0.95, 0.85), anisotropy=0.4, sc
     return ob
 
 
+# общий плюс к насыщенности во всех сценах (просьба 1DEX1: цвета ярче)
+SAT_BOOST = 1.2
+
 GRADES = {
     # тени (lift)          света (gain)          насыщенность
     "warm":    ((0.96, 0.98, 1.05), (1.07, 1.00, 0.92), 1.28),
@@ -292,6 +295,7 @@ def compositor(scene=None, grade="warm", bloom=0.55, vignette=0.38, threshold=0.
     lift, gain, sat = GRADES[grade]
     if saturation is not None:
         sat = saturation
+    sat *= SAT_BOOST
 
     if bloom > 0:
         g = n.new("CompositorNodeGlare")
