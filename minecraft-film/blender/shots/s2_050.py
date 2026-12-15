@@ -59,9 +59,15 @@ def build():
                               R + 11 / 16 * props3d.LANTERN_SCALE), until=T_UP)
     k.pose(T_UP + 14, {**ARM, "head": (4, -20, 0)}, easing="EASE_IN_OUT")   # встала
     k.place(T_UP + 4, (*S2.KEEPER_AT, R), turn=180)
-    # по полублокам кольца на запад, шаг вниз на пол, к западной стене
-    path = [(*S2.KEEPER_AT, R), (-0.55, 21.2, R), (-1.2, 21.3, G), (*AT_MURAL, G)]
-    f = k.walk(T_UP + 14, path, speed=1.35, ease=0.3, turn_rate=300, override=ARM)
+    # по полублокам кольца на запад до края (x −1), шажок-прыжок вниз на пол,
+    # к западной стене. Не идти вниз по наклонной: walk опускает тело, пока
+    # задняя нога ещё над полублоком, — и она уходит в него на 20 см
+    path = [(*S2.KEEPER_AT, R), (-0.85, 21.25, R)]
+    f = k.walk(T_UP + 12, path, speed=1.6, ease=0.25, turn_rate=300, override=ARM)
+    f = k.hop_down(f, dist=0.9, dz=-(R - G), height=0.18, n_air=10, override=ARM)
+    T_HOP = f
+    f = k.walk(f, [k._loc, (*AT_MURAL, G)], speed=1.6, ease=0.25, turn_rate=300,
+               override=ARM)
     west = _near(k._turn, WEST)
     k.place(f + 5, turn=west + 16)
     # фонарь вверх к росписи и медленно слева направо (для неё: юг → север)
@@ -136,5 +142,5 @@ def build():
         (F1, (-1.05, 24.7, G + 1.35), (D[0], D[1], G + 1.62), 50),
     ], ease="EASE_IN_OUT", shake=0.008, seed=155)
     S2.cuts(cuts)
-    print(f"s2_050: up={T_UP} walk_end={f} lift={T_LIFT} win={T_D + 10} turn_win={to_win:.0f}")
+    print(f"s2_050: up={T_UP} hop_end={T_HOP} walk_end={f} lift={T_LIFT} win={T_D + 10} turn_win={to_win:.0f}")
     return dict(frames=(F0, F1))
