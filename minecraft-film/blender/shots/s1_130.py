@@ -69,14 +69,19 @@ CHOP_FOLLOW = dict(CHOP_HIT, **{"chest": (26, 0, 0), "head": (10, 0, 0),
                                 "arm_up.R": (-66, 0, 15), "arm_lo.R": (-18, 0, 0),
                                 "arm_up.L": (-44, 0, -13), "arm_lo.L": (-12, 0, 0),
                                 "drop": 1.5})
-# тянется правой рукой вбок-вперёд к рукояти, топор вверх на бегу
-REACH = {"arm_up.R": (-36, 0, -71), "arm_lo.R": (-10, 0, 0)}
+# тянется правой рукой вбок к рукояти — рука выше верха пня (Z+1), кулак у
+# рукояти (подобрано перебором, dbg p130c); рывок — вверх-вперёд, не вниз сквозь пень
+REACH = {"arm_up.R": (-30, 0, -85), "arm_lo.R": (0, 0, 0)}
+# рывок шире наружу (z −55): иначе топор на кадре рывка в 4 см от головы
+PULL = {"arm_up.R": (-100, 0, -55), "arm_lo.R": (-50, 0, 0)}
 RUN_AXE = {"arm_up.R": (-36, 0, -12), "arm_lo.R": (-62, 0, 0)}
 SKID = {"chest": (-14, 10, 0), "head": (6, -10, 0),
         "arm_up.R": (-60, 0, -40), "arm_lo.R": (-40, 0, 0),
         "arm_up.L": (-50, 0, 55), "arm_lo.L": (-20, 0, 0),
         "leg_up.R": (-42, 0, -6), "leg_lo.R": (24, 0, 0),
-        "leg_up.L": (18, 0, 8), "leg_lo.L": (46, 0, 0), "drop": 3.0}
+        "leg_up.L": (18, 0, 8), "leg_lo.L": (46, 0, 0), "drop": 1.2}
+# drop юза — сколько реально короче опорная (правая) нога: при 3 px
+# ground_contact считал позу «задуманно ниже» и прижимал стопы не до конца
 # финал: топор поднят у плеча, лезвием вверх — видно спереди
 SHOW = {"arm_up.R": (-14, 0, -16), "arm_lo.R": (-92, 0, 0),
         "arm_up.L": (2, 0, 5), "arm_lo.L": (-10, 0, 0),
@@ -299,9 +304,11 @@ def build():
                    for b in keys_r}
         elif fr <= t_g + 1:
             tgt = REACH
+        elif fr == t_g + 2:
+            tgt = PULL
         elif fr <= t_g + 6:
-            u = (fr - (t_g + 1)) / 5
-            tgt = {b: tuple(REACH[b][i] + (RUN_AXE[b][i] - REACH[b][i]) * u for i in range(3))
+            u = (fr - (t_g + 2)) / 4
+            tgt = {b: tuple(PULL[b][i] + (RUN_AXE[b][i] - PULL[b][i]) * u for i in range(3))
                    for b in keys_r}
         else:
             tgt = RUN_AXE
@@ -325,7 +332,7 @@ def build():
     a.tilt(f_sk, x=0)
     a.tilt(f_sk + 5, x=-6)
     a.tilt(f_end + 2, x=0)
-    a.pose(f_end + 2, SKID, extra={"drop": 0.6})
+    a.pose(f_end + 2, SKID, extra={"drop": 0.4})
     a.pose(f_end + 9, "crouch", extra={k: v for k, v in SHOW.items()
                                         if k.startswith("arm")})
     a.pose(f_end + 17, SHOW)

@@ -23,6 +23,7 @@
 модификаторами F-кривых поверх ключей и не мешает позам.
 """
 
+import bisect
 import math
 import random
 
@@ -31,6 +32,10 @@ import bpy
 from .character import PX
 
 FPS = 24
+# лёжа на спине: голова-куб (8 px) толще тела (4 px), поэтому плечи
+# приподняты — тело под 84°, а не 90°, иначе затылок в земле
+LIE = -84.0
+_CLIMB_DEBUG = False   # отладка climb
 R = math.radians
 
 BODY = ["cog", "hips", "chest", "head",
@@ -131,14 +136,17 @@ POSES = {
                     "leg_up.R": (16, 0, 0), "leg_lo.R": (10, 0, 0),
                     "leg_up.L": (-30, 0, 0), "leg_lo.L": (28, 0, 0), "drop": -0.1},
     # отброшен ударом: корпус назад, руки вперёд
-    "knocked": {"chest": (-26, 0, 0), "head": (-24, 0, 0),
+    # корпус назад не больше ~16°: сильнее — низ топора за спиной уходит в таз
+    "knocked": {"chest": (-16, 0, 0), "head": (-24, 0, 0),
                 "arm_up.R": (-75, 0, -30), "arm_lo.R": (-20, 0, 0),
                 "arm_up.L": (-75, 0, 30), "arm_lo.L": (-20, 0, 0),
                 "leg_up.R": (-32, 0, 0), "leg_lo.R": (10, 0, 0),
                 "leg_up.L": (-12, 0, 0)},
     # лежит на спине, раскинув руки (с tilt(x=-90))
-    "sprawl": {"head": (-10, 0, 0), "arm_up.R": (-12, 0, -62), "arm_lo.R": (-10, 0, 0),
-               "arm_up.L": (-12, 0, 62), "arm_lo.L": (-10, 0, 0),
+    # лежит на спине (наклон LIE): голова не запрокинута — затылок на земле,
+    # руки чуть назад — лежат на земле, а не висят над ней
+    "sprawl": {"head": (4, 0, 0), "arm_up.R": (6, 0, -62), "arm_lo.R": (-10, 0, 0),
+               "arm_up.L": (6, 0, 62), "arm_lo.L": (-10, 0, 0),
                "leg_up.R": (-6, 0, -10), "leg_up.L": (2, 0, 12)},
     # сидит на земле, упираясь руками сзади
     "sit_ground": {"chest": (-12, 0, 0), "head": (6, 0, 0),
@@ -301,6 +309,11 @@ class Anim:
 
         ground=True: на каждом кадре опустить/поднять центр тела так, чтобы
         нижний угол стоп стоял ровно на высоте place (см. ground_contact)."""
+        # ключи ставятся с FAST — ручки кривых ещё не посчитаны. Сначала
+        # пересчитать, иначе ground_contact видит не те углы ног, что будут
+        # в кадре (до 0,7 px разницы на переходах — стопы в полу)
+        for fc in self._fc.values():
+            fc.update()
         if ground:
             self.ground_contact()
         for fc in self._fc.values():
@@ -379,7 +392,9 @@ class Anim:
         def free(f):
             return any(a <= f <= b for a, b in self._free)
 
-        out = {}
+        # кадры поз (ключи опускания): на них видно, задумана ли поза на опоре
+        keyed = sorted({int(round(kp.co[0])) for kp in cog_y.keyframe_points})
+        out, corr, wraw = {}, {}, {}
         for f in range(f0, f1 + 1):
             total = cog_y.evaluate(f)
             base = keys_only(cog_y, f)
@@ -390,7 +405,9 @@ class Anim:
             ty = val("rotation_euler", 1, f, rig.rotation_euler[1])
             if abs(tx) > R(20) or abs(ty) > R(20):
                 continue
-            if abs(val('pose.bones["cog"].rotation_euler', 0, f)) > R(25):
+            # сальто кончается на 360°: это снова стоя
+            cr = val('pose.bones["cog"].rotation_euler', 0, f)
+            if abs((cr + math.pi) % (2 * math.pi) - math.pi) > R(25):
                 continue
             # прямая кинематика: кость cog без опускания (loc y = 0)
             pm = {}
@@ -412,10 +429,25 @@ class Anim:
             up = (tilt @ Vector((0, 0, 1))).z        # куда двигает cog loc y
             need = (-0.25 * PX - low) / max(up, 0.3)
             diff = abs(need - total) / PX
-            w = 1.0 if diff <= full_px else max(0.0, (none_px - diff) / (none_px - full_px))
+            wraw[f] = 1.0 if diff <= full_px else max(0.0, (none_px - diff) / (none_px - full_px))
+            corr[f] = need - total
+        # Между ключами углы ног и опускание интерполируются по-разному, и
+        # посреди перехода разница «нужно − задано» бывает в 2–4 px, хотя обе
+        # позы стоят на опоре: такой кадр нельзя отпускать — стопы уйдут в пол.
+        # Поэтому доля прижима не меньше той, что даёт линия между позами.
+        for f, c in corr.items():
+            w = wraw[f]
+            i = bisect.bisect_left(keyed, f)
+            kp = keyed[i - 1] if i > 0 else None
+            kn = keyed[i] if i < len(keyed) else None
+            if kn == f:
+                kp = None
+            if kp is not None and kn is not None and kp in wraw and kn in wraw:
+                t = (f - kp) / (kn - kp)
+                w = max(w, wraw[kp] + (wraw[kn] - wraw[kp]) * t)
             if w <= 0:
                 continue
-            out[f] = base + w * (need - total)
+            out[f] = out[f] + w * c
         for f, v in out.items():
             kp = cog_y.keyframe_points.insert(f, v, options={"FAST"})
             kp.interpolation = "LINEAR"
@@ -575,7 +607,9 @@ class Anim:
         if spin:
             path = 'pose.bones["cog"].rotation_euler'
             self.key(path, 0, f_off, 0.0, "BEZIER", "cog", "EASE_IN_OUT")
-            self.key(path, 0, f_off + n_air, R(spin), "BEZIER", "cog")
+            # 360° держим до следующего кадра (CONSTANT): иначе между приземлением
+            # и следующим кадром кость «откручивается» назад — размытие в final
+            self.key(path, 0, f_off + n_air, R(spin), "CONSTANT", "cog")
             self.key(path, 0, f_off + n_air + 1, 0.0, "CONSTANT", "cog")
         f_land = f_off + n_air
         self._free.append((f_off + 1, f_land - 1))
@@ -659,12 +693,12 @@ class Anim:
             t = k / dur
             z = z0 + 0.3 * 4 * t * (1 - t) + 0.12 * t        # подлёт + полтолщины тела
             self.place(frame + k, (x0 - fx * dist * t, y0 - fy * dist * t, z), interp="LINEAR")
-            self.tilt(frame + k, x=-8 * min(1, 4 * t) - 82 * t * t, interp="LINEAR")
+            self.tilt(frame + k, x=-8 * min(1, 4 * t) + (LIE + 8) * t * t, interp="LINEAR")
         f = frame + dur
         self.pose(f, land_pose)
-        self.tilt(f + 3, x=-82)                               # отскок о землю
+        self.tilt(f + 3, x=LIE + 8)                           # отскок о землю
         self.place(f + 3, (x0 - fx * dist, y0 - fy * dist, z0 + 0.16))
-        self.tilt(f + 6, x=-90)
+        self.tilt(f + 6, x=LIE)
         self.place(f + 6, (x0 - fx * dist, y0 - fy * dist, z0 + 0.12))
         self._loc = (x0 - fx * dist, y0 - fy * dist, z0)
         return f + 6
@@ -676,7 +710,7 @@ class Anim:
         self.pose(frame, "knocked", easing="EASE_OUT")
         self.place(frame, (x0, y0, z0))
         self.place(frame + dur, (x0 - fx * dist, y0 - fy * dist, z0), interp="BEZIER")
-        self.pose(frame + dur, "sit_ground", extra={"chest": (-10, 0, 0), "head": (-12, 0, 0)})
+        self.pose(frame + dur, "sit_ground", extra={"chest": (-4, 0, 0), "head": (-12, 0, 0)})
         self.pose(frame + dur + 4, "sit_ground", extra={"chest": (6, 0, 0), "head": (8, 0, 0)})
         self.pose(frame + dur + 8, "sit_ground")
         self._loc = (x0 - fx * dist, y0 - fy * dist, z0)
@@ -692,7 +726,7 @@ class Anim:
         f = frame
         if lying:
             fs = frame + round(dur * 0.4)
-            self.tilt(frame, -90)
+            self.tilt(frame, LIE)
             self.place(frame, (x0, y0, z0 + 0.12))
             self.pose(frame, "sprawl")
             # садится: таз неподвижен, значит «ноги» корня уходят назад на длину ноги
@@ -835,6 +869,191 @@ class Anim:
         self._turn = turn
         self._loc = pts[-1]
         return frame + n
+
+    def climb(self, f0, f1, treads, *, first="R", ahead=0.30, behind=0.0, lift=0.06,
+              lean=16.0, blend=3, start=None, back=0.05):
+        """Бег по ступеням: стопы встают НА ступени, а не в них.
+
+        Корень (place) уже двигает walk; здесь на кадрах f0..f1 поверх него
+        ставятся ноги и высота таза. treads — точки опоры [(x, y, z верха), ...]
+        по порядку подъёма, ноги чередуются (first — первая). start — где обе
+        стопы стоят на f0 (по умолчанию — на treads[0], тогда он не шаг).
+
+        Опорная стопа стоит на своей ступени (на back м ближе к задней
+        кромке), пока корень от неё по ходу в пределах [-ahead, +behind] м;
+        переносимой намечен путь над профилем ступеней (Solid) с запасом lift.
+        Высоту таза и углы ног подбирает climbsolve: коробки бедра и голени не
+        входят в ступени, опорная стопа стоит на своей. Корпус наклоняется
+        вперёд на lean°.
+        Ступень Minecraft (0,5 м) — 70% длины ноги: шагать можно только на
+        каждую полуступень, а переносимая стопа сначала идёт вверх, потом
+        вперёд над носиком (иначе носик выше таза) — колени высоко.
+        Ноги-коробки: нижний угол стопы ниже кости на 2 px·|sin наклона голени|.
+        На кадрах f0+blend..f1-blend ground_contact ноги не трогает (free)."""
+        from mathutils import Vector
+        from .solid import Solid
+        solid = Solid()
+        L = 6 * PX
+        reach = 2 * L * 0.985
+        fc_loc = [self.fcurve("location", i) for i in range(3)]
+        fc_turn = self.fcurve("rotation_euler", 2)
+        frames = list(range(f0, f1 + 1))
+        P = {f: Vector([fc.evaluate(f) for fc in fc_loc]) for f in frames}
+        TH = {f: fc_turn.evaluate(f) for f in frames}
+        start = Vector(start) if start is not None else Vector(treads[0])
+        steps = [Vector(t) for t in treads]
+        if (steps[0] - start).length < 1e-6:
+            steps = steps[1:]
+        d = Vector((steps[-1].x - start.x, steps[-1].y - start.y, 0.0))
+        dirv = d.normalized()
+
+        def along(v):
+            return (v.x - start.x) * dirv.x + (v.y - start.y) * dirv.y
+
+        S = {f: along(P[f]) for f in frames}
+        # стопа — у задней кромки ступени: колену до следующей больше места
+        bk = Vector((dirv.x, dirv.y, 0.0)) * back
+        sup = [(0.0, start.z)] + [(along(t), t.z) for t in steps]
+
+        def z_sup(s):
+            if s <= sup[0][0]:
+                return sup[0][1]
+            for (sa, za), (sb, zb) in zip(sup, sup[1:]):
+                if s <= sb:
+                    return za + (zb - za) * (s - sa) / max(sb - sa, 1e-6)
+            return sup[-1][1]
+
+        slope = max(0.0, (sup[-1][1] - sup[0][1]) / max(sup[-1][0] - sup[0][0], 1e-6))
+        hip_h = math.sqrt(reach ** 2 - behind ** 2) - slope * behind - 0.02
+
+        def first_frame(cond, default):
+            for f in frames:
+                if cond(f):
+                    return f
+            return default
+
+        # опоры каждой ноги: (стопа, кадр постановки, кадр отрыва)
+        other = "L" if first == "R" else "R"
+        cont = {first: [], other: []}
+        lift0 = first_frame(lambda f: S[f] >= behind * 0.5 + 0.02, f0)
+        cont[first].append((start - bk, f0, lift0))
+        cont[other].append((start - bk, f0, lift0 + 1))
+        for j, t in enumerate(steps):
+            side = first if j % 2 == 0 else other
+            st = along(t)
+            fl = first_frame(lambda f: S[f] >= st - ahead, f1)
+            fo = first_frame(lambda f: S[f] >= st + behind, f1 + 1)
+            cont[side].append((t - bk, fl, max(fo, fl + 1)))
+
+        def prof(x, y, ztop):
+            z = solid.surface_below(x, y, ztop + 0.6, max_drop=3.0)
+            return -1e9 if z is None else z
+
+        def foot_target(side, f):
+            cs = cont[side]
+            for i, (t, fl, fo) in enumerate(cs):
+                if fl <= f < fo:
+                    return t.copy(), True
+                nxt = cs[i + 1] if i + 1 < len(cs) else None
+                if nxt is not None and fo <= f < nxt[1]:
+                    tb, fb = nxt[0], nxt[1]
+                    u = (f - fo) / max(fb - fo, 1)
+                    # сначала вверх, вперёд — с задержкой: носик впереди выше таза
+                    ux = min(1.0, max(0.0, (u - 0.2) / 0.8))
+                    ux = ux * ux * (3 - 2 * ux)
+                    uz = min(1.0, u / 0.6)
+                    uz = uz * uz * (3 - 2 * uz)
+                    p = t.lerp(tb, ux)
+                    zl = t.z + (tb.z - t.z) * uz
+                    fw = Vector((math.sin(TH[f]), -math.cos(TH[f]), 0.0))
+                    ks = (-0.13, 0.0, 0.13, 0.22) if u < 0.75 else (-0.13, 0.0, 0.13)
+                    floor = max(prof(*(p + fw * k).xy, max(zl, t.z) + 0.6) for k in ks)
+                    fade = min(1.0, (1.0 - u) / 0.25)
+                    p.z = max(zl + lift * fade, floor + lift * fade)
+                    return p, False
+            t, fl, fo = cs[-1]
+            return None, False           # после последней опоры — нога как у walk
+
+        # поиск позы по кадрам (climbsolve): таз и углы ног без проникновений
+        import numpy as np
+        from . import climbsolve
+        s0, ds = -0.9, 0.02
+        sg = np.arange(s0, 0.9 + 1e-9, ds)
+        hz_nom = np.array([z_sup(S[f]) + hip_h for f in frames])
+        legs = {}
+        for sd in ("R", "L"):
+            kind = np.zeros(len(frames), int)
+            tgt = np.zeros((len(frames), 2))
+            pf = np.full((len(frames), len(sg)), -1e3)
+            fixed = np.zeros((len(frames), 2))
+            for i, f in enumerate(frames):
+                th = TH[f]
+                fw = Vector((math.sin(th), -math.cos(th), 0.0))
+                rv = Vector((-math.cos(th), -math.sin(th), 0.0))
+                hp = P[f] + rv * (1.9 * PX if sd == "R" else -1.9 * PX)
+                t, stance = foot_target(sd, f)
+                if t is not None:
+                    kind[i] = 1 if stance else 2
+                    tgt[i] = ((t - hp).dot(fw), t.z)
+                else:                    # нога ходьбы: таз — и над ней
+                    kind[i] = 3
+                    fixed[i] = (-self.fcurve(f'pose.bones["leg_up.{sd}"].rotation_euler', 0,
+                                             f"leg_up.{sd}").evaluate(f),
+                                self.fcurve(f'pose.bones["leg_lo.{sd}"].rotation_euler', 0,
+                                            f"leg_lo.{sd}").evaluate(f))
+                ztop = hz_nom[i] + 0.35
+                for j, sv in enumerate(sg):
+                    best = -1e3
+                    for lat in (-0.1, 0.0, 0.1):
+                        q = hp + fw * float(sv) + rv * lat
+                        z = solid.surface_below(q.x, q.y, ztop, max_drop=2.5)
+                        if z is not None and z > best:
+                            best = z
+                    pf[i, j] = best
+            legs[sd] = dict(kind=kind, tgt=tgt, prof=pf, fixed=fixed)
+        hz, sol = climbsolve.solve(hz_nom, legs, s0, ds)
+        pen = climbsolve.evaluate(hz, sol, legs, s0, ds)
+        out = {}
+        for i, f in enumerate(frames):
+            ang = {}
+            for sd in ("R", "L"):
+                A, B = sol[sd]
+                ang[sd] = None if np.isnan(A[i]) else (-math.degrees(A[i]), math.degrees(B[i]))
+            out[f] = (ang, float(hz[i]) - (P[f].z + 12 * PX))
+            if _CLIMB_DEBUG:
+                print(f"CLD {f}: S={S[f]:.2f} hz={hz[i]:.2f} dz={hz[i] - hz_nom[i]:+.2f} "
+                      + " ".join(f"{sd}{'-+sw'[legs[sd]['kind'][i]]}"
+                                 f"{'' if ang[sd] is None else f' up={ang[sd][0]:.0f} lo={ang[sd][1]:.0f}'}"
+                                 f" pen={pen[sd][i] * 100:.1f}" for sd in ("R", "L")), flush=True)
+        sm = [out[f][1] for f in frames]
+        # последний кадр с опорой/переносом: дальше — ходьба и ground_contact
+        busy = [f for i, f in enumerate(frames)
+                if any(legs[sd]["kind"][i] in (1, 2) for sd in ("R", "L"))]
+        f_end = min(f1, max(busy) if busy else f1)
+        cp = 'pose.bones["cog"].location'
+        for i, f in enumerate(frames):
+            w = min(1.0, (f - f0) / max(blend, 1), (f_end + blend - f) / max(blend, 1))
+            if w <= 0.0:
+                continue
+            ang, _ = out[f]
+            for sd in ("R", "L"):
+                if ang[sd] is None:
+                    continue
+                for bone, v in ((f"leg_up.{sd}", ang[sd][0]), (f"leg_lo.{sd}", ang[sd][1])):
+                    pth = f'pose.bones["{bone}"].rotation_euler'
+                    old = self.fcurve(pth, 0, bone).evaluate(f)
+                    self.key(pth, 0, f, old + (R(v) - old) * w, "LINEAR", bone)
+                    for ax in (1, 2):
+                        o2 = self.fcurve(pth, ax, bone).evaluate(f)
+                        self.key(pth, ax, f, o2 * (1 - w), "LINEAR", bone)
+            oc = self.fcurve(cp, 1, "cog").evaluate(f)
+            self.key(cp, 1, f, oc + (sm[i] - oc) * w, "LINEAR", "cog")
+            chp = 'pose.bones["chest"].rotation_euler'
+            och = self.fcurve(chp, 0, "chest").evaluate(f)
+            self.key(chp, 0, f, och + R(lean) * w, "LINEAR", "chest")
+        if f_end > f0 + blend:
+            self.free(f0 + blend, f_end)
+        return cont
 
     # ---- жизнь ---------------------------------------------------------------
 

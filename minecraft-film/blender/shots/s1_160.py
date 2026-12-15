@@ -30,6 +30,7 @@ T_B, T_C, T_D = 40, 60, 138           # монтаж
 
 DEX0 = (30.6, 6.45)                    # бежит от окна (конец s1_150)
 CART_X = 25.5
+HOP_Y = 5.9                            # откуда прыгает на кузов (колесо — y 4..5)
 HORSE = (19.5, -8.75)
 SLIDE_X = 19.44
 CHEF0 = (30.6, 13.3)                   # у стола (конец s1_150)
@@ -67,7 +68,7 @@ def _arc(a, f0, n, p0, p1, height, *, spin=0.0, turn=None):
     if spin:
         path = 'pose.bones["cog"].rotation_euler'
         a.key(path, 0, f0, 0.0, "BEZIER", "cog", "EASE_IN_OUT")
-        a.key(path, 0, f0 + n, math.radians(spin), "BEZIER", "cog")
+        a.key(path, 0, f0 + n, math.radians(spin), "CONSTANT", "cog")   # без отката назад
         a.key(path, 0, f0 + n + 1, 0.0, "CONSTANT", "cog")
     a._loc = tuple(p1)
 
@@ -95,14 +96,16 @@ def build():
     west = anim.Anim.heading(-1, 0)
     a.place(F0, (*DEX0, Z), turn=west)
     # бег к телеге (уже на скорости: короткий разгон)
-    f = a.walk(F0, [(*DEX0, Z), (26.5, 6.2, Z), (CART_X, 5.45, Z)], speed=6.4, ease=0.12,
+    f = a.walk(F0, [(*DEX0, Z), (26.5, 6.3, Z), (CART_X, HOP_Y, Z)], speed=6.4, ease=0.12,
                turn_rate=900, override=HOLD_PIE)
     south = _near(a._turn, 0.0)
     a.place(f, turn=south)
     T_HOP = f
     # прыжок на кузов (верх Z+1,5)
     a.pose(T_HOP, _with_pie("crouch"))
-    _arc(a, T_HOP + 2, 8, (CART_X, 5.45, Z), (CART_X, 3.45, Z + 1.5), 0.45, turn=south)
+    # толчок за 0,9 м от колеса (25, 4): ближе — рука с пирогом и колени в колесе;
+    # дуга круче, чтобы колени прошли над его верхом (Z+1)
+    _arc(a, T_HOP + 2, 8, (CART_X, HOP_Y, Z), (CART_X, 3.45, Z + 1.5), 0.7, turn=south)
     a.pose(T_HOP + 6, _with_pie("tuck"))
     a.pose(T_HOP + 10, _with_pie("crouch"))
     # с кузова — сальто вперёд, приземление за колесом

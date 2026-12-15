@@ -40,9 +40,11 @@ PIE_GRIP = (8, 14)
 PIE_CENTER_UP = 4.5            # px: центр пирога выше точки хвата (по картинке)
 
 # Шеф ставит пирог левой рукой (в правой — окорок)
-PUT = {"arm_up.L": (-70, 0, 10), "arm_lo.L": (-22, 0, 0), "chest": (22, 0, 0),
+PUT = {"arm_up.L": (-78, 0, 10), "arm_lo.L": (-30, 0, 0), "chest": (20, 0, 0),
        "head": (16, 0, 0), "arm_up.R": (-10, 0, -6), "arm_lo.R": (-30, 0, 0)}
-CARRY = {"arm_up.L": (-40, 0, 8), "arm_lo.L": (-50, 0, 0),
+# рука с пирогом выше подоконника (верх Z+1): кулак — 4 px высотой, иначе
+# его низ уходит в доски, пока Шеф несёт и ставит пирог (dbg p150c/p150d)
+CARRY = {"arm_up.L": (-50, 0, 8), "arm_lo.L": (-56, 0, 0),
          "arm_up.R": (-10, 0, -6), "arm_lo.R": (-30, 0, 0)}
 SNIFF = {"head": (-16, 0, 0), "chest": (-6, 0, 0),
          "arm_up.R": (-10, 0, -6), "arm_lo.R": (-30, 0, 0)}
@@ -132,7 +134,11 @@ def build():
     c.face(F0, brows=0, mouth=0.1)
     T_PUT = 14
     c.pose(T_PUT, PUT, easing="EASE_IN_OUT")
-    c.pose(T_PUT + 6, PUT, extra={"arm_up.L": (6, 0, 0)})          # extra прибавляется к позе
+    # отпустил: кисть вверх и к себе, потом рука вниз — мимо подоконника, не сквозь
+    c.pose(T_PUT + 6, dict(PUT, **{"arm_up.L": (-76, 0, 10), "arm_lo.L": (-50, 0, 0),
+                                   "chest": (14, 0, 0)}))
+    c.pose(T_PUT + 10, {"arm_up.L": (-30, 0, 10), "arm_lo.L": (-90, 0, 0), "chest": (2, 0, 0)},
+           reset=False)
     # нюхает пар: голова вверх, глаза закрыты, довольный
     c.pose(T_PUT + 14, SNIFF, easing="EASE_OUT")
     c.lids(T_PUT + 10, 0.0)
@@ -279,7 +285,7 @@ def build():
     _vis(pie, [(T_PUT, T_GRAB + 3)])
     _vis(pie_h, [(T_GRAB + 3, T_BITE)])
     _vis(pie_hb, [(T_BITE, F1 + 1)])
-    _blend(kp, sc, T_PUT, 3, m_sill, pie_c, to_world=False)   # из руки Шефа на окно
+    _blend(kp, sc, T_PUT, 5, m_sill, pie_c, to_world=False)   # из руки Шефа на окно (толкнул)
     kp(T_GRAB - 1, m_sill)
     _blend(kp, sc, T_GRAB, 3, m_sill, pie_h)                   # с окна в руку 1DEX1
     sc.frame_set(F0)
