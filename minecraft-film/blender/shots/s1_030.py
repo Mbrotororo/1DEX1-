@@ -40,11 +40,13 @@ def build():
     c.pose(1, "idle")
     c.place(38, (34.5, 9.75, Z))
     c.place(46, (34.5, 9.35, Z))                    # подходит к окну
+    # левая рука — на подоконнике (доски, верх z = Z + 1), не в нём
     lean = {"chest": (24, 0, 0), "head": (-26, 0, 0),
-            "arm_up.L": (-50, 0, 10), "arm_lo.L": (-30, 0, 0)}
+            "arm_up.L": (-62, 0, 10), "arm_lo.L": (-30, 0, 0)}
     shake_up = dict(lean, **{"arm_up.R": (-160, 0, 18), "arm_lo.R": (-30, 0, 0)})
     shake_dn = dict(lean, **{"arm_up.R": (-138, 0, 12), "arm_lo.R": (-65, 0, 0)})
-    c.pose(46, lean)
+    # окорок поднят к груди уже у окна: махать снизу — сквозь подоконник
+    c.pose(46, dict(lean, **{"arm_up.R": (-75, 0, 12), "arm_lo.R": (-70, 0, 0)}))
     c.face(40, brows="angry", mouth=0.2)
     f = 52
     while f < F1:                                    # трясёт окороком
@@ -79,7 +81,8 @@ def build():
         h = mobs.chicken(n, v, location=(x, y, Z), facing=fc)
         peck(h, range(6 + 11 * i, 60 + 7 * i, 17 + 3 * i))
         if n in ("Hen1", "Hen2"):                    # воришка пробегает рядом
-            dx, dy = (-1.6, 2.0) if n == "Hen1" else (2.2, -1.2)
+            # Hen2 — вдоль кузницы (её угловой столб x 32, y -2), а не в него
+            dx, dy = (-1.6, 2.0) if n == "Hen1" else (2.2, 0.6)
             mobs.walk(h, 70 + 4 * i, [(x, y, Z), (x + dx, y + dy, Z)], speed=3.0, flap=True)
         elif n == "Hen4":
             mobs.walk(h, 95, [(x, y, Z), (x - 1.0, y + 1.6, Z)], speed=2.4, flap=True)
