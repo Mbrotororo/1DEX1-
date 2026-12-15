@@ -204,7 +204,9 @@ def _spawn(coll, name, kind, camera, birth, life, tint=(1, 1, 1)):
         c.track_axis, c.up_axis = "TRACK_Z", "UP_Y"
     # вне жизни объект прячем целиком (дешевле для рендера)
     ob.hide_render = True
-    ob.keyframe_insert("hide_render", frame=max(1, int(birth) - 1))
+    # ключ «до рождения» ставим и на отрицательных кадрах: иначе частицы
+    # предпрогона (дым, который уже идёт к началу шота) прятались на кадре 1
+    ob.keyframe_insert("hide_render", frame=int(birth) - 1)
     ob.hide_render = False
     ob.keyframe_insert("hide_render", frame=int(birth))
     ob.hide_render = True

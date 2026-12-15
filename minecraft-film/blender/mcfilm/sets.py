@@ -19,8 +19,13 @@ KNIGHT_SKINS = ["kai", "efe", "noor", "steve", "zuri", "ari", "makena", "sunny"]
 PAIRS = [((-13.0, -13.0), (-10.8, -13.0)), ((-5.5, -20.0), (-5.5, -17.8)),
          ((7.0, -15.5), (9.2, -15.5)), ((14.0, -21.0), (14.0, -18.8))]
 LINE_Y = -14.0
-LINE_X = [-9.0 + 1.6 * i for i in range(8)]          # строй лицом на север
+LINE_X = [-9.0 + 1.6 * i for i in range(8)]          # строй лицом на юг, к Грею
+GREY_SPOT = (-2.0, LINE_Y - 3.4)                     # Грей перед строем (лицом на север)
+DEX_SPOT = (LINE_X[-1] + 1.6, LINE_Y)                # место 1DEX1 — восточный край строя
 STAND = (-9.0, 7.6)                                  # трибуна Командора
+# Солнце над южной стеной: стоит достаточно высоко (elev 36), чтобы тень стены
+# (15 блоков) не доставала до строя. Строй стоит лицом к солнцу — лица освещены.
+YARD_SUN = dict(elev=36, azim=130)
 
 
 def knight(name, skin, armor=IRON, weapon="iron_sword"):
@@ -52,7 +57,7 @@ def spar(a, b, f0, f1, seed):
 
 def training_yard(Z, mode="spar", frames=(1, 240), seed=0):
     """Рыцари на дворе. mode="spar" — фехтуют парами, "line" — стоят в строю
-    (лицом на север, к Грею). Возвращает {"knights": [Anim], "grey": Anim,
+    (лицом на юг, к Грею). Возвращает {"knights": [Anim], "grey": Anim,
     "commander": Anim}; ключи шот добавляет сам, life() уже наложен."""
     f0, f1 = frames
     knights = []
@@ -68,7 +73,7 @@ def training_yard(Z, mode="spar", frames=(1, 240), seed=0):
     else:
         for i, x in enumerate(LINE_X):
             k = anim.Anim(knight(f"K{i}", KNIGHT_SKINS[i]))
-            k.place(f0, (x, LINE_Y, Z), turn=180)
+            k.place(f0, (x, LINE_Y, Z), turn=0)
             k.pose(f0, "hold")
             knights.append(k)
     for i, k in enumerate(knights):

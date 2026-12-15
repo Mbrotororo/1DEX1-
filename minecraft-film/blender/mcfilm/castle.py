@@ -492,8 +492,12 @@ def build_castle(w, z0, rng):
     # деревья во дворе
     for (x, y) in ((-28, -6), (-30, 10), (30, -8), (14, -14), (-16, 12)):
         oak_tree(w, x, y, z0, rng)
-    # фонари вдоль дороги
+    # фонари вдоль дороги (на тренировочном дворе их нет: там строй и бой,
+    # столбы закрывали бы актёров)
+    yx0, yy0, yx1, yy1 = L["yard"]
     for y in range(-30, 14, 7):
+        if yy0 < y < yy1:
+            continue
         for x in (-4, 4):
             w.set((x, y, z0), "cobblestone_slab")
             w.set((x, y, z0 + 1), "spruce_log")

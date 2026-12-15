@@ -36,8 +36,8 @@ def build():
 
     sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
     sc.eevee.volumetric_end = 900
-    look.world("golden", elev=16, azim=130, fog_density=0)
-    look.sun("golden", elev=16, azim=130, power=4.2)
+    look.world("golden", fog_density=0, **sets.YARD_SUN)
+    look.sun("golden", power=4.2, **sets.YARD_SUN)
     look.compositor(grade="warm", bloom=0.5, vignette=0.3)
     cam = look.camera(lens=26, loc=(-16.0, -29.5, Z + 3.6))
     cam.data.clip_end = 2200
