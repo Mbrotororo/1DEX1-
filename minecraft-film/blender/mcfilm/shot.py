@@ -14,6 +14,8 @@ draft   — 1280×720;
 final   — 1920×1080 с размытием движения, для видеокарты.
 """
 
+import os
+
 import bpy
 
 QUALITY = {
@@ -26,7 +28,8 @@ QUALITY = {
                     vol_samples=24, shadow_pool="1024", shadow_scale=0.25),
     "draft": dict(res=(1280, 720), samples=8, motion_blur=False, vol_tile="8", step=1,
                   vol_samples=48, shadow_pool="1024", shadow_scale=0.5),
-    "final": dict(res=(1920, 1080), samples=64, motion_blur=True, vol_tile="4", step=1,
+    # видеокарта: 32 сэмпла + шумодав ≈ 64 без него, но вдвое быстрее
+    "final": dict(res=(1920, 1080), samples=32, motion_blur=True, vol_tile="4", step=1,
                   vol_samples=96, shadow_pool="2048", shadow_scale=1.0, denoise=True),
     # 1080p на процессоре: мало сэмплов, а «песок» в тенях убирает шумодав
     "hd": dict(res=(1920, 1080), samples=6, motion_blur=False, vol_tile="8", step=1,
@@ -85,6 +88,10 @@ def retime(fps, f0, f1, scene=None, base=24):
     s.render.fps, s.render.fps_base = fps, 1.0
     s.render.frame_map_old, s.render.frame_map_new = r.denominator, r.numerator
     import math
+    # склейки камер (маркеры) привязаны к номеру кадра, а не ко времени —
+    # переносим: склейка на старом кадре T → первый новый кадр со временем ≥ T
+    for m in s.timeline_markers:
+        m.frame = math.ceil(m.frame * r)
     k0, k1 = math.ceil(f0 * r), math.floor(f1 * r)
     s.frame_start, s.frame_end = k0, k1
     return k0, k1
@@ -99,7 +106,9 @@ def apply_quality(q, scene=None):
     s.render.use_motion_blur = Q["motion_blur"]
     s.eevee.volumetric_tile_size = Q["vol_tile"]
     s.eevee.volumetric_samples = Q["vol_samples"]
-    s.eevee.shadow_pool_size = Q["shadow_pool"]
+    # не хватает памяти видеокарты на тени («Could not allocate shadow atlas»:
+    # всё в тени) — pc/render_pc.py сам уменьшает через MCFILM_SHADOW_POOL
+    s.eevee.shadow_pool_size = os.environ.get("MCFILM_SHADOW_POOL", Q["shadow_pool"])
     s.eevee.shadow_resolution_scale = Q["shadow_scale"]
     s.frame_step = Q["step"]
     if Q.get("denoise"):

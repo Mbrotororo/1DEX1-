@@ -67,6 +67,12 @@ def main(argv=None):
     here = os.path.dirname(os.path.abspath(__file__))
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", default=os.path.join(here, "..", "music", "tracks"))
+    if argv is None:
+        argv = sys.argv[1:]
+        if "--" in argv:                  # blender --python fetch_music.py -- --out ...
+            argv = argv[argv.index("--") + 1:]
+        elif "bpy" in sys.modules:
+            argv = []
     a = p.parse_args(argv)
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)

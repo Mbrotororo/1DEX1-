@@ -1,10 +1,12 @@
 """Собрать и отрендерить шот.
 
 blender -b --factory-startup -P blender/render_shot.py -- ШОТ [preview|draft|final]
-        [--blend] [--frames 1-48] [--still 30] [--still 10,60,120] [--fps 60]
+        [--blend] [--frames 1-48] [--still 30] [--still 10,60,120] [--fps 60] [--resume]
 
 Кадры: renders/<ШОТ>/<качество>/0001.png …
 --blend  сохранить blend/<ШОТ>.blend (открыть в Blender и поправить руками)
+--fps 60   анимация остаётся 24/с, Blender досчитывает промежуточные кадры → renders/<ШОТ>/<качество>60/
+--resume   продолжить прерванный рендер (готовые кадры пропускаются)
 --still  отрендерить отдельные кадры (через запятую) в renders/<ШОТ>/<качество>_still_<кадр>.png
 """
 
@@ -44,6 +46,7 @@ from mcfilm import grip  # noqa: E402
 grip.settle(info.get("frames", (sc.frame_start, sc.frame_end)))
 f0, f1 = frames or info.get("frames", (sc.frame_start, sc.frame_end))
 sc.frame_start, sc.frame_end = f0, f1
+a0, a1 = f0, f1       # кадры анимации (24/с) — для монтажа
 shot.apply_quality(q)
 fps = int(argv[argv.index("--fps") + 1]) if "--fps" in argv else 24
 if fps != 24:
@@ -69,7 +72,25 @@ if still is not None:
         bpy.ops.render.render(write_still=True)
         print(f"STILL {fr}: {round(time.time() - t, 1)} s")
 else:
+    import json
+    with open(os.path.join(out_dir, "range.json"), "w") as fh:
+        json.dump({"f0": a0, "f1": a1, "fps": fps, "k0": f0, "k1": f1}, fh)
     sc.render.filepath = os.path.join(out_dir, "")
-    sc.render.image_settings.file_format = "PNG"
+    im = sc.render.image_settings
+    if q in ("final", "hd", "hd720"):
+        # JPEG 95: на глаз как PNG, а места в 4–5 раз меньше (60 кадров/с — это много кадров)
+        im.file_format = "JPEG"
+        im.quality = 95
+    else:
+        im.file_format = "PNG"
+    if "--resume" in argv:
+        # продолжить после остановки: готовые кадры не трогать; пустые файлы —
+        # кадры, на которых рендер прервался, их считаем заново
+        for fn in os.listdir(out_dir):
+            fp = os.path.join(out_dir, fn)
+            if fn[:4].isdigit() and os.path.getsize(fp) == 0:
+                os.remove(fp)
+        sc.render.use_overwrite = False
+        sc.render.use_placeholder = True
     bpy.ops.render.render(animation=True)
 print(f"RENDER {name}: {round(time.time() - t, 1)} s")

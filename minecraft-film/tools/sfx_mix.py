@@ -20,11 +20,27 @@ _cache = {}
 
 
 def decode(path):
+    """ogg → float32 (n, 2) @ 48 кГц. Есть ffmpeg — им; нет (Windows, внутри
+    Blender) — встроенным в Blender audaspace, результат тот же."""
     if path not in _cache:
-        raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le",
-                              "-ac", "2", "-ar", str(SR), "-"],
-                             check=True, capture_output=True).stdout
-        _cache[path] = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()
+        import shutil
+        if shutil.which("ffmpeg"):
+            raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le",
+                                  "-ac", "2", "-ar", str(SR), "-"],
+                                 check=True, capture_output=True).stdout
+            x = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()
+        else:
+            import aud
+            snd = aud.Sound(path)
+            if int(snd.specs[0]) != SR:
+                snd = snd.resample(SR, True)
+            x = np.asarray(snd.data(), dtype=np.float32)
+            if x.ndim == 1:
+                x = x[:, None]
+            # моно → стерео как у ffmpeg: в каждый канал с −3 дБ (по нему настроен микс)
+            x = np.repeat(x * np.float32(0.70710677), 2, axis=1) if x.shape[1] == 1 \
+                else x[:, :2].copy()
+        _cache[path] = x
     return _cache[path]
 
 
