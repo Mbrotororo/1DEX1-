@@ -451,6 +451,98 @@ def cuts(pairs):
     S4.cuts(pairs)
 
 
+# --------------------------------------------------------------- лестница на стену
+# Ступени x 12..26 (блок x = 12 + i, низ Z + i), y -33..-31, подъём на восток:
+# западная половина блока — верх Z + b − 11,5, восточная — Z + b − 11.
+def step_top(x):
+    """Верх ступени (над Z) под точкой x."""
+    b = math.floor(x)
+    if b < 12:
+        return 0.0
+    if b > 26:
+        return 15.0
+    return float(b - 11.5 if x - b < 0.5 else b - 11)
+
+
+def on_step(x, y, Z):
+    """Точка ног на ступени: x лучше брать на b + 0,75 (полная ступень)."""
+    return (x, y, Z + step_top(x))
+
+
+def step_down(a, frame, n=1, *, height=0.28, n_air=8, override=None):
+    """Спрыгнуть на n ступеней вниз (на запад) — как в игре: шаг-прыжок.
+    Возвращает кадр, когда снова стоит."""
+    x0, y0, z0 = a._loc
+    a.place(frame, turn=-90.0)
+    a._turn = -90.0
+    return a.hop_down(frame, float(n), -float(n), height=height, n_air=n_air,
+                      override=override)
+
+
+def stair_z(x, Z):
+    """Высота ступней при беге по лестнице: прямая по носикам ступеней."""
+    return Z + min(15.0, max(0.0, x - 11.55))
+
+
+def stair_run_down(a, frame, x0, x1, y, Z, *, speed=4.0, tail=(), first="R", lean=4.0,
+                   start=None):
+    """Бег ВНИЗ по лестнице на запад от x0 до x1 (по y); стопы — на каждую
+    полуступень (climb). start — откуда (где стоит сейчас), tail — точки
+    после лестницы (по двору). Возвращает кадр остановки."""
+    pts = ([tuple(start)] if start else []) + \
+        [(x0, y, stair_z(x0, Z)), (x1, y, stair_z(x1, Z))] + list(tail)
+    f = a.walk(frame, pts, speed=speed, ease=0.2, turn_rate=720)
+    k0 = math.floor((x0 - 12.25) / 0.5)
+    k1 = max(0, math.ceil((x1 - 12.25) / 0.5))
+    treads = [(12.25 + 0.5 * k, y, Z + 0.5 + 0.5 * k) for k in range(k0, k1 - 1, -1)]
+    if not treads:
+        return f
+    fx = a.fcurve("location", 0)
+    f_end = next((fr for fr in range(frame, f + 1) if fx.evaluate(fr) <= x1 + 0.05), f)
+    a.climb(frame, f_end, treads, first=first, ahead=0.40, behind=0.10, lean=lean,
+            start=tuple(start) if start else (x0, y, Z + step_top(x0)))
+    return f
+
+
+def zombie_push(z, f0, f1, *, seed=0, sound_every=3, lean=1.0):
+    """Зомби на ступенях напирает: руки рывками вперёд, корпус качается."""
+    rnd = random.Random(seed)
+    f, k = f0 + rnd.randint(0, 6), 0
+    while f < f1 - 6:
+        reach = {"arm_up.R": (-96 - rnd.uniform(0, 14), 0, 4), "arm_up.L": (-96 - rnd.uniform(0, 14), 0, -4),
+                 "arm_lo.R": (-4, 0, 0), "arm_lo.L": (-4, 0, 0),
+                 "chest": (10 * lean, rnd.uniform(-8, 8), 0), "head": (-6, rnd.uniform(-10, 10), 0)}
+        back = dict(V.ZOMBIE_ARMS, chest=(-2, 0, 0))
+        z.pose(f, back, easing="EASE_IN_OUT")
+        z.pose(f + 5, reach, easing="EASE_OUT")
+        if k % sound_every == 0:
+            sfx.at(f + 4, "mob/zombie/say" + rnd.choice("123"), obj=z.rig, vol=0.45,
+                   pitch=rnd.uniform(0.9, 1.1))
+        f += rnd.randint(11, 16)
+        k += 1
+    z.pose(f1, V.ZOMBIE_ARMS, easing="EASE_IN_OUT")
+
+
+def draw_axe(d, frame, *, settle=14):
+    """1DEX1 выхватывает топор из-за спины: правая рука за плечо (frame),
+    хват — топор со спины исчезает, в руке появляется (frame + 6), рывок
+    вперёд и вниз — «к бою» (frame + settle). Нужен d.axe_back и топор в
+    руке d.axe_hand (items.hold, спрятан до хвата). Возвращает кадр готовности."""
+    reach = {"arm_up.R": (-172, 0, -18), "arm_lo.R": (-70, 0, 0), "head": (-4, 10, 0),
+             "chest": (-4, -10, 0)}
+    pull = {"arm_up.R": (-150, 0, 10), "arm_lo.R": (-20, 0, 0), "chest": (-6, 8, 0)}
+    ready = {"arm_up.R": (-34, 0, -6), "arm_lo.R": (-40, 0, 0), "chest": (8, 0, 0),
+             "arm_up.L": (-26, 0, 18), "leg_up.R": (-14, 0, 0), "leg_up.L": (12, 0, 0)}
+    d.pose(frame, "idle", extra=reach, easing="EASE_OUT")
+    key_visible(d.axe_back, frame + 5, False)
+    key_visible(d.axe_hand, frame + 5, True)
+    sfx.at(frame + 5, "item/armor/equip_iron", obj=d.rig, vol=0.6, pitch=1.3)
+    d.pose(frame + 8, "idle", extra=pull, easing="EASE_IN")
+    d.pose(frame + settle, "idle", extra=ready, easing="EASE_OUT")
+    sfx.at(frame + 10, "entity/player/attack/sweep", obj=d.rig, vol=0.6)
+    return frame + settle
+
+
 def smoke_columns(Z, pts, frames, *, seed=0):
     """Столбы дыма над пожарами (крыши, ворота)."""
     from mcfilm import particles

@@ -10,6 +10,8 @@
 
 import os
 
+import bpy
+
 from mcfilm import anim, character, fidget, items, look, paths, world
 
 F0, F1 = 1, 144
@@ -47,12 +49,21 @@ def build():
     a.pose(44, "yawn")
     a.face(46, mouth=1.0, lids=0.9)
     a.face(54, mouth=0.05, lids=0.4)
-    a.pose(54, "idle")
+    # чешет шлем левой; правая опущена, меч остриём к земле у бедра (как
+    # fidget «rest_down»): камера смотрит на него слева, и меч, выставленный
+    # вперёд, висел бы перед животом без видимой руки — «не в руке»
+    rest = {"arm_up.R": (-12, 0, -18), "arm_lo.R": (-6, 0, 0)}
+    sword = bpy.data.objects["Guard_A_sword"]
+    items.regrip(sword, 50, 0.0)
+    items.regrip(sword, 58, 104.0)
+    items.regrip(sword, 88, 104.0)
+    items.regrip(sword, 95, 0.0)
+    a.pose(54, "idle", extra=rest)
     # чешет шлем левой: в правой меч (клинок не должен проходить сквозь голову)
-    a.pose(62, "scratch_head_L")
-    a.pose(78, "scratch_head_L", extra={"head": (6, 0, -4), "arm_lo.L": (8, 0, 0)})
-    a.pose(70, "scratch_head_L", extra={"arm_lo.L": (-10, 0, 0)}, reset=True)
-    a.pose(86, "idle")
+    a.pose(62, "scratch_head_L", extra=rest)
+    a.pose(78, "scratch_head_L", extra={"head": (6, 0, -4), "arm_lo.L": (8, 0, 0), **rest})
+    a.pose(70, "scratch_head_L", extra={"arm_lo.L": (-10, 0, 0), **rest}, reset=True)
+    a.pose(86, "idle", extra=rest)
     a.place(80, turn=-55)
     a.place(90, turn=70)                            # слышит шаги, поворачивается к сменщику
     a.pose(92, "idle")

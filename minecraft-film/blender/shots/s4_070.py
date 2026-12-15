@@ -107,8 +107,8 @@ def build():
     # --- камеры ---
     camA = S4.camera("CamA", 24)
     look.camera_move(camA, [
-        (F0, (24.0, -14.5, Z + 8.5), (36.5, -35.0, top + 2.2), 26),
-        (T_CUT_B, (24.6, -15.2, Z + 9.0), (32.0, -35.0, top + 1.3), 26),
+        (F0, (23.5, -13.5, Z + 12.0), (36.0, -34.6, top + 1.8), 40),
+        (T_CUT_B, (24.0, -14.2, Z + 12.3), (33.0, -34.6, top + 1.3), 42),
     ], ease="EASE_IN_OUT", shake=0.015, seed=470)
     camB = S4.camera("CamB", 28)
     look.camera_move(camB, [

@@ -194,8 +194,12 @@ def attach(ob, rig, bone, loc, rot=(0.0, 0.0, 0.0)):
     кость должна стоять в позе покоя."""
     from mathutils import Euler
     bpy.context.view_layer.update()
+    # масштаб предмета сохраняется (TNT 0,33, яйцо 0,5): без него matrix_world
+    # сбрасывал размер в 1 — блоки связки вырастали и входили друг в друга
+    sc = ob.matrix_world.to_scale()
     want = rig.matrix_world @ Matrix.Translation(Vector(loc)) @ \
-        Euler([np.radians(a) for a in rot], "XYZ").to_matrix().to_4x4()
+        Euler([np.radians(a) for a in rot], "XYZ").to_matrix().to_4x4() @ \
+        Matrix.Diagonal((sc.x, sc.y, sc.z, 1.0))
     ob.parent = rig
     ob.parent_type = "BONE"
     ob.parent_bone = bone
