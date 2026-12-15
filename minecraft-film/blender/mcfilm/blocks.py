@@ -116,6 +116,7 @@ for n, t, tint in (("short_grass", "short_grass", GRASS), ("fern", "fern", GRASS
                    ("tall_grass_bottom", "tall_grass_bottom", GRASS),
                    ("tall_grass_top", "tall_grass_top", GRASS)):
     DEFS[n] = dict(kind="cross", side=t, alpha="CLIP", tint=tint, solid=False)
+DEFS["cobweb"] = dict(kind="cross", side="cobweb", alpha="CLIP", tint=None, solid=False)
 
 
 # ---------------------------------------------------------------------------

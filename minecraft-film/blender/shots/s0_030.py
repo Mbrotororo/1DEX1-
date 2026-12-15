@@ -1,17 +1,16 @@
 """s0_030 · Их не стало (13 с = 312 кадров). «Rynos Theme» почти стихает.
 
 Страница темнеет. A: драконов в небе всё меньше — один за другим они
-поднимаются высоко и рассыпаются в свет. B: последний дракон лежит у руин
-в долине, укрыв что-то крылом; тоже уходит в свет. Там, где он лежал, —
-выжженное кольцо в траве, в середине одно чёрное яйцо с фиолетовыми искрами.
+поднимаются высоко и рассыпаются в свет. B: последний дракон лежит во дворе
+руин в долине, укрыв что-то крылом; тоже уходит в свет. Там, где он лежал, —
+выжженное кольцо, в середине одно чёрное яйцо с фиолетовыми искрами.
 """
 
 import math
-import random
 
 import bpy
 
-from mcfilm import blood, dragon, look, props3d, sfx
+from mcfilm import dragon, look, props3d, sfx
 
 from shots import s0_common as S0
 
@@ -19,20 +18,26 @@ F0, F1 = 1, 312
 T_B = 150                           # склейка на руины
 DISSOLVE_A = (52, 92, 128)          # драконы в небе уходят в свет
 T_LAST = 206                        # последний дракон уходит в свет
-T_RING = 214                        # выжженное кольцо, яйцо видно
+T_RING = 214                        # кольцо золы проступает, яйцо видно
 RX, RY, RZ = S0.RUINS[0], S0.RUINS[1], S0.RUINS_Z
-SKY_C = (RX + 6.0, RY + 12.0, 74.0)     # над руинами — по этому кругу кружат
-BODY = (RX, RY - 10.6, RZ + 1.15)       # лежит у южной стены руин
-EGG = (RX, RY - 13.6, RZ)               # под крылом, на траве
+SKY_C = (RX + 2.0, RY + 8.0, RZ + 36.0)  # над руинами — по этому кругу кружат
+# лежит на подогнутых лапах: стопы передних лап — ровно на полу двора
+BODY = (S0.LAST[0], S0.LAST[1], RZ + 1.15 * S0.LAST_SCALE + 0.42)
+EGG = (S0.EGG_RING[0], S0.EGG_RING[1], float(RZ))
 
 
-def _cz(x, y, z, clear=1.8):
-    """Высота камеры: не ниже clear над землёй (долина неровная)."""
-    return (x, y, max(z, S0._top(round(x), round(y)) + 1 + clear))
+def _g(x, y):
+    """Верх земли (поверхность травы) в точке."""
+    return S0._top(round(x), round(y)) + 1.0
+
+
+def _cz(x, y, up):
+    """Камера на высоте up над землёй (долина неровная)."""
+    return (x, y, _g(x, y) + up)
 
 
 def _circle(f0, f1, r, z, ph, rise_at):
-    """Путь по кругу над плато; перед уходом в свет — свечой вверх."""
+    """Путь по кругу над руинами; перед уходом в свет — свечой вверх."""
     pts = []
     for f in range(f0, f1 + 1, 6):
         a = ph + (f - f0) * 0.012
@@ -42,16 +47,19 @@ def _circle(f0, f1, r, z, ph, rise_at):
 
 
 def _lying(d):
-    """Лежит: шея и голова к земле, крылья опущены, правое накрывает яйцо."""
+    """Лежит: шея и голова к земле, крылья опущены, левое накрывает яйцо."""
     st = dragon.rest_state(0.0)
-    st["neck"] = [(0.10, 0.0, 0.0)] * len(st["neck"])
+    st["neck"] = [(0.17, 0.0, 0.0)] * len(st["neck"])
     st["head"] = (0.0, 0.0, 0.0)
     st["jaw"] = 0.02
     st["bob"] = 0.0
-    st["wing"] = (0.2, 0.25, -0.42)
+    st["wing"] = (0.2, 0.25, -0.5)
     st["wingtip"] = 0.55
-    st["tail"] = [(0.0, math.radians(-6.0), 0.0)] * len(st["tail"])
-    st["rearleg"], st["rearlegtip"], st["rearfoot"] = 1.9, 1.2, 0.2
+    # хвост опускается к полу и дальше лежит на нём (углы звеньев — от тела)
+    drop = [0.33, 0.66, 0.88, 0.72, 0.38, 0.1] + [0.0] * 12
+    st["tail"] = [(drop[i], math.radians(-6.0), 0.0) for i in range(len(st["tail"]))]
+    # задние лапы подогнуты, стопы на полу (подбор перебором: dbg_rear2)
+    st["rearleg"], st["rearlegtip"], st["rearfoot"] = 1.25, 0.25, -1.0
     st["frontleg"], st["frontlegtip"], st["frontfoot"] = 1.9, -1.2, 0.8
     return st
 
@@ -67,30 +75,31 @@ def build():
 
     # A: три дракона кружат высоко; один за другим свечой вверх — и в свет
     for i, t in enumerate(DISSOLVE_A):
-        path = _circle(S0.F_LIVE, t + 2, 22.0 + 6 * i, SKY_C[2] + 7 * i, 2.1 * i, t)
+        path = _circle(S0.F_LIVE, t + 2, 14.0 + 5 * i, SKY_C[2] + 5 * i, 2.1 * i, t)
         d = S0.picture_dragon(f"DragonA{i}", path, S0.F_LIVE, t + 2, scale=0.9 + 0.1 * i,
                               period=2.2, phase=0.25 * i)
         S0.dissolve(d, t, camera=view, seed=40 + i)
     look.camera_move(camA, [
-        (F0, _cz(RX - 24.0, RY - 46.0, RZ + 5.0), (RX + 8.0, RY + 10.0, SKY_C[2]), 28),
-        (T_B, _cz(RX - 22.0, RY - 44.0, RZ + 4.5), (RX + 8.0, RY + 10.0, SKY_C[2] + 6), 28),
+        (F0, _cz(RX - 20.0, RY - 24.0, 2.2), (RX + 3.0, RY + 4.0, RZ + 22.0), 26),
+        (T_B, _cz(RX - 19.0, RY - 22.5, 2.0), (RX + 3.0, RY + 4.0, RZ + 25.0), 26),
     ], ease="EASE_IN_OUT")
 
-    # B: последний — лежит у руин, крыло над яйцом
-    last = dragon.build("DragonLast", location=BODY, facing=90.0)
+    # B: последний — лежит во дворе руин, крыло над яйцом
+    turn = S0.LAST_TURN
+    last = dragon.build("DragonLast", location=BODY, facing=turn, scale=S0.LAST_SCALE)
     st = _lying(last)
     for f in (F0, T_LAST - 30):
-        dragon.hold_state(last, f, st, loc=BODY, turn=90.0)
+        dragon.hold_state(last, f, st, loc=BODY, turn=turn)
     # дышит: бока чуть поднимаются, голова приподнимается и ложится
     for k, f in enumerate(range(T_B, T_LAST - 30, 24)):
         b = dict(st)
-        b["neck"] = [(0.10 - 0.05 * (k % 2), 0.0, 0.0)] * len(st["neck"])
-        dragon.hold_state(last, f, b, loc=(BODY[0], BODY[1], BODY[2] + 0.06 * (k % 2)),
-                          turn=90.0)
+        b["neck"] = [(0.17 - 0.05 * (k % 2), 0.0, 0.0)] * len(st["neck"])
+        dragon.hold_state(last, f, b, loc=(BODY[0], BODY[1], BODY[2] + 0.04 * (k % 2)),
+                          turn=turn)
     # перед уходом — поднимает голову к небу
     up = dict(st)
     up["neck"] = [(-0.16, 0.0, 0.0)] * len(st["neck"])
-    dragon.hold_state(last, T_LAST - 8, up, loc=BODY, turn=90.0)
+    dragon.hold_state(last, T_LAST - 8, up, loc=BODY, turn=turn)
     S0.dissolve(last, T_LAST, camera=view, seed=77, dur=30, flash=25.0)
     sfx.at(T_LAST - 26, "mob/enderdragon/growl3", obj=last.rig, vol=0.35, pitch=0.7, reach=6.0)
 
@@ -106,21 +115,14 @@ def build():
                           light_base=45.0, light_peak=110.0)
 
     # выжженное кольцо: пятна золы и пепла расходятся кругом от яйца
-    ash = [(0.05, 0.045, 0.04), (0.11, 0.09, 0.07), (0.08, 0.07, 0.06)]
-    rnd = random.Random(9)
-    for k in range(46):
-        a = k / 46 * 2 * math.pi + rnd.uniform(-0.05, 0.05)
-        r = rnd.uniform(2.6, 4.4)
-        p = (EGG[0] + r * math.cos(a), EGG[1] + r * math.sin(a), float(RZ))
-        if abs(p[0] - RX) < 8.5 and p[1] > RY - 7.5:
-            continue                          # не на стене руин
-        blood.stain(f"Ash{k:02d}", p, (0, 0, 1), T_RING + rnd.randint(0, 22),
-                    size=rnd.uniform(0.7, 1.3), seed=300 + k, palette=ash, grow=14)
+    S0.ash_ring(T_RING)
 
+    # камера с юго-запада, сверху через низкую стену: дракон лежит боком,
+    # головой влево, крыло к нам — под ним яйцо
     look.camera_move(camB, [
-        (T_B, _cz(RX + 8.5, RY - 24.0, RZ + 3.6), (RX, RY - 11.6, RZ + 1.6), 30),
-        (T_RING, _cz(RX + 7.0, RY - 22.0, RZ + 3.0), (RX, RY - 12.6, RZ + 1.0), 32),
-        (F1, _cz(RX + 3.6, RY - 19.0, RZ + 1.8, 1.2), (EGG[0], EGG[1], RZ + 0.5), 38),
+        (T_B, _cz(RX - 11.0, RY - 10.0, 7.5), (BODY[0] - 0.8, BODY[1] - 1.2, RZ + 0.9), 30),
+        (T_RING, _cz(RX - 8.5, RY - 8.6, 6.4), (EGG[0] - 0.2, EGG[1], EGG[2] + 0.6), 33),
+        (F1, _cz(RX - 6.5, RY - 7.6, 5.4), (EGG[0], EGG[1], EGG[2] + 0.5), 40),
     ], ease="EASE_IN_OUT")
     S0.cuts([(F0, camA), (T_B, camB)])
 

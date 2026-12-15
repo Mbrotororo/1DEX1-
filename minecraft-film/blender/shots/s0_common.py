@@ -196,7 +196,11 @@ def cuts(cams):
 
 
 RUINS = (72, -96)                   # руины в долине к востоку от дороги (ровно, трава)
-RUINS_Z = 16                        # первый ряд блоков над землёй
+RUINS_Z = 16                        # первый ряд блоков над землёй (верх пола двора)
+LAST = (72.5, -95.2)                # последний дракон лежит посреди двора руин
+LAST_TURN = -90.0                   # головой на запад
+LAST_SCALE = 0.7
+EGG_RING = (72.5, -98.4)            # яйцо под его левым (южным) крылом
 
 
 def ruins(w, seed=11):
@@ -205,6 +209,10 @@ def ruins(w, seed=11):
     rng = random.Random(seed)
     cx, cy = RUINS
     z0 = RUINS_Z
+    # ели у руин срубаем: в кадрах двора они встают тёмной стеной
+    for (x, y, z), (bn, _m) in list(w.blocks.items()):
+        if abs(x - cx) <= 26 and abs(y - cy) <= 26 and bn.startswith("spruce_"):
+            w.set((x, y, z), None)
     mats = ["stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks", "stone_bricks",
             "mossy_cobblestone"]
     # пол: разбитая площадка 15×13
@@ -217,6 +225,8 @@ def ruins(w, seed=11):
     for x in range(cx - 8, cx + 9):
         for y in (cy - 7, cy + 7):
             h = max(0, int(rng.gauss(2.0, 1.2)))
+            if y == cy - 7 and cx - 7 <= x <= cx - 1:
+                h = min(h, 1)            # пролом в южной стене: через него видно двор
             for z in range(z0, z0 + h):
                 if rng.random() < 0.85:
                     w.set((x, y, z), rng.choice(mats))
@@ -227,22 +237,42 @@ def ruins(w, seed=11):
                 if rng.random() < 0.85:
                     w.set((x, y, z), rng.choice(mats))
     # колонны по углам и одна целая
-    for (x, y), h in (((cx - 5, cy - 4), 5), ((cx + 5, cy - 4), 3), ((cx - 5, cy + 4), 2),
+    for (x, y), h in (((cx - 5, cy - 4), 2), ((cx + 5, cy - 4), 3), ((cx - 5, cy + 4), 2),
                       ((cx + 5, cy + 4), 6)):
         for z in range(z0, z0 + h):
             w.set((x, y, z), "chiseled_stone_bricks" if z == z0 + h - 1 else "stone_bricks")
-    # упавшие блоки вокруг
+    # упавшие блоки вокруг — снаружи стен (во дворе лежит дракон)
     for _ in range(26):
         x, y = cx + rng.randint(-12, 12), cy + rng.randint(-11, 11)
-        if abs(x - cx) < 4 and abs(y - cy) < 4:
+        if abs(x - cx) <= 8 and abs(y - cy) <= 7:
             continue
         if w.get((x, y, z0)) is None:
             w.set((x, y, z0), rng.choice(mats + ["cobblestone"]))
-    # трава и папоротник сквозь пол
+    # трава и папоротник сквозь пол — у стен (середина двора чистая: там дракон)
     for _ in range(60):
         x, y = cx + rng.randint(-9, 9), cy + rng.randint(-8, 8)
-        if w.get((x, y, z0)) is None and abs(x - cx) + abs(y - cy) > 3:
+        if abs(x - cx) < 6 and abs(y - cy) < 5:
+            continue
+        if w.get((x, y, z0)) is None:
             w.set((x, y, z0), rng.choice(["short_grass", "short_grass", "fern"]))
+
+
+def ash_ring(frame, *, seed=9, grow=14, spread=22, n=46):
+    """Выжженное кольцо вокруг яйца (EGG_RING): пятна золы и пепла на полу
+    двора. Появляются с кадра frame за spread кадров (grow=0 — уже лежат)."""
+    import math as _m
+    from mcfilm import blood
+    ash = [(0.05, 0.045, 0.04), (0.11, 0.09, 0.07), (0.08, 0.07, 0.06)]
+    rnd = random.Random(seed)
+    out = []
+    for k in range(n):
+        a = k / n * 2 * _m.pi + rnd.uniform(-0.05, 0.05)
+        r = rnd.uniform(2.6, 4.4)
+        p = (EGG_RING[0] + r * _m.cos(a), EGG_RING[1] + r * _m.sin(a), float(RUINS_Z))
+        f = frame + (rnd.randint(0, spread) if spread else 0)
+        out.append(blood.stain(f"Ash{k:02d}", p, (0, 0, 1), f, size=rnd.uniform(0.7, 1.3),
+                               seed=300 + k, palette=ash, grow=max(1, grow)))
+    return out
 
 
 def dissolve(d, frame, *, camera=None, seed=0, dur=24, flash=60.0):
@@ -276,3 +306,33 @@ def dissolve(d, frame, *, camera=None, seed=0, dur=24, flash=60.0):
     from mcfilm import sfx
     sfx.at(frame, "mob/enderdragon/end", obj=rig, vol=0.5, reach=8.0)
     return ob
+
+
+def show(ob, f0, f1, *, tree=True):
+    """Объект виден только на кадрах f0..f1 (tree — и все его дети: меш
+    персонажа, оружие, глаза)."""
+    obs = [ob] + (list(ob.children_recursive) if tree else [])
+    for o in obs:
+        for f, hid in ((f0 - 1, True), (f0, False), (f1, False), (f1 + 1, True)):
+            if f < 1:
+                continue
+            o.hide_render = hid
+            o.hide_viewport = hid
+            o.keyframe_insert("hide_render", frame=f)
+            o.keyframe_insert("hide_viewport", frame=f)
+        if o.animation_data and o.animation_data.action:
+            from mcfilm import tex
+            for fc in tex.fcurves(o):
+                if fc.data_path in ("hide_render", "hide_viewport"):
+                    for kp in fc.keyframe_points:
+                        kp.interpolation = "CONSTANT"
+
+
+def yaw_to(pos, turn, target, limit=70.0):
+    """Поворот головы (°, + — влево), чтобы из pos (лицом turn) смотреть на target."""
+    import math as _m
+    fx, fy = _m.sin(_m.radians(turn)), -_m.cos(_m.radians(turn))
+    tx, ty = target[0] - pos[0], target[1] - pos[1]
+    d = _m.degrees(_m.atan2(ty, tx) - _m.atan2(fy, fx))
+    d = (d + 180) % 360 - 180
+    return max(-limit, min(limit, d))
