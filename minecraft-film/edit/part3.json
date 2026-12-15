@@ -1,0 +1,82 @@
+{
+ "fps": 24,
+ "music_gain": 0.7,
+ "sfx_volume": 1.8,
+ "shots": [
+  {
+   "shot": "s6_010",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s6_020",
+   "in": 1,
+   "out": 264
+  },
+  {
+   "shot": "s6_030",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s6_040",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s6_050",
+   "in": 1,
+   "out": 408
+  },
+  {
+   "shot": "s6_060",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s6_070",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s6_080",
+   "in": 1,
+   "out": 288
+  },
+  {
+   "shot": "s6_090",
+   "in": 1,
+   "out": 120
+  },
+  {
+   "shot": "s6_100",
+   "in": 1,
+   "out": 156
+  },
+  {
+   "shot": "s6_110",
+   "in": 1,
+   "out": 144
+  }
+ ],
+ "music": [
+  {
+   "track": "The Descent.mp3",
+   "at": 0.0,
+   "from": 0.0,
+   "fade_in": 1.5,
+   "fade_out": 4.0,
+   "until": 62.0,
+   "volume": 0.8
+  },
+  {
+   "track": "The Descent.mp3",
+   "at": 75.17,
+   "from": 62.0,
+   "fade_in": 0.3,
+   "fade_out": 1.5,
+   "until": 96.5,
+   "volume": 0.85
+  }
+ ]
+}
