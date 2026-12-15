@@ -732,7 +732,7 @@ class Anim:
         a = R(self._turn)
         return math.sin(a), -math.cos(a)
 
-    def fall_back(self, frame, dist=1.2, dur=10, land_pose="sprawl"):
+    def fall_back(self, frame, dist=1.2, dur=10, land_pose="sprawl", height=0.3):
         """Сбит с ног: отлетает назад на dist м и падает навзничь (на спину).
         Ось наклона — у ног, поэтому тело ложится головой назад. Возвращает
         кадр, когда лёг (с небольшим отскоком после)."""
@@ -741,7 +741,7 @@ class Anim:
         self.pose(frame, "knocked", easing="EASE_OUT")
         for k in range(dur + 1):
             t = k / dur
-            z = z0 + 0.3 * 4 * t * (1 - t) + 0.12 * t        # подлёт + полтолщины тела
+            z = z0 + height * 4 * t * (1 - t) + 0.12 * t     # подлёт + полтолщины тела
             self.place(frame + k, (x0 - fx * dist * t, y0 - fy * dist * t, z), interp="LINEAR")
             self.tilt(frame + k, x=-8 * min(1, 4 * t) + (LIE + 8) * t * t, interp="LINEAR")
         f = frame + dur

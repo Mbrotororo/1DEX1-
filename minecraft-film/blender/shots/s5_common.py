@@ -712,12 +712,13 @@ def draw_axe(d, frame, *, settle=14):
 
 
 def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
-           spin=0.35, light=900.0, sound=True, seed=0, f_end=None):
+           spin=0.35, light=900.0, sound=True, seed=0, f_end=None, pitch=0.0):
     """Портал-воронка Херобрина: закрученная дыра в воздухе из текстуры портала
     Незера, центр уходит вглубь. center — центр (x, y, z); facing — куда смотрит
     раструб (градусы как turn персонажа: 0 — на −Y). Раскрывается за ~16 кадров
     с f_open и крутится (spin — оборотов в секунду); f_close — схлопывается за
-    10 кадров. Фиолетовый свет, искры по краю. Возвращает объект."""
+    10 кадров. pitch — наклон раструба вниз (90 — портал в воздухе над головой,
+    смотрит в землю). Фиолетовый свет, искры по краю. Возвращает объект."""
     from mcfilm import particles, tex
     rnd = random.Random(seed)
     nr, na = 10, 48
@@ -749,13 +750,21 @@ def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
     me.materials.append(mat)
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
-    ob.location = center
-    ob.rotation_mode = "XYZ"
     yaw = math.radians(facing)
+    # опора: наклон (pitch, вокруг X) и разворот (facing, вокруг Z); сама
+    # воронка крутится внутри опоры вокруг своей оси (локальная Y)
+    piv = bpy.data.objects.new(f"{name}_pivot", None)
+    bpy.context.scene.collection.objects.link(piv)
+    piv.location = center
+    piv.rotation_mode = "XYZ"
+    piv.rotation_euler = (math.radians(pitch), 0.0, yaw)
+    ob.parent = piv
+    ob.location = (0.0, 0.0, 0.0)
+    ob.rotation_mode = "XYZ"
+    R = piv.rotation_euler.to_matrix()
     end = f_end or (f_close + 12 if f_close else f_open + 400)
-    # вращение вокруг оси воронки (локальная Y), потом разворот по facing
     for f in (f_open, end):
-        ob.rotation_euler = (0.0, -2 * math.pi * spin * (f - f_open) / 24.0, yaw)
+        ob.rotation_euler = (0.0, -2 * math.pi * spin * (f - f_open) / 24.0, 0.0)
         ob.keyframe_insert("rotation_euler", frame=f)
     keys = [(f_open - 1, 0.001), (f_open, 0.02), (f_open + 12, 1.08), (f_open + 18, 1.0)]
     if f_close:
@@ -777,7 +786,7 @@ def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
     ld.use_soft_falloff = True
     lo = bpy.data.objects.new(f"{name}_light", ld)
     bpy.context.scene.collection.objects.link(lo)
-    fwd = Vector((math.sin(yaw), -math.cos(yaw), 0.0))
+    fwd = R @ Vector((0.0, -1.0, 0.0))
     lo.location = Vector(center) + fwd * 0.4
     lk = [(f_open - 1, 0.0), (f_open + 10, light * 1.6), (f_open + 24, light)]
     if f_close:
@@ -793,8 +802,7 @@ def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
     k = 0
     for f in range(f_open + 6, f_last, 5):
         a = rnd.uniform(0, 2 * math.pi)
-        side = Vector((math.cos(yaw), math.sin(yaw), 0.0))
-        p = Vector(center) + side * math.cos(a) * radius + Vector((0, 0, math.sin(a) * radius))
+        p = Vector(center) + R @ Vector((math.cos(a) * radius, 0.0, math.sin(a) * radius))
         particles.burst(f"{name}_rim{k:03d}", tuple(p), f, kind="portal", count=3,
                         speed=(0.3, 1.0), life=(14, 24), size=(0.08, 0.03), gravity=0.4,
                         seed=seed + 1 + k)
@@ -805,6 +813,137 @@ def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
         if f_close:
             sfx.at(f_close, "portal/travel", pos=tuple(center), vol=0.35, pitch=1.6,
                    dur=1.2)
+    return ob
+
+
+def break_item(ob, point, normal, name=None):
+    """Разломить предмет (спрайт) по плоскости point/normal (в осях предмета):
+    в ob остаётся часть «перед» плоскостью, отломанный кусок (по normal) —
+    дочерний объект ровно на том же месте: до слома их не отличить. Пиксели
+    не режутся — делятся целиком, как в игре. → кусок (его потом drop_item)."""
+    import bmesh
+    from mathutils import Matrix
+    P, N = Vector(point), Vector(normal).normalized()
+    ob.data = ob.data.copy()
+    me_piece = ob.data.copy()
+
+    def cut(me, keep_front):
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        kill = [f for f in bm.faces if ((f.calc_center_median() - P).dot(N) > 0) != keep_front]
+        bmesh.ops.delete(bm, geom=kill, context="FACES")
+        bm.to_mesh(me)
+        bm.free()
+
+    cut(ob.data, False)
+    cut(me_piece, True)
+    piece = bpy.data.objects.new(name or ob.name + "_piece", me_piece)
+    for c in ob.users_collection:
+        c.objects.link(piece)
+    piece.parent = ob
+    piece.matrix_parent_inverse = Matrix.Identity(4)
+    piece.matrix_basis = Matrix.Identity(4)
+    piece["grip_free"] = 0
+    return piece
+
+
+def _chain_mat():
+    m = blocks.block_material("iron_chain", alpha="CLIP")
+    m.use_backface_culling = False
+    return m
+
+
+def chain_line(name, f0, f1, ends, *, width=0.1, tile=0.4, ref=None):
+    """Цепь между двумя движущимися точками. ends(f) -> (a, b) — концы в мире
+    на кадре f (кадр уже выставлен). Две скрещённые полосы с текстурой цепи
+    вдоль локальной Y; положение, поворот и длина запекаются по кадрам
+    f0..f1 (видна только на них). ref — длина, под которую раскладывается
+    текстура (по умолчанию — длина на последнем кадре). → объект."""
+    sc = bpy.context.scene
+    keep = sc.frame_current
+    pts = {}
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        a, b = ends(f)
+        pts[f] = (Vector(a), Vector(b))
+    L = ref or max(0.05, (pts[f1][1] - pts[f1][0]).length)
+    n = L / tile
+    hw = width / 2
+    verts = [(-hw, 0, 0), (hw, 0, 0), (hw, L, 0), (-hw, L, 0),
+             (0, 0, -hw), (0, 0, hw), (0, L, hw), (0, L, -hw)]
+    faces = [(0, 1, 2, 3), (4, 5, 6, 7)]
+    u0, u1 = 0.0, 3.0 / 16.0
+    uv = [u0, 0, u1, 0, u1, n, u0, n] * 2
+    me = bpy.data.meshes.new(f"{name}_mesh")
+    me.from_pydata(verts, [], faces)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv)
+    me.materials.append(_chain_mat())
+    ob = bpy.data.objects.new(name, me)
+    sc.collection.objects.link(ob)
+    ob.rotation_mode = "QUATERNION"
+    for f, (a, b) in pts.items():
+        d = b - a
+        ln = max(1e-3, d.length)
+        ob.location = a
+        ob.rotation_quaternion = d.to_track_quat("Y", "Z")
+        ob.scale = (1.0, ln / L, 1.0)
+        for path in ("location", "rotation_quaternion", "scale"):
+            ob.keyframe_insert(path, frame=f)
+    key_visible(ob, f0, True)
+    key_visible(ob, f1 + 1, False)
+    sc.frame_set(keep)
+    return ob
+
+
+def chain_loop(name, a, z, *, rx=0.5, ry=0.17, width=0.1, tile=0.4, n=16, frame=1):
+    """Кольцо цепи вокруг корпуса персонажа a (на высоте z над ступнями, в
+    позе покоя): обхватывает грудь вместе с руками. Привязано к кости chest,
+    появляется на кадре frame (схлопывается на корпус за 3 кадра)."""
+    from mcfilm import villains as VV
+    rig = a.rig
+    verts, faces, uv = [], [], []
+    ring = [(rx * math.cos(2 * math.pi * k / n), ry * math.sin(2 * math.pi * k / n))
+            for k in range(n)]
+    hw = width / 2
+    v_acc = 0.0
+    for k in range(n):
+        (x0, y0), (x1, y1) = ring[k], ring[(k + 1) % n]
+        seg = math.dist((x0, y0), (x1, y1))
+        nx, ny = (x0 + x1) / 2, (y0 + y1) / 2
+        nl = math.hypot(nx, ny) or 1.0
+        nx, ny = nx / nl * hw, ny / nl * hw
+        v0, v1 = v_acc / tile, (v_acc + seg) / tile
+        v_acc += seg
+        i = len(verts)
+        # вертикальная полоса (лицом наружу) и горизонтальная — крест, как у блока цепи
+        verts += [(x0, y0, z - hw), (x1, y1, z - hw), (x1, y1, z + hw), (x0, y0, z + hw),
+                  (x0 - nx, y0 - ny, z), (x1 - nx, y1 - ny, z), (x1 + nx, y1 + ny, z),
+                  (x0 + nx, y0 + ny, z)]
+        faces += [(i, i + 1, i + 2, i + 3), (i + 4, i + 5, i + 6, i + 7)]
+        for _ in range(2):
+            uv += [0.0, v0, 0.0, v1, 3 / 16, v1, 3 / 16, v0]
+    me = bpy.data.meshes.new(f"{name}_mesh")
+    me.from_pydata(verts, [], faces)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv)
+    me.materials.append(_chain_mat())
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    VV._on_bone(ob, rig, "chest")
+    for f, s in ((frame - 1, 1.8), (frame, 1.8), (frame + 3, 0.95), (frame + 5, 1.0)):
+        ob.scale = (s, s, 1.0)
+        ob.keyframe_insert("scale", frame=f)
+    key_visible(ob, frame, True)
+    return ob
+
+
+def prop_world(name, cells, loc, *, frames=(1, 2400)):
+    """Маленький набор блоков отдельным объектом (телега, ящики): cells —
+    [((x, y, z), блок, meta)], loc — где у него клетка (0, 0, 0)."""
+    w = blocks.World()
+    for c, b, meta in cells:
+        w.set(c, b, meta)
+    ob = w.build(name, frames=frames, sway=False, lights=False)
+    ob.location = loc
     return ob
 
 

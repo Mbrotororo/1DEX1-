@@ -69,8 +69,42 @@ ARMS = lambda d: {k: v for k, v in d.items() if not k.startswith("leg") and k !=
 SPEAR_UP = {"arm_up.R": (-34, 0, -8), "arm_lo.R": (-58, 0, 0)}
 
 
+SHIELD_LAND = (C_SIDE[0] - 2.4, C_SIDE[1] + 0.9)
+SPEAR_LAND = (G4[0] + LEFT_G[0] * -0.6 + U[0] * 0.5, G4[1] + LEFT_G[1] * -0.6 + U[1] * 0.5)
+
+
 def _heading(a, b):
     return math.degrees(math.atan2(b[0] - a[0], -(b[1] - a[1])))
+
+
+def lying_props(Z, g, frame):
+    """Для следующих шотов: на земле уже лежат сорванный плащ, выбитый щит и
+    копьё Грея (как легли в s5_160/s5_170). g — Грей (S5.grey с shield=True)."""
+    from mcfilm import cloth
+    sc = S5.bpy.context.scene
+    cape_img = cloth.banner_image("red_rhombus-yellow_circle-black_border-yellow", *cloth.ORDER)
+    cape_mat = cloth._material(cape_img.name, cape_img)
+    if cape_mat is not None:
+        me = S5.bpy.data.meshes.new("GreyCapeLying_mesh")
+        L, W = 17 * S5.PX, 10 * S5.PX
+        me.from_pydata([(-W / 2, 0, 0), (W / 2, 0, 0), (W / 2, L, 0), (-W / 2, L, 0)], [],
+                       [(0, 1, 2, 3)])
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", [1, 1, 0, 1, 0, 0, 1, 0])
+        me.materials.append(cape_mat)
+        ob = S5.bpy.data.objects.new("GreyCapeLying", me)
+        sc.collection.objects.link(ob)
+        top = (-2.6 + U[0] * 0.42, -31.4 + U[1] * 0.42)
+        ob.location = (top[0], top[1], Z + 0.02)
+        ob.rotation_euler = (0.0, 0.0, math.radians(TURN_G - 180.0))
+    if g.shield is not None:
+        fr = S5.drop_item(g.shield, frame - 10, (SHIELD_LAND[0], SHIELD_LAND[1], Z + 0.05),
+                          rot=(-90.0, 0.0, 210.0), fall=2)
+        fr["grip_free"] = 0
+    spear = S5.bpy.data.objects.get("Grey_spear")
+    if spear is not None:
+        fr = S5.drop_item(spear, frame - 10, (SPEAR_LAND[0], SPEAR_LAND[1], Z + 0.05),
+                          rot=(0.0, 0.0, TURN_G - 70.0), fall=2)
+        fr["grip_free"] = 0
 
 
 def _near(turn_from, turn_to):
@@ -376,12 +410,13 @@ def build():
         (T_E - 1, (-4.7, -28.5, Z + 0.7), (G4[0], G4[1], Z + 1.0), 30),
     ], ease="EASE_IN_OUT", shake=0.012, seed=5173)
     S5.jolt(camD, T_STAB + 4, amp=0.06, dur=12, seed=5)
-    ce = (-1.85, -30.3)                 # за спиной Грея (не в папоротнике у столба)
+    # из-за правого плеча Грея: голова у левого края кадра, не загораживает
+    # Командора (конец — ровно там, где начинается s5_180)
     camE = S5.camera("CamE", 24)
     S5.look.camera_move(camE, [
-        (T_E, (ce[0], ce[1], Z + 0.95), (G4[0], G4[1], Z + 0.9), 26),
-        (T_KNEE + 20, (ce[0], ce[1], Z + 0.85), (C5[0], C5[1], Z + 1.6), 24),
-        (F1, (ce[0] - U[0] * 0.2, ce[1] - U[1] * 0.2, Z + 0.75), (C5[0], C5[1] + 0.6, Z + 3.4), 20),
+        (T_E, (-1.1, -30.85, Z + 1.0), (G4[0] + 0.2, G4[1] + 0.3, Z + 1.0), 26),
+        (T_KNEE + 20, (-1.02, -31.0, Z + 0.88), (C5[0] + 0.2, C5[1], Z + 1.7), 24),
+        (F1, (-0.99, -31.10, Z + 0.8), (C5[0] + 0.3, C5[1] + 0.6, Z + 3.0), 20),
     ], ease="EASE_IN_OUT", shake=0.008, seed=5174)
     S5.cuts([(F0, camA), (T_B, camB), (T_C, camC), (T_D, camD), (T_E, camE)])
     _ = Vector

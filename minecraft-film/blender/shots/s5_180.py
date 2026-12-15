@@ -15,7 +15,7 @@ import random
 from mcfilm import anim, particles, sfx
 
 from shots import s5_common as S5
-from shots.s5_170 import C5, G4, P, U, TURN_G, ARMS, _heading, _near
+from shots.s5_170 import C5, G4, P, U, TURN_G, ARMS, _heading, _near, lying_props
 
 F0, F1 = 1, 120
 T_B, T_C = 45, 81
@@ -59,7 +59,7 @@ def build():
 
     # ================= Грей на колене =================
     g = S5.grey(loc=(G4[0], G4[1], Z), frame=F0, turn=_heading(G4, C5), helmet=False,
-                cape=False)
+                cape=False, shield=True)
     clutch = {"arm_up.R": (-62, 0, 52), "arm_lo.R": (-84, 0, 0), "chest": (2, 8, 0),
               "head": (-26, 0, 0), "arm_up.L": (-6, 0, 10), "arm_lo.L": (-8, 0, 0)}
     g.pose(F0, "kneel", extra=clutch)
@@ -69,9 +69,7 @@ def build():
     g.face(T_OUT + 20, brows="one_up", lids=0.3, mouth=0.1)
     g.life(F0, F1, seed=5182, amount=0.12, blinks=False, gaze=False)
     g.finish()
-    spear = S5.bpy.data.objects.get("Grey_spear")
-    if spear is not None:
-        spear.hide_render = spear.hide_viewport = True
+    lying_props(Z, g, F0)
     S5.V.eyes_glow(g.ch, F0, strength=6.0, start=6.0, dur=1)
 
     # ================= Командор =================
@@ -133,12 +131,13 @@ def build():
                     life=(6, 14), size=(0.06, 0.02), gravity=-6.0, seed=5186)
 
     # ================= камеры =================
-    ce = (-1.93, -30.48)
+    # из-за правого плеча Грея (голова Грея — у левого края, не по центру)
+    ce = (-0.99, -31.10)
     camA = S5.camera("CamA", 20)
     S5.look.camera_move(camA, [
-        (F0, (ce[0], ce[1], Z + 0.75), (C5[0], C5[1] + 0.6, Z + 3.0), 20),
-        (T_B - 1, (ce[0] + 0.05, ce[1] - 0.14, Z + 0.7), (PORTAL[0] - 0.4, PORTAL[1] - 0.6,
-                                                         Z + 2.2), 20),
+        (F0, (ce[0], ce[1], Z + 0.8), (C5[0] + 0.3, C5[1] + 0.6, Z + 3.0), 20),
+        (T_B - 1, (ce[0] + 0.04, ce[1] - 0.1, Z + 0.75), (PORTAL[0] - 0.2, PORTAL[1] - 0.6,
+                                                          Z + 2.2), 20),
     ], ease="EASE_IN_OUT", shake=0.01, seed=5180)
     S5.jolt(camA, T_OPEN + 2, amp=0.04, dur=10, seed=2)
     cb = (C5[0] - U[0] * 1.6 + P[0] * 0.8, C5[1] - U[1] * 1.6 + P[1] * 0.8)
