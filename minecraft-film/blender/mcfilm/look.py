@@ -29,6 +29,11 @@ PRESETS = {
     "blood":    dict(elev=24, azim=150, sun=(1.0, 0.25, 0.18), sun_power=0.9, sky=0.0,
                      air=1.0, dust=1.0, fog=0.014, fog_col=(0.55, 0.08, 0.06), exposure=0.5,
                      rim=(1.0, 0.25, 0.2), night_sky=(0.05, 0.006, 0.006)),
+    # вечер (сцена 2): солнце садится с другой стороны, чем утром, небо
+    # оранжево-розовое, в долине сгущается дымка
+    "dusk":     dict(elev=4, azim=300, sun=(1.0, 0.52, 0.3), sun_power=3.2, sky=0.75,
+                     air=1.6, dust=2.6, fog=0.0032, fog_col=(0.85, 0.5, 0.45), exposure=0.15,
+                     rim=None),
     "tale":     dict(elev=14, azim=120, sun=(1.0, 0.75, 0.5), sun_power=3.0, sky=0.7,
                      air=1.2, dust=2.0, fog=0.003, fog_col=(1.0, 0.8, 0.6), exposure=0.1,
                      rim=None),
@@ -484,3 +489,26 @@ def camera_move(cam, keys, *, ease="EASE_IN_OUT", shake=0.0, seed=0):
                 m.scale = 22
                 m.phase = seed * 7 + fc.array_index * 13
     return tgt
+
+
+def view_proxy(cuts, name="FX_View"):
+    """Пустышка, которая всегда стоит в активной камере (по склейкам
+    cuts = [(кадр, камера), ...]). На неё смотрят частицы-спрайты, чтобы
+    в каждой склейке они были повёрнуты к своей камере."""
+    from . import tex
+    ob = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(ob)
+    cuts = sorted(cuts, key=lambda c: c[0])
+    for i, (f, cam) in enumerate(cuts):
+        c = ob.constraints.new("COPY_LOCATION")
+        c.target = cam
+        for fr, val in ((1, 0.0), (f, 1.0)):
+            c.influence = val
+            c.keyframe_insert("influence", frame=fr)
+        if i + 1 < len(cuts):
+            c.influence = 0.0
+            c.keyframe_insert("influence", frame=cuts[i + 1][0])
+    for fc in tex.fcurves(ob):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "CONSTANT"
+    return ob

@@ -211,3 +211,24 @@ def hold_shield(ch, ob, side="L"):
     sx = 1 if side == "L" else -1
     hand = (sx * 6 * PX, -0.0, 13 * PX)
     return attach(ob, ch.rig, f"hand.{side}", hand, (0, 0, 0))
+
+
+def regrip(ob, frame, angle, interp="BEZIER"):
+    """Перехватить предмет в кулаке: повернуть его вокруг оси кисти (вбок) на
+    angle градусов от исходного хвата (tilt в hold() уменьшается на angle).
+    Ключи кватернионом; исходный поворот запоминается при первом вызове.
+    Пример: трезубец «посохом» (tilt 48) → остриём вдоль поднятой руки: angle 134."""
+    from mathutils import Quaternion
+    if "_grip_q" not in ob:
+        ob.rotation_mode = "QUATERNION"
+        ob["_grip_q"] = list(ob.rotation_quaternion)
+    q0 = Quaternion(ob["_grip_q"])
+    q = Quaternion((1.0, 0.0, 0.0), np.radians(angle)) @ q0
+    ob.rotation_quaternion = q
+    ob.keyframe_insert("rotation_quaternion", frame=frame)
+    from . import tex
+    for fc in tex.fcurves(ob):
+        if fc.data_path == "rotation_quaternion":
+            for kp in fc.keyframe_points:
+                if int(round(kp.co[0])) == int(frame):
+                    kp.interpolation = interp

@@ -130,8 +130,9 @@ def cone_roof(w, cx, cy, r, z, rng, *, mat="deepslate_tile", spire=True, flag="r
 
 
 def round_tower(w, cx, cy, r, z0, h, rng, *, roof=True, windows=True, thick=2,
-                crenel=True, machicolation=True):
-    """Круглая башня со стеной в 2 блока, окнами, навесным поясом и крышей."""
+                crenel=True, machicolation=True, floors=True):
+    """Круглая башня со стеной в 2 блока, окнами, навесным поясом и крышей.
+    floors=False — без перекрытий (внутри своя лестница, см. keep_interior)."""
     R = r + 1
     for dx in range(-R, R + 1):
         for dy in range(-R, R + 1):
@@ -140,7 +141,7 @@ def round_tower(w, cx, cy, r, z0, h, rng, *, roof=True, windows=True, thick=2,
                 for z in range(z0, z0 + h):
                     w.set((cx + dx, cy + dy, z),
                           base_mix(rng) if z < z0 + 3 else stone_mix(rng))
-            if d <= r - thick:
+            if d <= r - thick and floors:
                 for zf in range(z0, z0 + h, 8):          # перекрытия этажей
                     w.set((cx + dx, cy + dy, zf), "spruce_planks")
     # навесной пояс (машикули): кольцо наружу на перевёрнутых ступеньках
@@ -402,6 +403,139 @@ LAYOUT = dict(
 )
 
 
+# --- башня яйца изнутри -------------------------------------------------------
+# Комната яйца: пол z0+40 (верх Z+41), потолок z0+48, внутренний радиус 6.
+# Постамент в центре (обсидиан, верх Z+42), яйцо на нём. Четыре больших окна по
+# диагоналям (подоконник — верх Z+42), четыре росписи по сторонам света на
+# плоских участках стены (центр ± 5,5, ширина 7 блоков, известняк z Z+42..Z+45).
+# Винтовая лестница: от двери на юге вверх против часовой стрелки, 16 ступеней
+# на оборот, ступень i — блок z0+i (верх Z+i+1), полоса радиуса 4,2..6.
+KEEP_ROOM_DZ = 41                   # верх пола комнаты над Z
+KEEP_STEPS = 40                     # ступеней до пола комнаты
+KEEP_STEP_DEG = 22.5                # угол на ступень (16 на оборот)
+KEEP_STAIR_A0 = -90.0               # первая ступень — у двери (юг)
+KEEP_WINDOWS = (45, 135, 225, 315)  # углы больших окон комнаты (0 — восток, 90 — север)
+
+
+def keep_step_angle(i):
+    """Угол (градусы, 0 — восток) середины ступени i винтовой лестницы."""
+    return KEEP_STAIR_A0 + (i + 0.5) * KEEP_STEP_DEG
+
+
+def _keep_u(dx, dy):
+    """Номер ступени (дробный, 0..16) по углу точки от центра башни."""
+    ang = math.degrees(math.atan2(dy, dx))
+    return ((ang - KEEP_STAIR_A0) % 360.0) / KEEP_STEP_DEG
+
+
+def keep_interior(w, kx, ky, kr, z0, top, rng):
+    ri = kr - 2                                            # внутренний радиус стены
+    zf = z0 + KEEP_ROOM_DZ - 1                             # блок пола комнаты
+    # пол первого этажа на уровне двора, внутри пусто до крыши; дверь на юг
+    for dx in range(-ri, ri + 1):
+        for dy in range(-ri, ri + 1):
+            if math.hypot(dx, dy) <= ri:
+                w.set((kx + dx, ky + dy, z0 - 1), "polished_andesite")
+                for z in range(z0, top):
+                    w.set((kx + dx, ky + dy, z), None)
+    for dy in range(-kr, -ri):
+        for z in range(z0, z0 + 3):
+            w.set((kx, ky + dy, z), None)
+    w.set((kx, ky - kr, z0 + 3), "stone_brick_stairs", "s_top")
+    # у двери два столбика; на левом фонарь, правый фонарь — отдельный предмет
+    # (его берёт 1DEX1 в s2_010: sets.KEEP_DOOR_LANTERN)
+    w.set((kx - 1, ky - kr - 1, z0), "chiseled_stone_bricks")
+    w.set((kx + 1, ky - kr - 1, z0), "chiseled_stone_bricks")
+    w.set((kx - 1, ky - kr - 1, z0 + 1), "lantern")
+
+    # винтовая лестница вдоль стены (в центре открытый колодец)
+    for dx in range(-ri, ri + 1):
+        for dy in range(-ri, ri + 1):
+            d = math.hypot(dx, dy)
+            if not (4.2 < d <= ri):
+                continue
+            u = _keep_u(dx, dy)
+            for turn in range(3):
+                i = int(u) + 16 * turn
+                if i >= KEEP_STEPS:
+                    break
+                a = math.radians(keep_step_angle(i))
+                tx, ty = -math.sin(a), math.cos(a)             # вверх — против часовой
+                face = ("e" if tx > 0 else "w") if abs(tx) >= abs(ty) else ("n" if ty > 0 else "s")
+                w.set((kx + dx, ky + dy, z0 + i), "stone_brick_stairs", face)
+    # фонари на ступенях у стены (справа от идущего вверх): светлые пятна по винту
+    for i in range(3, KEEP_STEPS - 4, 6):
+        a = math.radians(keep_step_angle(i))
+        dx, dy = round(5.6 * math.cos(a)), round(5.6 * math.sin(a))
+        if (w.get((kx + dx, ky + dy, z0 + i)) == "stone_brick_stairs"
+                and not w.get((kx + dx, ky + dy, z0 + i + 1))):
+            w.set((kx + dx, ky + dy, z0 + i + 1), "lantern")
+    # фонари на цепи в колодце
+    for z in range(z0 + 6, zf):
+        w.set((kx, ky, z), "iron_chain")
+    for zl in (z0 + 6, z0 + 18, z0 + 30):
+        w.set((kx, ky, zl), "lantern")
+
+    # пол комнаты (проём над последними ступенями) и потолок
+    for dx in range(-ri, ri + 1):
+        for dy in range(-ri, ri + 1):
+            d = math.hypot(dx, dy)
+            if d > ri:
+                continue
+            u = _keep_u(dx, dy) + 32
+            hole = d > 4.2 and 35.0 <= u < KEEP_STEPS
+            ring = int((d + 0.5) // 1.5)
+            w.set((kx + dx, ky + dy, zf),
+                  None if hole else ("polished_deepslate" if d <= 1.5 or ring % 2
+                                     else "deepslate_tiles"))
+            w.set((kx + dx, ky + dy, z0 + 48), "dark_oak_planks")
+    # подвесные фонари на цепях по диагоналям: тёплые пятна света в комнате
+    for (sx, sy) in ((-3, -3), (3, -3), (-3, 3), (3, 3)):
+        w.set((kx + sx, ky + sy, zf + 4), "lantern", "hang")
+        for z in (zf + 5, zf + 6, zf + 7):
+            w.set((kx + sx, ky + sy, z), "iron_chain")
+    # перила у проёма (полублоки) со стороны колодца
+    for dx in range(-ri, ri + 1):
+        for dy in range(-ri, ri + 1):
+            d = math.hypot(dx, dy)
+            if 3.2 < d <= 4.2 and 35.0 <= _keep_u(dx, dy) + 32 < KEEP_STEPS:
+                w.set((kx + dx, ky + dy, zf + 1), "polished_blackstone_brick_slab")
+
+    # постамент: обсидиан, вокруг кольцо полублоков из блэкстоуна
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            if dx or dy:
+                w.set((kx + dx, ky + dy, zf + 1), "polished_blackstone_brick_slab")
+    w.set((kx, ky, zf + 1), "obsidian")
+
+    # росписи: плоский участок стены на севере/юге/востоке/западе
+    for (sx, sy) in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        for t in range(-3, 4):
+            x, y = (kx + t, ky + sy * ri) if sx == 0 else (kx + sx * ri, ky + t)
+            for z in range(zf + 1, zf + 8):
+                w.set((x, y, z), "calcite" if zf + 2 <= z <= zf + 4 else stone_mix(rng))
+
+    # большие окна по диагоналям: ниша на всю толщину стены, стекло снаружи
+    for a_deg in KEEP_WINDOWS:
+        a = math.radians(a_deg)
+        ux, uy = math.cos(a), math.sin(a)
+        for dx in range(-kr - 1, kr + 2):
+            for dy in range(-kr - 1, kr + 2):
+                d = math.hypot(dx, dy)
+                if not (ri < d <= kr + 0.2):
+                    continue
+                along = dx * ux + dy * uy
+                across = abs(-dx * uy + dy * ux)
+                if along <= 0 or across > 1.3:
+                    continue
+                outer = d > kr - 1.2
+                for z in range(zf + 2, zf + 6):
+                    if outer:
+                        w.set((kx + dx, ky + dy, z), "glass_pane", "x" if abs(ux) < 0.7 else "y")
+                    else:
+                        w.set((kx + dx, ky + dy, z), None)
+
+
 def build_castle(w, z0, rng):
     L = LAYOUT
     X0, X1, Y0, Y1, H = L["x0"], L["x1"], L["y0"], L["y1"], L["wall_h"]
@@ -457,25 +591,11 @@ def build_castle(w, z0, rng):
     w.set((gx - 2, gy - 5, z0 + 4), "lantern")
     w.set((gx + 2, gy - 5, z0 + 4), "lantern")
 
-    # башня яйца
+    # башня яйца: внутри винтовая лестница и комната яйца (keep_interior)
     kx, ky, kr = L["keep"]
-    top = round_tower(w, kx, ky, kr, z0, L["keep_h"], rng, roof=False)
-    for dx in range(-kr - 2, kr + 3):                              # балкон
-        for dy in range(-kr - 2, kr + 3):
-            d = math.hypot(dx, dy)
-            if kr < d <= kr + 2:
-                w.set((kx + dx, ky + dy, top - 9), "stone_brick_slab", "top")
-                if d > kr + 1.2 and (dx + dy) % 2 == 0:
-                    w.set((kx + dx, ky + dy, top - 8), "stone_brick_slab")
-    for ang in range(0, 360, 30):                                  # большие окна наверху
-        a = math.radians(ang)
-        x, y = kx + round(math.cos(a) * kr), ky + round(math.sin(a) * kr)
-        for j in range(4):
-            w.set((x, y, top - 7 + j), "glass_pane", "x" if abs(math.cos(a)) < 0.7 else "y")
-    w.set((kx, ky, top - 8), "obsidian")                            # постамент
-    w.set((kx, ky, top - 7), "obsidian")
+    top = round_tower(w, kx, ky, kr, z0, L["keep_h"], rng, roof=False, floors=False)
+    keep_interior(w, kx, ky, kr, z0, top, rng)
     cone_roof(w, kx, ky, kr + 1, top + 2, rng, flag="red_wool")
-    w.set((kx, ky, z0 + 1), None)
 
     # зал Ордена
     hx0, hy0, hx1, hy1 = L["hall"]

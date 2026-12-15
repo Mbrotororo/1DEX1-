@@ -214,6 +214,15 @@ class Anim:
         if not rig.animation_data.action:
             rig.animation_data.action = bpy.data.actions.new(f"{ch.name}_act")
         self.act = rig.animation_data.action
+        # слот сразу и через RNA: иначе, если сцену пересчитали (view_layer.update)
+        # до первого ключа, граф зависимостей «не знает», что риг анимирован, и
+        # персонаж стоит в начале координат (фонарь в руке так ломал 1DEX1)
+        ad = rig.animation_data
+        if ad.action_slot is None:
+            slot = next((s for s in self.act.slots if s.identifier == "OB" + rig.name), None)
+            if slot is None:
+                slot = self.act.slots.new(id_type="OBJECT", name=rig.name)
+            ad.action_slot = slot
         self._fc = {}
         self.bones = rig.pose.bones
         self.eye_info = getattr(ch, "eye_info", {}) or {}
@@ -714,3 +723,14 @@ def _add(a, b):
         else:
             out[k] = v
     return out
+
+
+def hard_cut(anim_obj, frame):
+    """Склейка внутри шота: персонаж «перескакивает» на кадре frame. Ключи на
+    кадре frame-1 делаем CONSTANT, чтобы размытие движения не тянуло шлейф
+    между старым и новым местом."""
+    from . import tex
+    for fc in tex.fcurves(anim_obj.rig):
+        for kp in fc.keyframe_points:
+            if abs(kp.co[0] - (frame - 1)) < 0.01:
+                kp.interpolation = "CONSTANT"

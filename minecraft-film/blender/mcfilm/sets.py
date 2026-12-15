@@ -188,3 +188,101 @@ def kitchen_props(Z, seed=5):
         h.rotation_euler = (math.radians(90), 0, math.radians(rng.uniform(0, 180)))
         hams.append(h)
     return {"hams": hams, "food": food}
+
+
+# ---------------------------------------------------------------------------
+# Комната яйца на вершине донжона (сцена 2, 4, 6)
+# ---------------------------------------------------------------------------
+# Донжон: блоки (kx+dx, ky+dy), центр круга — угол блока (0, 22), поэтому
+# настоящая середина комнаты — (0,5; 22,5). Пол комнаты — верх Z+41,
+# постамент — верх Z+42, яйцо стоит на нём (низ Z+42, верх Z+43).
+# Росписи (известняк Z+42..Z+45): восток x=6, запад x=-5, север y=28, юг y=17
+# (грани стен).
+# Окна по диагоналям (подоконник Z+42): СВ, СЗ, ЮЗ, ЮВ.
+# Проём лестницы в полу — восточная и северо-восточная часть кольца 4,2..6.
+
+ROOM_C = (0.5, 22.5)
+# левая рука несёт фонарь: локоть согнут, фонарь у бедра, не задевает ногу
+LANTERN_ARM = {"arm_up.L": (-20, 0, 10), "arm_lo.L": (-62, 0, 0)}
+ROOM_FLOOR = 41.0                    # над Z
+EGG_TOP_OF_PEDESTAL = 42.0           # над Z
+# луна видна в юго-западное окно; тот же угол у лунного света (пресет night)
+MOON_DIR = dict(elev=7, azim=142)
+# стены с росписью. Перед восточной стеной и восточной половиной северной — проём
+# лестницы, поэтому важные для сцены 2 картинки — на западе (луна, рядом
+# юго-западное окно с луной) и на юге (избранный); север — первое, что видит
+# поднявшийся по лестнице (клятва), восток — через проём (драконы).
+MURALS = {"moon": "w", "chosen": "s", "dragons": "e", "oath": "n"}
+
+
+def _mural_plane(name, img_path, wall, Z):
+    """Плоскость 7×3 блока на известняке; картинка читается слева направо,
+    если стоять лицом к стене."""
+    import bpy
+    from . import tex
+    z0, z1 = Z + 42.0, Z + 45.0
+    e = 0.006
+    if wall == "n":      # смотрим на +y: лево — -x
+        pts = [(-3, 28 - e, z0), (4, 28 - e, z0), (4, 28 - e, z1), (-3, 28 - e, z1)]
+    elif wall == "s":    # смотрим на -y: лево — +x
+        pts = [(4, 17 + e, z0), (-3, 17 + e, z0), (-3, 17 + e, z1), (4, 17 + e, z1)]
+    elif wall == "e":    # смотрим на +x: лево — +y
+        pts = [(6 - e, 26, z0), (6 - e, 19, z0), (6 - e, 19, z1), (6 - e, 26, z1)]
+    else:                # запад, смотрим на -x: лево — -y
+        pts = [(-5 + e, 19, z0), (-5 + e, 26, z0), (-5 + e, 26, z1), (-5 + e, 19, z1)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(pts, [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    uv.data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1])
+    me.materials.append(tex.material(name, tex.image(img_path), roughness=0.95,
+                                     specular=0.05))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def egg_room(Z, frames, *, camera=None, egg=True, aura_rate=5.0, beats=(), moon=True,
+             moon_dist=260.0, moon_size=34.0, fill=1.0):
+    """Росписи, яйцо с фиолетовым светом и искрами, луна за юго-западным окном,
+    слабый тёплый «отражённый» свет под потолком.
+    Возвращает dict(egg, egg_light, moon, murals, fill)."""
+    from . import look, props3d
+    out = {"murals": {}}
+    props = os.path.join(paths.FILM, "props")
+    for nm, wall in MURALS.items():
+        out["murals"][nm] = _mural_plane(f"Mural_{nm}", os.path.join(props, f"mural_{nm}.png"),
+                                         wall, Z)
+    if egg:
+        e = props3d.dragon_egg("DragonEgg", (*ROOM_C, Z + EGG_TOP_OF_PEDESTAL))
+        out["egg"] = e
+        out["egg_light"] = look.point("EggLight", (ROOM_C[0], ROOM_C[1], Z + 42.9),
+                                      color=(0.62, 0.25, 1.0), power=90.0, radius=0.35)
+        if beats:
+            props3d.egg_heartbeat(e, out["egg_light"], list(beats))
+        if aura_rate:
+            props3d.egg_aura(e, frames, camera=camera, rate=aura_rate, beats=beats)
+    if moon:
+        d = look.sun_vector(MOON_DIR["elev"], MOON_DIR["azim"])
+        c = (ROOM_C[0], ROOM_C[1], Z + 43.5)
+        loc = tuple(c[i] + d[i] * moon_dist for i in range(3))
+        out["moon"] = props3d.moon("Moon", loc, size=moon_size, face=c)
+    if fill:
+        out["fill"] = look.area("RoomFill", (ROOM_C[0], ROOM_C[1], Z + 47.6),
+                                (ROOM_C[0], ROOM_C[1], Z + 41.0), size=9.0,
+                                power=260.0 * fill, color=(1.0, 0.78, 0.55), shadow=False)
+    return out
+
+
+def keep_stair_points(u0, u1, Z, *, r=5.0, step=0.25):
+    """Точки пути по винтовой лестнице донжона: u — номер ступени (дробный),
+    угол — середина ступени, высота ног — между низом и верхом ступеньки
+    (Z + u + 0,75), радиус r от середины башни (полоса ступеней 4,2..6)."""
+    import math
+    from . import castle
+    pts = []
+    n = max(1, int(round(abs(u1 - u0) / step)))
+    for k in range(n + 1):
+        u = u0 + (u1 - u0) * k / n
+        a = math.radians(castle.KEEP_STAIR_A0 + (u + 0.5) * castle.KEEP_STEP_DEG)
+        pts.append((ROOM_C[0] + r * math.cos(a), ROOM_C[1] + r * math.sin(a), Z + u + 0.75))
+    return pts

@@ -234,9 +234,16 @@ def _prepare_skin(skin_path, name, face):
     face = face or {}
     paint, glasses = face.get("paint"), face.get("glasses")
     moving = face.get("eyes") and face.get("move", True)
-    if not (paint or glasses or moving):
-        return img, {}, None
     arr = tex.pixels(img).copy()
+    # второй слой головы поверх глаз закрывал бы веки (моргание «не видно»):
+    # такие пиксели убираем — под ними в первом слое те же глаза
+    hat_eye = [(8 + ey + r, 40 + ex + k) for (ex, ey, ew, eh) in face.get("eyes", [])
+               for k in range(ew) for r in range(eh)
+               if not glasses and arr[64 - 1 - (8 + ey + r), 40 + ex + k, 3] > 0]
+    if not (paint or glasses or moving or hat_eye):
+        return img, {}, None
+    for (yy, xx) in hat_eye:
+        arr[64 - 1 - yy, xx, 3] = 0.0
     for (x, y, c) in paint or ():                      # дорисовать пиксели лица
         arr[64 - 1 - (8 + y), 8 + x, :3] = _hex(c)
         arr[64 - 1 - (8 + y), 8 + x, 3] = 1.0
@@ -501,3 +508,33 @@ def build(name, skin, *, face=None, slim=None, armor=None, collection=None,
     ch = Character(name, rig, ob, slim, face)
     ch.eye_info = eye_info
     return ch
+
+
+def tongue(ch, collection=None):
+    """Язык (показать язык): розовый брусок под ртом, на кости головы.
+    Создавать сразу после build() — персонаж ещё в позе покоя. Спрятан;
+    показывать show_tongue(ob, f0, f1)."""
+    from . import items
+    face = ch.face or {}
+    mx, my, mw = face.get("mouth") or (3, 6, 2)
+    cx = (-4 + mx + mw / 2) * PX
+    cz = (32 - my - 0.4) * PX
+    w, h, d = 1.6 * PX / 2, 0.9 * PX / 2, 1.6 * PX / 2
+    vs = [(x, y, z) for x in (-w, w) for y in (-d, d) for z in (-h, h)]
+    fs = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    me = bpy.data.meshes.new(f"{ch.name}_tongue")
+    me.from_pydata(vs, [], fs)
+    me.materials.append(tex.flat("tongue", (0.86, 0.36, 0.42), roughness=0.5))
+    ob = bpy.data.objects.new(f"{ch.name}_tongue", me)
+    (collection or bpy.context.scene.collection).objects.link(ob)
+    # передняя грань лица (со вторым слоем) — на -4,5 px; язык торчит на ~1,2 px
+    items.attach(ob, ch.rig, "head", (cx, -5.0 * PX, cz))
+    ob.hide_render = True
+    ob.keyframe_insert("hide_render", frame=0)
+    return ob
+
+
+def show_tongue(ob, f0, f1):
+    for f, hide in ((f0, False), (f1, True)):
+        ob.hide_render = hide
+        ob.keyframe_insert("hide_render", frame=f)

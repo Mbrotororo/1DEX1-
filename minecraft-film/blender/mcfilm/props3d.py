@@ -1,0 +1,397 @@
+"""Объёмный реквизит из текстур Minecraft: яйцо дракона, фонарь в руке, луна.
+
+    egg = props3d.dragon_egg("Egg", (0, 22, Z + 42))
+    props3d.egg_heartbeat(egg, light, [40, 64, 88], f1=240)
+    props3d.egg_teleport(egg, 120, (1.5, 19.0, Z + 41), camera=cam)
+
+    lan = props3d.lantern("Lantern")
+    props3d.hold_lantern(ch, lan, "L")
+
+    moon = props3d.moon("Moon", (60, -30, Z + 70), size=9, face=(0, 22, Z + 43))
+    props3d.moon_redden(moon, 300, 420)
+
+Яйцо — модель ванильного блока (восемь ступенчатых коробок, текстура
+dragon_egg.png). Фонарь — модель блока lantern (корпус 6×7, крышка 4×2,
+ушко из двух скрещённых квадратов). Луна — плоскость с текстурой
+celestial/moon/full_moon.png, светится сама и не отбрасывает тень.
+"""
+
+import math
+import random
+
+import bpy
+from mathutils import Matrix, Vector
+
+from . import blocks, paths, particles, tex
+
+# ---------------------------------------------------------------------------
+# Яйцо дракона
+# ---------------------------------------------------------------------------
+
+# коробки ванильной модели dragon_egg.json, пиксели блока (0..16)
+EGG_BOXES = [
+    ((6, 6, 15), (10, 10, 16)),
+    ((5, 5, 14), (11, 11, 15)),
+    ((4, 4, 13), (12, 12, 14)),
+    ((3, 3, 11), (13, 13, 13)),
+    ((2, 2, 8), (14, 14, 11)),
+    ((1, 1, 3), (15, 15, 8)),
+    ((2, 2, 1), (14, 14, 3)),
+    ((3, 3, 0), (13, 13, 1)),
+]
+
+
+def _uv_box(a, b):
+    """Развёртка коробки как в моделях Minecraft: боковины берут пиксели
+    текстуры по своему месту в блоке."""
+    r = {}
+    for f in ("+x", "-x", "+y", "-y"):
+        u0, u1 = (a[1], b[1]) if f in ("+x", "-x") else (a[0], b[0])
+        r[f] = (u0, 16 - b[2], u1, 16 - a[2])
+    r["+z"] = r["-z"] = (a[0], 16 - b[1], b[0], 16 - a[1])
+    return r
+
+
+def _egg_material():
+    """Чёрное яйцо: фиолетовые крапинки слабо светятся (сила — ключами)."""
+    name = "dragon_egg_glow"
+    mat = bpy.data.materials.get(name)
+    if mat:
+        return mat
+    img = tex.image(paths.BLOCKS + "/dragon_egg.png")
+    mat = tex.material(name, img, roughness=0.45, specular=0.35, emission=2.2)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    timg = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+    # свечение только у фиолетовых пикселей: (синий − зелёный) × 4
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    sub = nt.nodes.new("ShaderNodeMath")
+    sub.operation = "SUBTRACT"
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = 4.0
+    mul.use_clamp = True
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = (0, 0, 0, 1)
+    mix.inputs["B"].default_value = (0.62, 0.22, 1.0, 1)
+    nt.links.new(timg.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Blue"], sub.inputs[0])
+    nt.links.new(sep.outputs["Green"], sub.inputs[1])
+    nt.links.new(sub.outputs[0], mul.inputs[0])
+    nt.links.new(mul.outputs[0], mix.inputs["Factor"])
+    for l in list(nt.links):
+        if l.to_socket == bsdf.inputs["Emission Color"]:
+            nt.links.remove(l)
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Emission Color"])
+    return mat
+
+
+def dragon_egg(name, loc, *, scale=1.0, collection=None):
+    """Яйцо дракона. loc — середина низа (ставим прямо на верх блока)."""
+    m = _egg_material()
+    mesh = blocks._Mesh()
+    for a, b in EGG_BOXES:
+        uvs = _uv_box(a, b)
+        blocks._box_px(mesh, (-0.5, -0.5, 0.0), a, b, uvs, m)
+    ob = mesh.build(name, collection)
+    ob.location = loc
+    ob.scale = (scale,) * 3
+    return ob
+
+
+def egg_heartbeat(egg, light, beats, *, base=2.2, peak=8.0, light_base=None, light_peak=None):
+    """Стук сердца: на каждый удар (кадр) свечение крапинок и фиолетового света
+    вспыхивает двумя толчками («тук-тук») и гаснет."""
+    mat = egg.active_material
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    sock = bsdf.inputs["Emission Strength"]
+    lb = light_base if light_base is not None else (light.data.energy if light else 0)
+    lp = light_peak if light_peak is not None else lb * 2.6
+
+    def key(f, s, l):
+        sock.default_value = s
+        sock.keyframe_insert("default_value", frame=f)
+        if light:
+            light.data.energy = l
+            light.data.keyframe_insert("energy", frame=f)
+
+    beats = sorted(beats)
+    key(beats[0] - 6, base, lb)
+    for i, b in enumerate(beats):
+        # частое сердце: удары ближе 16 кадров — затухание короче
+        gap = beats[i + 1] - b if i + 1 < len(beats) else 99
+        dec = max(8, min(14, gap - 2))
+        key(b - 1, base, lb)
+        key(b + 1, peak, lp)
+        key(b + 4, base * 1.4, lb * 1.2)
+        key(b + 6, peak * 0.8, lp * 0.85)
+        key(b + dec, base, lb)
+
+
+def _vis_keys(ob, keys):
+    """keys: {кадр: виден?} — ключи hide_render (CONSTANT)."""
+    for f in sorted(keys):
+        ob.hide_render = not keys[f]
+        ob.keyframe_insert("hide_render", frame=f)
+
+
+def egg_teleport(egg, frame, to, *, camera=None, seed=0, frm=None):
+    """Хлопок: яйцо исчезает на кадре frame и в тот же кадр стоит в точке to.
+    Фиолетовые искры в обеих точках. frm — откуда (по умолчанию текущее место)."""
+    p0 = Vector(frm) if frm is not None else egg.location.copy()
+    egg.location = p0
+    egg.keyframe_insert("location", frame=frame - 1)
+    egg.location = to
+    egg.keyframe_insert("location", frame=frame)
+    for fc in tex.fcurves(egg):
+        if fc.data_path == "location":
+            for kp in fc.keyframe_points:
+                kp.interpolation = "CONSTANT"
+    h = 0.5 * egg.scale[2]
+    particles.burst(f"{egg.name}_pop{frame}a", (p0.x, p0.y, p0.z + h), frame, kind="portal",
+                    count=22, speed=(0.6, 2.2), life=(12, 26), size=(0.12, 0.05), gravity=0.4,
+                    camera=camera, seed=seed, radius=0.35)
+    particles.burst(f"{egg.name}_pop{frame}b", (to[0], to[1], to[2] + h), frame + 1,
+                    kind="portal", count=16, speed=(0.3, 1.4), life=(10, 22),
+                    size=(0.1, 0.04), gravity=0.4, camera=camera, seed=seed + 1, radius=0.4)
+
+
+def egg_light_follow(egg, light):
+    """Фиолетовый свет переезжает вместе с яйцом (телепорты)."""
+    light.location = (egg.location.x, egg.location.y, egg.location.z + 0.9)
+    bpy.context.view_layer.update()
+    mw = light.matrix_world.copy()
+    light.parent = egg
+    light.matrix_parent_inverse = egg.matrix_world.inverted()
+    light.matrix_world = mw
+
+
+def egg_aura(egg, frames, *, camera=None, rate=6.0, seed=0, beats=(), at=None):
+    """Медленно поднимающиеся фиолетовые искры над яйцом. На удары сердца —
+    короткий выброс ещё нескольких искр (частицы «в такт»)."""
+    x, y, z = at or tuple(egg.location)
+    out = particles.smoke(f"{egg.name}_aura", (x, y, z + 0.35), frames, kind="portal",
+                          rate=rate, life=(30, 54), rise=0.35, drift=(0.0, 0.0),
+                          size=(0.09, 0.03), spread=0.42, camera=camera, seed=seed)
+    rnd = random.Random(seed + 7)
+    for i, b in enumerate(beats):
+        out += particles.burst(f"{egg.name}_beat{i}", (x, y, z + 0.6), b + 1, kind="portal",
+                               count=6, speed=(0.2, 0.6), life=(16, 30), size=(0.08, 0.03),
+                               gravity=0.5, camera=camera, seed=rnd.randint(0, 9999),
+                               radius=0.45)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Фонарь
+# ---------------------------------------------------------------------------
+
+LANTERN_SCALE = 0.62          # блок-фонарь в руке (в игре предмет меньше блока)
+
+
+def lantern(name, *, scale=LANTERN_SCALE, light=True, power=110.0, collection=None):
+    """Фонарь блоком: начало координат — верх ушка (за него держат)."""
+    m = blocks._materials_for("lantern")["side"]
+    mesh = blocks._Mesh()
+    top = 11.0                                    # верх ушка, px
+    o = (-0.5, -0.5, -top / 16)
+    uvs = {f: (0, 2, 6, 9) for f in ("+x", "-x", "+y", "-y")}
+    uvs["+z"] = uvs["-z"] = (0, 9, 6, 15)
+    blocks._box_px(mesh, o, (5, 5, 0), (11, 11, 7), uvs, m)
+    uvs2 = {f: (1, 0, 5, 2) for f in ("+x", "-x", "+y", "-y")}
+    uvs2["+z"] = uvs2["-z"] = (1, 10, 5, 14)
+    blocks._box_px(mesh, o, (6, 6, 7), (10, 10, 9), uvs2, m)
+    # ушко: два скрещённых квадрата 3×2 px
+    s = 1 / 16
+    for (ax, ay), (bx, by), uv in (((6.5, 8), (9.5, 8), (11, 1, 14, 3)),
+                                   ((8, 6.5), (8, 9.5), (11, 10, 14, 12))):
+        u0, v0, u1, v1 = uv
+        q = [(o[0] + ax * s, o[1] + ay * s, o[2] + 9 * s),
+             (o[0] + bx * s, o[1] + by * s, o[2] + 9 * s),
+             (o[0] + bx * s, o[1] + by * s, o[2] + 11 * s),
+             (o[0] + ax * s, o[1] + ay * s, o[2] + 11 * s)]
+        mesh.quad(q, ((u0 / 16, 1 - v1 / 16), (u1 / 16, 1 - v1 / 16),
+                      (u1 / 16, 1 - v0 / 16), (u0 / 16, 1 - v0 / 16)), m)
+    ob = mesh.build(name, collection)
+    ob.scale = (scale,) * 3
+    ob.visible_shadow = False                     # свет внутри — тень корпуса не нужна
+    if light:
+        ld = bpy.data.lights.new(name + "_light", "POINT")
+        ld.color = (1.0, 0.68, 0.36)
+        ld.energy = power
+        ld.shadow_soft_size = 0.12
+        ld.volume_factor = 0.0
+        lo = bpy.data.objects.new(name + "_light", ld)
+        (collection or bpy.context.scene.collection).objects.link(lo)
+        lo.parent = ob
+        lo.location = (0, 0, -7.5 / 16)          # пламя внутри корпуса (локально, до масштаба)
+        ob["light"] = lo.name
+    return ob
+
+
+def hold_lantern(ch, ob, side="R", *, drop_px=3.2):
+    """Фонарь висит из кулака отвесно, куда бы ни смотрела рука: пустышка на
+    кончике кисти, фонарь копирует её положение (поворот — свой, мировой)."""
+    from .character import PX
+    rig = ch.rig
+    bone = f"hand.{side}"
+    bpy.context.view_layer.update()
+    pb = rig.pose.bones[bone]
+    tip = bpy.data.objects.new(f"{ob.name}_grip", None)
+    tip.empty_display_size = 0.05
+    bpy.context.scene.collection.objects.link(tip)
+    want = rig.matrix_world @ pb.matrix @ Matrix.Translation((0, -drop_px * PX, 0))
+    tip.parent = rig
+    tip.parent_type = "BONE"
+    tip.parent_bone = bone
+    bpy.context.view_layer.update()
+    tip.matrix_world = want
+    c = ob.constraints.new("COPY_LOCATION")
+    c.target = tip
+    ob.rotation_euler = (0, 0, 0)
+    return tip
+
+
+def lantern_sway(ob, f0, f1, *, amp=7.0, period=30, seed=0):
+    """Лёгкое покачивание фонаря на ушке (градусы)."""
+    rnd = random.Random(seed)
+    ph = rnd.uniform(0, 6.28)
+    f = f0
+    ob.rotation_euler = (0, 0, 0)
+    ob.keyframe_insert("rotation_euler", frame=f0 - 1)
+    while f <= f1:
+        t = (f - f0) / period * 2 * math.pi
+        k = min(1.0, (f - f0) / period)               # раскачка нарастает
+        ob.rotation_euler = (math.radians(k * amp * math.sin(t + ph)),
+                             math.radians(k * amp * 0.6 * math.sin(0.7 * t + ph * 1.3)), 0)
+        ob.keyframe_insert("rotation_euler", frame=f)
+        f += period // 4
+
+
+# ---------------------------------------------------------------------------
+# Луна
+# ---------------------------------------------------------------------------
+
+def moon(name, loc, *, size=8.0, face=None, camera=None, strength=3.0, collection=None):
+    """Пиксельная луна из игры. face — точка, на которую смотрит плоскость
+    (комната), или camera — следить за камерой."""
+    img = tex.image(paths.ASSETS + "/13_environment/celestial/moon/full_moon.png")
+    mat = bpy.data.materials.get("moon_mc")
+    if mat is None:
+        mat = bpy.data.materials.new("moon_mc")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = img
+        ti.interpolation = "Closest"
+        # белая → кроваво-красная: умножаем на цвет (ключи в moon_redden)
+        tint = nt.nodes.new("ShaderNodeMix")
+        tint.name = "Tint"
+        tint.data_type = "RGBA"
+        tint.blend_type = "MULTIPLY"
+        tint.inputs["Factor"].default_value = 1.0
+        tint.inputs["B"].default_value = (1.0, 1.0, 1.0, 1.0)
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.name = "Glow"
+        em.inputs["Strength"].default_value = strength
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mx = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(ti.outputs["Color"], tint.inputs["A"])
+        nt.links.new(tint.outputs["Result"], em.inputs["Color"])
+        # чёрный фон текстуры — прозрачный (луна в игре накладывается сложением)
+        bw = nt.nodes.new("ShaderNodeRGBToBW")
+        gt = nt.nodes.new("ShaderNodeMath")
+        gt.operation = "GREATER_THAN"
+        gt.inputs[1].default_value = 0.04
+        nt.links.new(ti.outputs["Color"], bw.inputs["Color"])
+        nt.links.new(bw.outputs["Val"], gt.inputs[0])
+        nt.links.new(gt.outputs[0], mx.inputs["Fac"])
+        nt.links.new(tr.outputs["BSDF"], mx.inputs[1])
+        nt.links.new(em.outputs["Emission"], mx.inputs[2])
+        nt.links.new(mx.outputs["Shader"], out.inputs["Surface"])
+        mat.surface_render_method = "DITHERED"
+    me = bpy.data.meshes.new(name)
+    h = size / 2
+    me.from_pydata([(-h, -h, 0), (h, -h, 0), (h, h, 0), (-h, h, 0)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    uv.data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1])
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    (collection or bpy.context.scene.collection).objects.link(ob)
+    ob.location = loc
+    ob.visible_shadow = False
+    ob.visible_diffuse = False
+    ob.visible_glossy = False
+    if camera is not None:
+        c = ob.constraints.new("TRACK_TO")
+        c.target = camera
+        c.track_axis, c.up_axis = "TRACK_Z", "UP_Y"
+    elif face is not None:
+        d = Vector(face) - Vector(loc)
+        ob.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    return ob
+
+
+MOON_RED = (1.0, 0.16, 0.1, 1.0)
+
+
+def moon_redden(ob, f0, f1, *, color=MOON_RED, strength=None):
+    """Луна краснеет от f0 до f1 (кровавая луна)."""
+    nt = ob.active_material.node_tree
+    sock = nt.nodes["Tint"].inputs["B"]
+    sock.default_value = (1.0, 1.0, 1.0, 1.0)
+    sock.keyframe_insert("default_value", frame=f0)
+    sock.default_value = color
+    sock.keyframe_insert("default_value", frame=f1)
+    if strength is not None:
+        g = nt.nodes["Glow"].inputs["Strength"]
+        g.keyframe_insert("default_value", frame=f0)
+        g.default_value = strength
+        g.keyframe_insert("default_value", frame=f1)
+
+
+def lantern_put_down(ob, frame, loc, *, dur=4):
+    """Поставить фонарь из руки на пол/блок: с кадра frame он плавно (dur
+    кадров) опускается из кисти в loc (верх ушка) и дальше стоит сам.
+    Вызывать после всех ключей персонажа: место кисти берём из сцены."""
+    sc = bpy.context.scene
+    cur = sc.frame_current
+    c = next(c for c in ob.constraints if c.type == "COPY_LOCATION")
+    sc.frame_set(frame - 1)
+    held = c.target.matrix_world.translation.copy()
+    sc.frame_set(cur)
+    lantern_rest(ob, loc, since=frame)
+    ob.location = held
+    ob.keyframe_insert("location", frame=frame)
+    ob.location = loc
+    ob.keyframe_insert("location", frame=frame + dur)
+    ob.rotation_euler = (0, 0, 0)
+    ob.keyframe_insert("rotation_euler", frame=frame + dur)
+
+
+def lantern_rest(ob, loc, *, until=None, since=None):
+    """Фонарь стоит/висит сам по себе в точке loc (верх ушка), пока его не взяли.
+    until — кадр, с которого он в руке (связь с кистью включается);
+    since — кадр, с которого его поставили обратно (связь выключается)."""
+    c = next((c for c in ob.constraints if c.type == "COPY_LOCATION"), None)
+    ob.location = loc
+    if c is None:
+        return
+    # только since — с начала в руке; иначе с начала стоит сам по себе
+    keys = {1: 1.0 if (since is not None and until is None) else 0.0}
+    if until is not None:
+        keys[until - 1] = 0.0
+        keys[until] = 1.0
+    if since is not None:
+        keys[since - 1] = 1.0
+        keys[since] = 0.0
+    for f in sorted(keys):
+        c.influence = keys[f]
+        c.keyframe_insert("influence", frame=f)
+    for fc in tex.fcurves(ob):
+        if "influence" in fc.data_path:
+            for kp in fc.keyframe_points:
+                kp.interpolation = "CONSTANT"
