@@ -20,7 +20,8 @@ from mcfilm import anim, character, look, props3d, sets
 from shots import s2_common as S2
 
 F0, F1 = 1, 288
-AT_SILL = (-3.85, 19.2)            # где она тянется к яйцу на юго-западном подоконнике
+AT_SILL = (-3.65, 19.45)           # где она тянется к яйцу на юго-западном подоконнике
+#                                    (угол подоконника — (-4, 19): ближе — рука и нога в нём)
 AT_CHOSEN = (-1.6, 19.0)           # у росписи «избранный» (южная стена, y = 17)
 KEEPER_START_TURN = 141.0          # конец s2_060: смотрит на 1DEX1
 DEX_START_TURN = -36.0             # конец s2_060: на юго-западное окно
@@ -64,17 +65,18 @@ def build():
     k.pose(30, {**ARM, "head": (2, 0, 4)}, easing="EASE_IN_OUT")
     # к юго-западному подоконнику
     T_W1 = 20
-    f = k.walk(T_W1, [(*S2.AT_MURAL, G), (*AT_SILL, G)], speed=1.45, ease=0.3,
+    f = k.walk(T_W1, [(*S2.AT_MURAL, G), (*AT_SILL, G)], speed=1.28, ease=0.3,
                turn_rate=300, override=ARM)
     to_sill = _near(k._turn, _hd(AT_SILL, S2.EGG_SILL))
     k.place(f + 4, turn=to_sill)
     k.face(f, brows=0, mouth=0.1, lids=0.15)
-    REACH = {**ARM, "arm_up.R": (-82, 0, 4), "arm_lo.R": (-8, 0, 0), "chest": (10, 0, 0),
+    # рука чуть выше горизонтали: кисть над краем подоконника (верх Z+42), не в нём
+    REACH = {**ARM, "arm_up.R": (-94, 0, 4), "arm_lo.R": (-8, 0, 0), "chest": (10, 0, 0),
              "head": (14, 0, 0)}
     k.pose(f + 4, {**ARM, "head": (12, 0, 0)})
     T_POP = f + 16
     k.pose(T_POP - 1, REACH, easing="EASE_IN_OUT")
-    k.pose(T_POP + 6, {**REACH, "arm_up.R": (-70, 0, 8)}, easing="EASE_OUT")
+    k.pose(T_POP + 6, {**REACH, "arm_up.R": (-84, 0, 8)}, easing="EASE_OUT")
     k.face(T_POP + 2, brows="up", lids=0.0, mouth=0.05)
     # смотрит, куда оно делось (на юго-восток — налево от неё), разводит руками
     to_se = _near(to_sill, _hd(AT_SILL, S2.EGG_SILL_SE))
