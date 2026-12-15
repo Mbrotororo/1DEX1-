@@ -28,8 +28,9 @@ F0, F1 = 1, 228
 CMD_AT = (-0.85, 12.25)              # Командор левее двери
 DEX_FROM = (1.5, 9.9)
 DEX_AT = (1.6, 11.25)                # перед Командором (до столбика 1,5 м)
-LANTERN_AT = (1.5, 13.5)             # на правом столбике (верх Z+1)
-TAKE_AT = (1.85, 12.78)              # отсюда левая рука достаёт до ушка
+LANTERN_AT = (1.5, 13.25)            # на правом столбике (блок y 13..14, верх Z+1), у края
+TAKE_AT = (1.85, 12.45)              # отсюда левая рука достаёт до ушка; до столбика 0,55 м —
+                                     # повернуться на месте, не задев его рукой
 DOOR_IN = (0.5, 16.2)
 
 # Командор держит трезубец «посохом» (tilt 48 при этой позе руки)
@@ -131,6 +132,9 @@ def build():
     a.place(f + 4, turn=north)
     REACH = {"arm_up.L": (-100, 0, -4), "arm_lo.L": (-6, 0, 0), "chest": (6, 0, 0),
              "head": (14, 0, 0)}
+    # рука к фонарю поднимается согнутой (кисть у груди), потом вытягивается:
+    # прямой рукой маятником снизу — сквозь столбик
+    a.pose(f + 2, {"arm_up.L": (-75, 0, -4), "arm_lo.L": (-70, 0, 0)}, reset=False)
     a.pose(f + 4, "idle", extra=REACH)
     T_TAKE = f + 7
     props3d.lantern_rest(lan, (LANTERN_AT[0], LANTERN_AT[1], Z + 1.0 + 11 / 16 *
@@ -147,8 +151,11 @@ def build():
     items.regrip(tri, T_TAKE + 18, 0)
     c.face(T_TAKE + 18, brows=0)
     T_WALK = T_TAKE + 10
-    f = a.walk(T_WALK, [(*TAKE_AT, Z), (0.6, 12.7, Z), (0.5, 13.8, Z), (*DOOR_IN, Z)],
-               speed=1.25, ease=0.25, turn_rate=300, override=LANTERN_ARM)
+    # дверь и проход между столбиками — 1 блок, а он в плечах 0,94 м: идёт ровно
+    # посередине (x 0,5), фонарь — перед собой (светит в проём), не сбоку
+    LANTERN_DOOR = {"arm_up.L": (-30, 0, -2), "arm_lo.L": (-80, 0, 0)}
+    f = a.walk(T_WALK, [(*TAKE_AT, Z), (0.5, 12.15, Z), (0.5, 13.0, Z), (*DOOR_IN, Z)],
+               speed=1.25, ease=0.25, turn_rate=300, override=LANTERN_DOOR)
     T_IN = f
     door = anim.Anim.heading(0.5 - CMD_AT[0], 14.0 - CMD_AT[1])
     c.place(T_WALK + 10, turn=to_dex)
