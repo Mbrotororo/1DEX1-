@@ -158,6 +158,25 @@ CROWD_CARRY = ("rest_down", "low", "upright")
 
 ARM_BONES = ("arm_up.R", "arm_lo.R", "arm_up.L", "arm_lo.L")
 
+# Движения (MOVES) подобраны от руки в хвате «hold» (рука с оружием опущена
+# вдоль тела). Если в шоте рука уже поднята (держит меч перед собой), прибавка
+# к ней увела бы оружие в голову: рука оружия тогда начинает движение не
+# дальше ANCHOR_LIM° от «hold» по каждой оси. Для «hold» и «idle» — без изменений.
+MOVE_REF = {"arm_up.R": (-18.0, 0.0, -3.0), "arm_lo.R": (-14.0, 0.0, 0.0)}
+ANCHOR_LIM = 20.0
+
+
+def _anchor(bone, base, side):
+    """Опора движения для кости руки оружия: base, подтянутая к «hold»."""
+    ref = None
+    for b0, v in MOVE_REF.items():
+        b, v = _mirror(b0, v) if side == "L" else (b0, v)
+        if b == bone:
+            ref = v
+    if ref is None:
+        return base
+    return tuple(ref[i] + max(-ANCHOR_LIM, min(ANCHOR_LIM, base[i] - ref[i])) for i in range(3))
+
 # поправка хвата (°) для «спокойных» ключей по типу предмета (подобрано
 # проверкой ItemCheck: у меча гарда, ей нужно ещё +20°)
 GRIP_OFFSET = {"sword": 20.0}
@@ -418,6 +437,7 @@ def _apply(a, ob, name, s, e, keys, side, amount, rnd):
             if b not in a.bones:
                 continue
             base = tuple(v_s[b][i] + (v_e[b][i] - v_s[b][i]) * t for i in range(3))
+            base = _anchor(b, base, side)
             a.bone_rot(b, fr, tuple(base[i] + dd[i] * amount * k for i in range(3)),
                        easing="EASE_IN_OUT")
         if ang is not None:
