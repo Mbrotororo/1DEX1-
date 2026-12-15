@@ -37,6 +37,23 @@ PX = 1.0 / 16.0 * 15.0 / 16.0   # метров в одном пикселе мо
 
 FACES = {
     "default":          dict(eyes=[(1, 4, 2, 1), (5, 4, 2, 1)], mouth=(3, 6, 2)),
+    # рыцари Ордена (skins/knights): глаза по пикселям каждого скина;
+    # закрытые шлемы (10, 11, 12) — без глаз: не моргают
+    "knight_01":        dict(eyes=[(1, 4, 1, 2), (6, 4, 1, 2)], mouth=(3, 6, 2)),
+    "knight_02":        dict(eyes=[(1, 4, 2, 2), (5, 4, 2, 2)], mouth=(3, 6, 2)),
+    "knight_03":        dict(eyes=[(1, 3, 2, 2), (5, 3, 2, 2)], mouth=(3, 6, 2)),
+    "knight_04":        dict(eyes=[(1, 3, 2, 1), (5, 3, 2, 1)], mouth=(3, 6, 2)),
+    "knight_05":        dict(eyes=[(1, 4, 2, 2), (5, 4, 2, 2)], mouth=(3, 6, 2)),
+    "knight_06":        dict(eyes=[(1, 5, 2, 2), (5, 5, 2, 2)], mouth=(3, 7, 2)),
+    "knight_07":        dict(eyes=[(1, 4, 2, 2), (5, 4, 2, 2)], mouth=(3, 6, 2)),
+    "knight_08":        dict(eyes=[(1, 4, 2, 1), (5, 4, 2, 1)], mouth=(3, 6, 2)),
+    "knight_09":        dict(eyes=[(1, 3, 2, 1), (5, 3, 2, 1)], mouth=(3, 6, 2)),
+    "knight_10":        dict(eyes=[]),
+    "knight_11":        dict(eyes=[]),
+    "knight_12":        dict(eyes=[]),
+    "commander":        dict(eyes=[(1, 4, 2, 1), (5, 4, 2, 1)], mouth=(3, 6, 2)),
+    "squire":           dict(eyes=[(1, 4, 2, 1), (5, 4, 2, 1)], mouth=(3, 6, 2)),
+    "king":             dict(eyes=[(1, 3, 2, 1), (5, 3, 2, 1)], mouth=(3, 6, 2)),
     "01_herobrine":     dict(eyes=[(1, 4, 2, 1), (5, 4, 2, 1)], glow=(1.0, 1.0, 1.0),
                              move=False, brows="3f2a15", mouth=(3, 6, 2)),
     "02_agent":         dict(eyes=[(1, 4, 2, 1), (5, 4, 2, 1)], mouth=(3, 6, 2)),

@@ -60,7 +60,7 @@ def build():
     camC = look.camera("CamC", lens=30, loc=(3.6, 5.2, Z + 2.2))
 
     # ================= Командор =================
-    cmd = sets.knight("Commander", "alex", armor=sets.NETHERITE, weapon=None)
+    cmd = sets.knight("Commander", sets.COMMANDER_SKIN, armor=None, weapon=None)
     cape = cloth.cape(cmd, wind=0.5, seed=5)
     props = os.path.join(paths.FILM, "props")
     c = anim.Anim(cmd)

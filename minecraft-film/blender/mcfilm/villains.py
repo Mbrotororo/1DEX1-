@@ -68,13 +68,18 @@ def _smile_face():
 
 
 def build(key, name=None, *, loc=(0.0, 0.0, 0.0), turn=0.0, weapon=True, collection=None,
-          frame=1, skin=None, aura=True):
+          frame=1, skin=None, aura=True, glow=None):
     """Злодей из ростера → anim.Anim (у него .ch, .weapon, .role; у Жнеца и
     Тени ещё .aura — тёмная аура, см. aura_fx)."""
     sk, face, wpn, side, tilt, back = ROSTER[key]
     name = name or key.capitalize()
     if key == "smile":
         face = _smile_face()
+    if glow is not None:
+        # глаза светятся (финал сбора): та же разметка лица + свечение
+        base = face if isinstance(face, dict) else character.FACES.get(face or sk)
+        if base is not None and base.get("eyes"):
+            face = dict(base, glow=tuple(glow), move=False)
     ch = character.build(name, skin or f"skins/{sk}.png", face=face, collection=collection)
     w = None
     if weapon and wpn and side:
@@ -103,8 +108,8 @@ def build(key, name=None, *, loc=(0.0, 0.0, 0.0), turn=0.0, weapon=True, collect
 _BACK = ((-0.42, 0.42), (-0.02, 0.32), (1.05, 1.95))     # плечи, спина, голова
 _BODY = ((-0.46, 0.46), (-0.2, 0.2), (0.15, 1.95))       # всё тело
 AURA = {
-    "reaper": dict(core=(0.16, 0.02, 0.42), rim=(0.55, 0.16, 1.0), core_emit=1.4,
-                   rim_emit=3.2, light=(0.55, 0.2, 1.0), power=40.0, emit=(
+    "reaper": dict(core=(0.10, 0.01, 0.30), rim=(0.55, 0.16, 1.0), core_emit=0.8,
+                   rim_emit=3.0, light=(0.55, 0.2, 1.0), power=40.0, emit=(
                        ("aura_purple", 6.0, (30, 50), (0.30, 0.85), _BACK, 0.75, 0.25,
                         (0.7, 1.0)),
                        ("portal", 9.0, (14, 26), (0.10, 0.04), _BODY, 0.9, 0.05,
@@ -116,7 +121,7 @@ AURA = {
                        ("aura_black", 12.0, (12, 22), (0.13, 0.05), _BODY, 0.45, 0.05,
                         (0.8, 1.0)))),
 }
-AURA_LAYERS = (0.9, 1.9, 3.0)   # px: насколько каждая оболочка шире тела
+AURA_LAYERS = (1.6, 2.8, 4.2)   # px: насколько каждая оболочка шире тела
 AURA_SPAN = 600                 # кадров частиц после появления
 
 
@@ -177,13 +182,13 @@ def _aura_material(key):
     nz.inputs["Roughness"].default_value = 0.55
     k = N("ShaderNodeAttribute")
     k.attribute_name = "aura_k"                      # 0 — ближняя оболочка, 2 — дальняя
-    thr = remap(k.outputs["Fac"], 0.0, 2.0, 0.40, 0.55)
+    thr = remap(k.outputs["Fac"], 0.0, 2.0, 0.43, 0.56)
     mask = remap(nz.outputs["Fac"], thr, math("ADD", thr, 0.17), 0.0, 1.0, smooth=True)
     lw = N("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.45
     face = lw.outputs["Facing"]
-    edge = remap(face, 0.0, 1.0, 0.12, 1.0)
-    layer = remap(k.outputs["Fac"], 0.0, 2.0, 0.95, 0.5)
+    edge = remap(face, 0.0, 1.0, 0.04, 1.0)
+    layer = remap(k.outputs["Fac"], 0.0, 2.0, 0.7, 0.35)
     alpha = math("MULTIPLY", math("MULTIPLY", mask, edge), layer, clamp=True)
     col = N("ShaderNodeMix")
     col.data_type = "RGBA"
@@ -363,6 +368,55 @@ def ghost(ch, alpha=0.45, tint=(0.75, 0.85, 1.0), glow=0.35):
     return ch
 
 
+def spectral(obs, alpha=0.55, tint=(0.45, 0.7, 1.0), glow=1.2, suffix="_vision",
+             skip=("eye", "glow")):
+    """Видение в огне: объекты (персонаж, яйцо, дракон) — синие полупрозрачные
+    силуэты. Свои копии материалов. Возвращает гнёзда непрозрачности (Fac):
+    fade(socks, ...) их гасит."""
+    socks = []
+    for ob in obs:
+        if ob.type != "MESH":
+            continue
+        for i, m in enumerate(ob.data.materials):
+            if m is None:
+                continue
+            if m.name.endswith(suffix) or any(k in m.name for k in skip):
+                continue
+            g = m.copy()
+            g.name = m.name + suffix
+            nt = g.node_tree
+            out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+            src = out.inputs["Surface"].links[0].from_socket
+            em = nt.nodes.new("ShaderNodeEmission")
+            em.inputs["Color"].default_value = (*tint, 1.0)
+            em.inputs["Strength"].default_value = glow
+            add = nt.nodes.new("ShaderNodeMixShader")
+            add.inputs[0].default_value = 0.65            # больше свечения, меньше текстуры
+            nt.links.new(src, add.inputs[1])
+            nt.links.new(em.outputs[0], add.inputs[2])
+            tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+            mix = nt.nodes.new("ShaderNodeMixShader")
+            mix.inputs[0].default_value = alpha
+            nt.links.new(tr.outputs[0], mix.inputs[1])
+            nt.links.new(add.outputs[0], mix.inputs[2])
+            nt.links.new(mix.outputs[0], out.inputs["Surface"])
+            if hasattr(g, "surface_render_method"):
+                g.surface_render_method = "DITHERED"
+            ob.data.materials[i] = g
+            socks.append(mix.inputs[0])
+        ob.visible_shadow = False
+    return socks
+
+
+def fade(socks, f0, f1, a0, a1):
+    """Непрозрачность видения: a0 в кадре f0 → a1 в кадре f1."""
+    for s in socks:
+        s.default_value = a0
+        s.keyframe_insert("default_value", frame=f0)
+        s.default_value = a1
+        s.keyframe_insert("default_value", frame=f1)
+
+
 def hover(a, f0, f1, *, height=0.12, amp=0.06, period=60, seed=0):
     """Призрак не стоит, а колышется над землёй (ключи cog по Z)."""
     rnd = random.Random(seed)
@@ -440,6 +494,44 @@ def helmet(ch, skin_path, name=None):
     ob.matrix_world = want
     ob["grip_free"] = 0
     return ob
+
+
+def take_off(ch, helm, frame, side="L"):
+    """Снять шлем: в кадре frame шлем переходит с головы в руку (hand.L/R) —
+    ровно там, где был, дальше едет с рукой. Ставить ПОСЛЕ всех ключей рига
+    (a.finish()): положение руки берётся из готовой анимации."""
+    from mathutils import Matrix
+    sc = bpy.context.scene
+    keep = sc.frame_current
+    sc.frame_set(frame)
+    world = helm.matrix_world.copy()
+    bn = f"hand.{side}"
+    b = ch.rig.data.bones[bn]
+    pb = ch.rig.pose.bones[bn]
+    bone_world = ch.rig.matrix_world @ pb.matrix @ Matrix.Translation((0, b.length, 0))
+    hand = helm.copy()
+    hand.name = helm.name + "_hand"
+    for c in helm.users_collection:
+        c.objects.link(hand)
+    hand.parent = ch.rig
+    hand.parent_type = "BONE"
+    hand.parent_bone = bn
+    hand.matrix_parent_inverse = bone_world.inverted() @ world
+    hand.matrix_basis = Matrix.Identity(4)
+    sc.frame_set(keep)
+    for ob, shown in ((helm, (1, frame - 1)), (hand, (frame, 100000))):
+        for f, hid in ((shown[0] - 1, True), (shown[0], False), (shown[1], False),
+                       (shown[1] + 1, True)):
+            if f < 0:
+                continue
+            ob.hide_render = hid
+            ob.hide_viewport = hid
+            ob.keyframe_insert("hide_render", frame=f)
+            ob.keyframe_insert("hide_viewport", frame=f)
+        for fc in tex.fcurves(ob):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "CONSTANT"
+    return hand
 
 
 def _cache(name):

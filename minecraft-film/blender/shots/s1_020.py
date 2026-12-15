@@ -17,8 +17,8 @@ ARMOR = {"helmet": "iron", "chest": "iron", "legs": "iron", "boots": "iron"}
 
 
 def knight(name, skin):
-    ch = character.build(name, os.path.join(paths.DEFAULT_SKINS, "wide", f"{skin}.png"),
-                         armor=ARMOR)
+    from mcfilm import sets
+    ch = character.build(name, sets.skin_path(skin))
     items.hold(ch, items.build("iron_sword", obj_name=f"{name}_sword"), "R")
     return ch
 
@@ -29,7 +29,7 @@ def build():
     top = Z + 15                                    # пол на стене
 
     # --- часовой: смотрит в долину, зевает, чешет шлем, уходит ---
-    a = anim.Anim(knight("Guard_A", "kai"))
+    a = anim.Anim(knight("Guard_A", "knight_10"))
     # ходовая часть стены — 2 м (y -35..-33), зубцы (блок + плита, 1,5 м) через
     # блок: стоит посреди прохода, в 1 м от зубцов — потягиваясь (руки вверх
     # через «вперёд»), левой рукой в броне не задевает плиту зубца.
@@ -68,7 +68,7 @@ def build():
     a.life(1, F1, seed=21, amount=0.8)
 
     # --- сменщик: поднимается по лестнице, подходит, кивает, встаёт на пост ---
-    b = anim.Anim(knight("Guard_B", "steve"))
+    b = anim.Anim(knight("Guard_B", "knight_08"))
     # стоит на ступени x = 24 (восточная половина, верх Z + 13)
     b.place(1, (24.8, -31.9, Z + 13.0), turn=90)
     f = b.walk(1, [(24.8, -31.9, Z + 13.0), (26.6, -31.9, top), (26.6, -33.5, top),

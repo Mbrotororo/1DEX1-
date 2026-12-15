@@ -126,7 +126,7 @@ for n, t, tint in (("brown_mushroom", "brown_mushroom", None),
     DEFS[n] = dict(kind="cross", side=t, alpha="CLIP", tint=tint, solid=False)
 # пламя костра (анимированная текстура из .mcmeta, светится)
 DEFS["soul_campfire_fire"] = dict(kind="cross", side="soul_campfire_fire", alpha="CLIP",
-                                  emission=6.0, tint=None, solid=False)
+                                  emission=3.5, tint=None, solid=False)
 DEFS["campfire_fire"] = dict(kind="cross", side="campfire_fire", alpha="CLIP",
                              emission=6.0, tint=None, solid=False)
 DEFS["soul_fire"] = dict(kind="cross", side="soul_fire_0", alpha="CLIP",

@@ -1,0 +1,100 @@
+"""s3_090 · УЛЫБКА и ДВОЙНИК (8 с = 192 кадра).
+
+1) Темнота между деревьями. Там, где никого не было, загорается ухмылка —
+   глаза и зубы. Голова чуть наклоняется. Стоп-кадр в белый. Ухмылка гаснет.
+2) Херобрин у костра поднимает руку, разминает пальцы, поворачивает голову.
+   Камера уходит вбок — и за его спиной в темноте стоит Двойник и повторяет
+   каждое движение с опозданием на полсекунды. Стоп-кадр в оранжево-красный.
+"""
+
+import math
+
+from mathutils import Vector
+
+from mcfilm import sfx, villains as V
+
+from shots import s0_common as S0
+from shots import s3_common as S3
+
+F0, F1 = 1, 192
+T_GRIN = 18              # загорается ухмылка
+T_SMILE_FREEZE = 58
+T_GONE = 84              # гаснет
+T_CUT = 96
+T_HAND = 104             # Херобрин поднимает руку
+T_DBL_FREEZE = 166
+
+
+def build():
+    S3.camp((F0, F1))
+    S3.bench()
+    present = [k for k in S3.ORDER]
+    cast = S3.crowd((F0, F1), present, seed=90, double=False, finish=False)
+    hb = cast["herobrine"]
+
+    # --- Улыбка между деревьями: видна только ухмылка ---
+    sdx, sdy = S3.SPOTS["smile"]
+    sx, sy, sz = S3.at(sdx, sdy)
+    sm = V.build("smile", loc=(sx, sy, sz), turn=S3.face_fire(sdx, sdy), frame=F0)
+    sm.pose(F0, "idle", extra={"head": (-4, 0, 0)})
+    sm.pose(T_GRIN + 20, "idle", extra={"head": (-4, 6, 14)})
+    sm.pose(T_GONE, "idle", extra={"head": (-6, 8, 22)})
+    sm.finish()
+    V.eyes_glow(sm.ch, T_GRIN, strength=10.0, start=0.0, dur=14)
+    V.eyes_glow(sm.ch, T_GONE - 10, strength=0.0, start=10.0, dur=10)
+    S0.show(sm.rig, T_GRIN - 1, T_GONE + 1)
+    sfx.at(T_GRIN, "ambient/cave/cave13", pos=(sx, sy, sz), vol=0.5)
+
+    # --- Херобрин: рука, пальцы, голова. Двойник — с опозданием 12 кадров ---
+    seated = hb.seated
+    hand_up = dict(seated, **{"arm_up.R": (-88, 0, -14), "arm_lo.R": (-70, 0, 0),
+                               "head": (4, 0, 0)})
+    hb.pose(T_HAND, "sit", extra=seated)
+    hb.pose(T_HAND + 14, "sit", extra=hand_up, easing="EASE_IN_OUT")
+    # разминает кисть: предплечье крутится туда-обратно
+    for k, yaw in enumerate((40, -30, 35, 0)):
+        hb.bone_rot("arm_lo.R", T_HAND + 20 + k * 7, (-70, yaw, 0), easing="EASE_IN_OUT")
+    hb.pose(T_HAND + 52, "sit", extra=dict(hand_up, head=(2, -38, 0), chest=(14, -8, 0)),
+            easing="EASE_IN_OUT")
+    hb.pose(T_DBL_FREEZE - 4, "sit", extra=dict(seated, head=(2, -40, 0), chest=(14, -9, 0)),
+            easing="EASE_IN_OUT")
+    for a in cast.values():
+        a.finish()
+
+    ddx, ddy = S3.SPOTS["double"]
+    dx, dy, dz = S3.at(ddx, ddy)
+    dbl = V.build("double", loc=(dx, dy, dz), turn=180, frame=F0)
+    dbl.pose(F0, "hold", extra={"head": (10, 0, 0), "chest": (6, 0, 0)})
+    V.mirror_delay(hb, dbl, 12, F0, F1, bones=("head", "chest", "arm_up.R", "arm_lo.R"))
+    V.eyes_glow(dbl.ch, T_CUT, strength=8.0, start=2.0, dur=30)
+    S3.hold_still(dbl, T_DBL_FREEZE, 14)
+    dbl.finish()
+    sfx.at(T_HAND + 28, "synth/heartbeat", vol=0.5, flat=True)
+
+    # камера 1: от костра в темноту, на место Улыбки
+    fx, fy = S3.FIRE
+    gz = S3.GZ
+    to_sm = (Vector((sx, sy, 0)) - Vector((fx, fy, 0))).normalized()
+    c1 = Vector((fx, fy, 0)) + to_sm * 1.6 + Vector((-to_sm.y, to_sm.x, 0)) * 0.6
+    cam1 = S3.camera("Cam1", 30)
+    S3.camera_move(cam1, [
+        (F0, (c1.x, c1.y, gz + 1.5), (sx, sy, sz + 1.6), 34),
+        (T_SMILE_FREEZE, (c1.x + to_sm.x * 0.8, c1.y + to_sm.y * 0.8, gz + 1.55),
+         (sx, sy, sz + 1.65), 52),
+        (T_CUT, (c1.x + to_sm.x * 1.0, c1.y + to_sm.y * 1.0, gz + 1.55), (sx, sy, sz + 1.65), 54),
+    ], ease="EASE_IN_OUT", shake=0.008, seed=90)
+
+    # камера 2: за плечом Херобрина → вбок, открывается Двойник позади
+    hx, hy, hz = S3.at(*S3.SPOTS["herobrine"])
+    mid = Vector(((hx + dx) / 2, (hy + dy) / 2, 0))
+    cam2 = S3.camera("Cam2", 30)
+    S3.camera_move(cam2, [
+        (T_CUT, (hx + 1.2, hy + 1.6, hz + 1.35), (hx - 0.2, hy - 0.3, hz + 1.1), 30),
+        (T_HAND + 40, (hx + 2.4, hy + 0.4, hz + 1.4), (mid.x, mid.y, hz + 1.3), 30),
+        (T_DBL_FREEZE, (hx + 3.3, hy - 1.2, hz + 1.5), (mid.x - 0.1, mid.y - 0.3, hz + 1.4), 32),
+        (F1, (hx + 3.3, hy - 1.2, hz + 1.5), (mid.x - 0.1, mid.y - 0.3, hz + 1.4), 32),
+    ], ease="EASE_IN_OUT", shake=0.008, seed=91)
+    S3.cuts([(F0, cam1), (T_CUT, cam2)])
+    S3.freeze_tint(T_SMILE_FREEZE, V.COLOR["smile"], dur=12)
+    S3.freeze_tint(T_DBL_FREEZE, V.COLOR["double"])
+    return dict(frames=(F0, F1))

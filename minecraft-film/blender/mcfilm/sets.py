@@ -13,7 +13,12 @@ from . import anim, character, cloth, items, paths, sfx
 
 IRON = {"helmet": "iron", "chest": "iron", "legs": "iron", "boots": "iron"}
 NETHERITE = {"chest": "netherite", "legs": "netherite", "boots": "netherite"}
-KNIGHT_SKINS = ["kai", "efe", "noor", "steve", "zuri", "ari", "makena", "sunny"]
+# скины рыцарей Ордена (skins/knights, скачаны — см. SOURCES.md): броня уже
+# нарисована на скине, железные доспехи поверх не надеваются. Порядок — чтобы
+# рядом не стояли похожие (открытые лица вперемешку с закрытыми шлемами)
+KNIGHT_SKINS = ["knight_01", "knight_04", "knight_02", "knight_10", "knight_03", "knight_06",
+                "knight_07", "knight_12", "knight_08", "knight_11", "knight_09", "knight_05"]
+COMMANDER_SKIN = "commander"
 
 # пары для фехтования (x, y) и место в строю (x, y) — на тренировочном дворе
 PAIRS = [((-13.0, -13.0), (-10.8, -13.0)), ((-5.5, -20.0), (-5.5, -17.8)),
@@ -28,9 +33,19 @@ STAND = (-9.0, 7.6)                                  # трибуна Коман
 YARD_SUN = dict(elev=36, azim=130)
 
 
+def skin_path(skin):
+    """Имя скина → PNG: сначала рыцари Ордена (skins/knights), потом скины игры."""
+    own = os.path.join(paths.FILM, "skins", "knights", f"{skin}.png")
+    if os.path.exists(own):
+        return own
+    return os.path.join(paths.DEFAULT_SKINS, "wide", f"{skin}.png")
+
+
 def knight(name, skin, armor=IRON, weapon="iron_sword"):
-    ch = character.build(name, os.path.join(paths.DEFAULT_SKINS, "wide", f"{skin}.png"),
-                         armor=armor)
+    path = skin_path(skin)
+    if "knights" in path and armor is IRON:
+        armor = None                    # доспехи нарисованы на самом скине
+    ch = character.build(name, path, armor=armor)
     if weapon:
         items.hold(ch, items.build(weapon, obj_name=f"{name}_w"), "R")
     return ch
@@ -86,7 +101,7 @@ def training_yard(Z, mode="spar", frames=(1, 240), seed=0):
     items.hold_shield(grey, items.shield("Grey_shield"))
     g = anim.Anim(grey)
 
-    cmd = knight("Commander", "alex", armor=NETHERITE, weapon=None)
+    cmd = knight("Commander", COMMANDER_SKIN, armor=None, weapon=None)
     cloth.cape(cmd, wind=0.8, seed=5)
     c = anim.Anim(cmd)
     c.place(f0, (*STAND, Z + 2.0), turn=-8)

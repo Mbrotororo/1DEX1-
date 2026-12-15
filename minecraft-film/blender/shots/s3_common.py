@@ -248,9 +248,14 @@ def camp(frames, *, moon=True, fire=True, fog=0.0035, fire_power=260.0):
         m.active_material.node_tree.nodes["Tint"].inputs["B"].default_value = props3d.MOON_RED
         out["moon"] = m
     look.compositor(grade="night", bloom=0.6, vignette=0.45, threshold=0.8)
+    # туман лагеря не светится ни от луны, ни от заливки, ни от костра: любой
+    # свет сквозь дырочки в листве тёмного дуба рисует в тумане решётку
+    # размытых пятен (проверено: даже костёр с объёмом 0.2). Ореол огня — bloom.
     for ob in bpy.data.objects:
-        if ob.type == "LIGHT" and ob.data.type == "SUN":
-            ob.data.volume_factor = 0.25
+        if ob.type == "LIGHT":
+            if ob.data.type in ("SUN", "AREA") or ob.name.startswith("SoulFire"):
+                ob.data.volume_factor = 0.0
+    bpy.context.scene.view_settings.exposure = 1.05     # ночь, но читаемая
     return out
 
 
@@ -325,10 +330,12 @@ def seated_herobrine(frame, f1, *, seed=31):
 
 
 def crowd(frames, present, *, seed=0, skip=(), herobrine=True, double=True, look_at=None,
-          life=0.6, alive=True, finish=True, alive_until=None):
+          life=0.6, alive=True, finish=True, alive_until=None, glow=None):
     """Злодеи у костра: стоят на своих местах лицом к огню, дышат, оружие живое.
     present — кто из ORDER уже пришёл; skip — кого шот ставит сам.
-    look_at — (кадр, точка): все поворачивают головы туда. Возвращает dict."""
+    look_at — (кадр, точка): все поворачивают головы туда.
+    glow — {ключ: цвет}: у кого глаза светятся (V.build(glow=...)). Возвращает dict."""
+    glow = glow or {}
     f0, f1 = frames
     out = {}
     if herobrine and "herobrine" not in skip:
@@ -339,7 +346,7 @@ def crowd(frames, present, *, seed=0, skip=(), herobrine=True, double=True, look
         if k in skip:
             continue
         dx, dy = SPOTS[k]
-        a = V.build(k, loc=at(dx, dy), turn=face_fire(dx, dy), frame=f0)
+        a = V.build(k, loc=at(dx, dy), turn=face_fire(dx, dy), frame=f0, glow=glow.get(k))
         a.pose(f0, "hold" if a.weapon is not None and a.weapon.parent_bone else "idle")
         if k == "ghost":
             V.ghost(a.ch)
@@ -362,7 +369,7 @@ def crowd(frames, present, *, seed=0, skip=(), herobrine=True, double=True, look
         out[k] = a
     if double and "double" not in skip:
         dx, dy = SPOTS["double"]
-        d = V.build("double", loc=at(dx, dy), turn=180, frame=f0)
+        d = V.build("double", loc=at(dx, dy), turn=180, frame=f0, glow=glow.get("double"))
         d.pose(f0, "hold", extra={"head": (10, 0, 0), "chest": (6, 0, 0)})
         if "herobrine" in out:
             V.mirror_delay(out["herobrine"], d, 12, f0, f1, bones=("head", "chest"))
@@ -449,6 +456,12 @@ def camera_move(cam, keys, *, clearance=0.7, **kw):
     fixed = []
     for f, loc, target, lens in keys:
         x, y, z = loc
+        for t in TREES:                     # не ближе 2 м к оси ствола 2×2
+            dx, dy = x - t[0], y - t[1]
+            d = math.hypot(dx, dy)
+            if d < 2.0 and z < t[2] + 6:
+                k = 2.0 / max(d, 1e-3)
+                x, y = t[0] + dx * k, t[1] + dy * k
         z = max(z, ground_max(x, y) + clearance)
         fixed.append((f, (x, y, z), target, lens))
     # промежутки между ключами: проверить середину пути
