@@ -27,13 +27,15 @@ from mathutils import Matrix, Quaternion, Vector
 
 from mcfilm import anim, character, fidget, items, look, sets, world
 
-F0, F1 = 1, 430
+F0, F1 = 1, 476
 DEX = (14.0, -27.3)                  # где 1DEX1 остановился в s1_130
 # лестница к южной стене: полуступень x 13,5..14 (верх Z+2); ноги в ширину
 # 0,5 м — ровно ступень: чуть к западу, правая нога не в подступенке x = 14
 BELIY0 = (13.70, -32.0)
-BELIY1 = (13.6, -28.75)              # подошёл к 1DEX1
-BELIY2 = (13.85, -28.2)              # шаг ближе — постучать по груди
+# Белый подходит к 1DEX1 с запада — со стороны стойки с мечами (x 9..12, y -29):
+# к ней и обратно — пара шагов, проход между стойкой и 1DEX1 — 1,5 м
+BELIY1 = (12.95, -27.2)              # подошёл к 1DEX1
+BELIY2 = (13.1, -27.25)              # шаг ближе — постучать по груди
 T_B, T_C, T_D = 56, 132, 210         # монтаж
 
 CLAP_OPEN = {"arm_up.R": (-58, 0, -18), "arm_lo.R": (-48, 0, 0),
@@ -91,7 +93,7 @@ def build():
     camA = look.camera("CamA", lens=28, loc=(11.6, -24.0, Z + 2.6))
     camB = look.camera("CamB", lens=42, loc=(14.7, -26.5, Z + 2.0), fstop=3.5, focus=5.6)
     camC = look.camera("CamC", lens=38, loc=(13.4, -30.7, Z + 2.5), fstop=3.5, focus=3.5)
-    camD = look.camera("CamD", lens=30, loc=(18.6, -28.4, Z + 1.7))
+    camD = look.camera("CamD", lens=30, loc=(13.2, -23.4, Z + 2.1))
     camE = look.camera("CamE", lens=38, loc=(15.7, -29.5, Z + 1.25))
 
     # --- Белый ---
@@ -136,9 +138,9 @@ def build():
     b.face(T_C + 58, brows=0, mouth=0.12)
     # спрыгивает со ступени к 1DEX1
     b.pose(T_D + 2, "idle", extra={"head": (8, 0, 0)})
-    f = b.jump(T_D + 4, height=0.45, dist=1.7, dz=-2.0, land_pose="idle")
+    f = b.hop_down(T_D + 4, dist=1.7, dz=-2.0)
     jx, jy, _ = b._loc
-    f = b.walk(f + 2, [(jx, jy, Z), BELIY1 + (Z,)], speed=1.7)
+    f = b.walk(f + 2, [(jx, jy, Z), (12.95, -28.3, Z), BELIY1 + (Z,)], speed=2.0)
     turn_dex = anim.Anim.heading(DEX[0] - BELIY1[0], DEX[1] - BELIY1[1])
     b.place(f, turn=b._turn)
     b.place(f + 6, turn=turn_dex)
@@ -153,12 +155,10 @@ def build():
     b.pose(T_TAP_AXE + 15, "idle", extra={"head": (4, 0, 0)})
     b.face(T_TAP_AXE + 8, brows="up", mouth=0.22)
     # к стойке: меч с перекладины
-    # мечи висят на северной грани перекладины: берёт с севера, лицом на юг.
-    # Обходит восточный край стойки (x 12) между ней и 1DEX1 (x 14)
+    # мечи висят на северной грани перекладины: берёт с севера, лицом на юг
     rx = sets.RACK_X[2]
     take_at = (rx, sets.RACK_Y + 0.62)
-    via = (12.75, -27.45)
-    f = b.walk(T_TAP_AXE + 18, [BELIY1 + (Z,), via + (Z,), take_at + (Z,)], speed=1.4)
+    f = b.walk(T_TAP_AXE + 18, [BELIY1 + (Z,), take_at + (Z,)], speed=1.7)
     turn_rack = anim.Anim.heading(rx - take_at[0], sets.RACK_Y - take_at[1])
     b.place(f, turn=b._turn)
     b.place(f + 4, turn=turn_rack)
@@ -179,7 +179,7 @@ def build():
                         "head": (4, 10, 0)}, easing="EASE_OUT")
     b.pose(T_TOSS + 8, "idle", extra={"head": (8, 0, 0)})
     # к 1DEX1 вплотную: два стука пальцем по груди
-    f = b.walk(T_TOSS + 4, [take_at + (Z,), via + (Z,), BELIY2 + (Z,)], speed=1.4)
+    f = b.walk(T_TOSS + 4, [take_at + (Z,), BELIY2 + (Z,)], speed=1.7)
     turn_dex2 = anim.Anim.heading(DEX[0] - BELIY2[0], DEX[1] - BELIY2[1])
     b.place(f, turn=b._turn)
     b.place(f + 4, turn=turn_dex2)
@@ -191,10 +191,8 @@ def build():
     b.pose(T_CHEST + 14, "idle", extra={"head": (6, 0, 0)})
     b.face(T_CHEST + 10, brows=0, mouth=0.16)
     # уходит во двор, на северо-запад
-    # сперва шаг назад-влево, прочь от 1DEX1 (не сквозь топор в его руке),
-    # вдоль южной стороны стойки и за её западным краем — во двор
-    b.walk(T_CHEST + 18, [BELIY2 + (Z,), (13.2, -29.3, Z), (8.2, -29.6, Z),
-                          (6.5, -27.0, Z)], speed=1.5)
+    # сперва шаг назад-влево, прочь от 1DEX1 (не сквозь топор в его руке)
+    b.walk(T_CHEST + 18, [BELIY2 + (Z,), (12.3, -26.2, Z), (10.0, -22.0, Z)], speed=1.5)
     b.life(1, F1, seed=141, amount=0.4)
 
     # --- 1DEX1 ---
@@ -260,14 +258,10 @@ def build():
     a.pose(T_TAP_AXE - 8, PRESENT, easing="EASE_OUT")
     a.pose(T_TAP_AXE + 14, PRESENT, extra={"head": (6, 0, 0)})
     a.face(T_TAP_AXE + 2, brows="up", mouth=0.15)
-    # Белый уходит к стойке — 1DEX1 следит (стойка на западе: поворачивается
-    # и сам); меч летит в траву — брови вверх
-    a.place(T_TAP_AXE + 22, turn=to_beliy1)
-    a.place(T_TAP_AXE + 34, turn=-50)
-    a.place(T_TOSS + 8, turn=-50)
-    a.place(T_CHEST - 6, turn=to_beliy1)
-    a.pose(T_TAP_AXE + 24, "hold", extra={"head": (-4, -22, 0)})
-    a.pose(T_TOSS - 4, "hold", extra={"head": (4, -34, 0)})
+    # Белый уходит к стойке (за его спиной, на западе) — 1DEX1 следит;
+    # меч летит в траву — брови вверх
+    a.pose(T_TAP_AXE + 24, "hold", extra={"head": (-4, 0, 0)})
+    a.pose(T_TOSS - 4, "hold", extra={"head": (4, -8, 0)})
     a.face(T_TOSS + 4, brows="up", mouth=0.3)
     # стук по груди: смотрит на палец
     a.pose(T_CHEST - 4, "hold", extra={"head": (22, 0, 0), "chest": (-4, 0, 0)})
@@ -330,6 +324,8 @@ def build():
     sc.frame_set(F0)
     T_E = T_CHEST + 20                                 # склейка на финальный крупный
     print(f"s1_140: take={T_TAKE} toss={T_TOSS} chest={T_CHEST} E={T_E}")
+    # финал (на топор, потом на свою грудь) — не меньше 2 с после стука
+    assert T_CHEST + 50 <= F1, f"s1_140: финал не помещается (chest={T_CHEST}, F1={F1})"
 
     # --- свет ---
     sc2 = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
@@ -358,12 +354,14 @@ def build():
         (T_C, (13.4, -30.7, Z + 2.5), (14.0, -27.3, Z + 1.5), 38),
         (T_D, (13.5, -30.6, Z + 2.45), (14.0, -27.3, Z + 1.55), 44),
     ], ease="EASE_IN_OUT", shake=0.02, seed=33)
+    # D — пара в профиль со двора (с севера): 1DEX1 слева, Белый справа, за
+    # ними стойка и лестница, с которой он спрыгнул
     look.camera_move(camD, [
-        (T_D, (18.6, -28.4, Z + 1.7), (13.8, -29.6, Z + 1.8), 30),
-        (T_D + 60, (18.4, -28.3, Z + 1.65), (13.6, -28.4, Z + 1.55), 32),
-        (T_TAKE, (18.2, -28.0, Z + 1.65), (12.9, -28.2, Z + 1.5), 32),
-        (T_CHEST, (17.6, -27.9, Z + 1.65), (13.9, -27.8, Z + 1.55), 36),
-        (T_E, (17.5, -27.85, Z + 1.64), (13.95, -27.7, Z + 1.55), 38),
+        (T_D, (13.2, -23.4, Z + 2.1), (13.4, -30.0, Z + 1.6), 30),
+        (T_D + 60, (13.1, -23.5, Z + 2.0), (13.3, -27.6, Z + 1.45), 32),
+        (T_TAKE, (12.7, -23.5, Z + 2.0), (12.4, -27.6, Z + 1.45), 32),
+        (T_CHEST, (13.2, -23.6, Z + 1.95), (13.55, -27.4, Z + 1.5), 36),
+        (T_E, (13.25, -23.65, Z + 1.95), (13.6, -27.3, Z + 1.5), 38),
     ], ease="EASE_IN_OUT", shake=0.025, seed=34)
     # E: финал — лицо 1DEX1 (3/4 с юго-востока, чуть снизу — под чёлку), Белый
     # уходит на северо-запад за его спиной; медленный наезд

@@ -618,6 +618,33 @@ class Anim:
         self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
         return f_land + 6
 
+    def hop_down(self, frame, dist, dz, *, height=0.5, n_air=16, land_pose="idle"):
+        """Спрыгнуть с уступа (ступени, телеги) вперёд на dist м и вниз на dz (< 0).
+        В отличие от jump(dz=...) — сначала вперёд и чуть вверх (ступни проходят
+        над краем уступа), потом вниз: у jump с dz < 0 тело сразу идёт вниз и ноги
+        проходят сквозь край. Возвращает кадр, когда он снова стоит."""
+        x0, y0, z0 = self._loc
+        fx, fy = self._fwd()
+        self.pose(frame, "idle")
+        self.pose(frame + 4, "crouch")
+        f_off = frame + 6
+        for k in range(n_air + 1):
+            t = k / n_air
+            u = math.sin(math.pi * t / 2)                 # вперёд — сразу, к концу тише
+            z = z0 + height * math.sin(math.pi * t) + dz * t * t
+            self.place(f_off + k, (x0 + fx * dist * u, y0 + fy * dist * u, z), interp="LINEAR")
+        self.pose(f_off + 3, {"leg_up.R": (-40, 0, 0), "leg_lo.R": (60, 0, 0),
+                              "leg_up.L": (-30, 0, 0), "leg_lo.L": (50, 0, 0),
+                              "arm_up.R": (-30, 0, -20), "arm_up.L": (-30, 0, 20)},
+                  easing="EASE_OUT")
+        self.pose(f_off + n_air - 4, {"arm_up.R": (-40, 0, -25), "arm_up.L": (-40, 0, 25)})
+        f_land = f_off + n_air
+        self._free.append((f_off + 1, f_land - 1))
+        self.pose(f_land, "crouch", reset=True)
+        self.pose(f_land + 6, land_pose)
+        self._loc = (x0 + fx * dist, y0 + fy * dist, z0 + dz)
+        return f_land + 6
+
     def hop_to(self, frame, q, *, height=0.32, n_air=9, crouch=3, extra=None, override=None,
                turn_rate=720.0):
         """Запрыгнуть на блок (ступень) в точку q = (x, y, z ног): как автопрыжок в
