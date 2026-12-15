@@ -483,9 +483,9 @@ def build():
     S5.jolt(camA, T_SHOVE + 2, amp=0.04, dur=8, seed=1)
     camB = S5.camera("CamB", 28)
     S5.look.camera_move(camB, [
-        (T_B, (C1[0] + 1.6, C1[1] + 0.95, Z + 1.75), (C1[0] - 0.6, C1[1] - 0.2, Z + 1.5), 30),
-        (T_P2 + 6, (C1[0] + 1.55, C1[1] + 0.95, Z + 1.75), (P2[0] + 0.4, P2[1], Z + 1.35), 28),
-        (T_C - 1, (C1[0] + 1.5, C1[1] + 1.0, Z + 1.7), (H2[0] - 0.2, H2[1], Z + 1.35), 28),
+        (T_B, (C1[0] + 2.6, C1[1] + 1.5, Z + 1.95), (C1[0] - 0.6, C1[1] - 0.2, Z + 1.4), 30),
+        (T_P2 + 6, (C1[0] + 2.55, C1[1] + 1.5, Z + 1.95), (P2[0] + 0.4, P2[1], Z + 1.3), 28),
+        (T_C - 1, (C1[0] + 2.5, C1[1] + 1.55, Z + 1.9), (H2[0] - 0.2, H2[1], Z + 1.3), 28),
     ], ease="EASE_IN_OUT", shake=0.014, seed=5191)
     for f in (T_SLASH2 + 6, T_CTR + 5, T_CHOP2 + 4):
         S5.jolt(camB, f, amp=0.04, dur=8, seed=f)
@@ -498,8 +498,8 @@ def build():
     S5.jolt(camC, T_BREAK, amp=0.09, dur=14, seed=4)
     camD = S5.camera("CamD", 40)
     S5.look.camera_move(camD, [
-        (T_D, (C2[0] - 0.6, C2[1] + 0.95, Z + 1.5), (C2[0], C2[1], Z + 1.45), 40),
-        (T_E - 1, (C2[0] - 0.55, C2[1] + 0.9, Z + 1.5), (C2[0], C2[1] - 0.05, Z + 1.4), 44),
+        (T_D, (C2[0] - 1.1, C2[1] + 1.7, Z + 1.55), (C2[0], C2[1], Z + 1.3), 32),
+        (T_E - 1, (C2[0] - 1.0, C2[1] + 1.6, Z + 1.55), (C2[0], C2[1] - 0.05, Z + 1.25), 36),
     ], ease="EASE_IN_OUT", shake=0.008, seed=5193)
     camE = S5.camera("CamE", 20)
     S5.look.camera_move(camE, [
@@ -512,12 +512,12 @@ def build():
     S5.jolt(camE, f_crash, amp=0.12, dur=16, seed=8)
     fx_, fy_ = math.sin(math.radians(to_cm)), -math.cos(math.radians(to_cm))
     lx, ly = -fy_, fx_
-    cf = (A1[0] - fx_ * 1.0 + lx * 0.45, A1[1] - fy_ * 1.0 + ly * 0.45)
+    cf = (A1[0] - fx_ * 2.0 + lx * 0.85, A1[1] - fy_ * 2.0 + ly * 0.85)
     camF = S5.camera("CamF", 30)
     S5.look.camera_move(camF, [
-        (T_F, (cf[0], cf[1], Z + 1.85), (sx, C2[1], Z + 0.9), 30),
-        (T_YANK, (cf[0] + 0.05, cf[1] + 0.05, Z + 1.8), (sx - 0.2, C2[1] - 0.2, Z + 0.8), 30),
-        (T_G - 1, (cf[0] + 0.1, cf[1] + 0.1, Z + 1.8), (pull_end[0], pull_end[1], Z + 0.5), 28),
+        (T_F, (cf[0], cf[1], Z + 2.1), (sx, C2[1], Z + 0.9), 30),
+        (T_YANK, (cf[0] + 0.05, cf[1] + 0.05, Z + 2.05), (sx - 0.2, C2[1] - 0.2, Z + 0.8), 30),
+        (T_G - 1, (cf[0] + 0.1, cf[1] + 0.1, Z + 2.0), (pull_end[0], pull_end[1], Z + 0.5), 28),
     ], ease="EASE_IN_OUT", shake=0.012, seed=5195)
     S5.jolt(camF, T_SHOOT, amp=0.03, dur=6, seed=9)
     S5.jolt(camF, T_YANK + 4, amp=0.06, dur=10, seed=10)
