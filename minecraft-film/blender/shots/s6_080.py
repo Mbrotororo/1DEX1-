@@ -136,7 +136,7 @@ def build():
     hb.finish()
     db = S6.villain("double", frame=F0, loc=(*S6.D_IN, G), turn=S6.hd(S6.D_IN, S6.DX_END))
     db.pose(F0, "hold")
-    V.mirror_delay(hb, db, 22, F0, F1, bones=("head", "arm_up.R", "arm_lo.R"))
+    V.mirror_delay(hb, db, 22, F0, F1, bones=("head", "arm_up.L", "arm_lo.L"))
     db.life(F0, F1, seed=6083, amount=0.15)
     db.finish()
 

@@ -5,7 +5,7 @@ A (1–28): общий со стены за залом: 1DEX1 после сал�
 груди. Пыль, грохот черепицы.
 B (29–57): сбоку: едет на спине по скату ногами вперёд, как с горки, —
 ногами в стену внешней стены. Подбросило, упал обратно.
-C (58–120): со стены сверху, в лицо: голова откинута, глаза закрыты.
+C (58–120): от стены, сверху-спереди: голова откинута, глаза закрыты.
 Поднимает голову — яйцо стучит, светится. Полуулыбка, роняет голову.
 Потом глаза — вверх, назад, на окно башни — и округляются (что там — s6_100).
 """
@@ -41,6 +41,19 @@ def fall_at(Z, G, k):
     return (S6.C[0] + S6.NW_DIR[0] * d, S6.C[1] + S6.NW_DIR[1] * d, z)
 
 
+def landing(Z, G):
+    """Где и когда падает на крышу: (T_LAND, LAND, STOP, поворот в полёте, поворот
+    на скате). STOP — где лежит в конце (ступни в стене); им пользуется s6_110."""
+    k_land = next(k for k in range(K0, K0 + 60)
+                  if fall_at(Z, G, k)[2] <= roof_z(Z, fall_at(Z, G, k)[1]) + LIFT)
+    lx, ly, _ = fall_at(Z, G, k_land)
+    land = (lx, ly, roof_z(Z, ly) + LIFT)
+    stop = (lx - 0.62, 37.84, roof_z(Z, 37.84) + LIFT)     # ступни — в стену (y 38)
+    t_se = S6.hd((0, 0), (-S6.NW_DIR[0], -S6.NW_DIR[1]))   # спиной к окну, как в s6_080
+    t_slide = S6.near(t_se, S6.hd(land[:2], stop[:2]))      # в воздухе: +150° влево
+    return k_land - K0, land, stop, t_se, t_slide
+
+
 def build():
     cams = {k: look.camera(f"Cam{k}", lens=30, loc=(0, 0, 0)) for k in "ABC"}
     cuts = [(F0, cams["A"]), (T_B, cams["B"]), (T_C, cams["C"])]
@@ -50,16 +63,8 @@ def build():
     egg, light = env["egg"], env["egg_light"]
     S5.key_visible(env["glass"], F0, False)          # окно уже разбито
 
-    # ---- где падает: первый кадр, когда ноги ниже ската
-    k_land = next(k for k in range(K0, K0 + 60)
-                  if fall_at(Z, G, k)[2] <= roof_z(Z, fall_at(Z, G, k)[1]) + LIFT)
-    T_LAND = k_land - K0
-    lx, ly, _ = fall_at(Z, G, k_land)
-    LAND = (lx, ly, roof_z(Z, ly) + LIFT)
-    STOP = (lx - 0.62, 37.84, roof_z(Z, 37.84) + LIFT)     # ступни — в стену (y 38)
+    T_LAND, LAND, STOP, t_se, t_slide = landing(Z, G)
     T_STOP = T_LAND + 15
-    t_se = S6.hd((0, 0), (-S6.NW_DIR[0], -S6.NW_DIR[1]))   # спиной к окну, как в s6_080
-    t_slide = S6.near(t_se, S6.hd(LAND[:2], STOP[:2]))      # в воздухе: +150° влево
 
     # ================= 1DEX1 =================
     a = S6.dex(frame=F0, loc=fall_at(Z, G, K0 + F0), turn=t_se, axe=True)
@@ -139,11 +144,11 @@ def build():
     props3d.egg_heartbeat(egg, light, [b for b in beats if F0 <= b <= F1], peak=10.0)
 
     # ================= камеры =================
-    # A: со стены за залом: башня, крыша — падает с башни на крышу
+    # A: со стены за залом (восточнее трубы): башня, крыша — падает на крышу
     look.camera_move(cams["A"], [
-        (F0, (-19.5, 38.6, Z + 17.2), fall_at(Z, G, K0 + 6), 20),
-        (T_LAND, (-19.45, 38.6, Z + 17.15), (LAND[0], LAND[1], LAND[2] + 0.8), 24),
-        (T_B - 1, (-19.4, 38.6, Z + 17.1), (LAND[0] - 0.3, LAND[1] + 0.9, LAND[2] - 0.2), 26),
+        (F0, (-14.5, 39.0, Z + 17.5), fall_at(Z, G, K0 + 6), 18),
+        (T_LAND, (-14.45, 39.0, Z + 17.45), (LAND[0], LAND[1], LAND[2] + 0.8), 22),
+        (T_B - 1, (-14.4, 39.0, Z + 17.4), (LAND[0] - 0.3, LAND[1] + 0.9, LAND[2] - 0.2), 24),
     ], ease="EASE_OUT", shake=0.012, seed=6092)
     # B: сбоку, над скатом: едет справа налево — в стену
     look.camera_move(cams["B"], [
@@ -151,11 +156,11 @@ def build():
         (T_STOP, (-15.4, 36.75, Z + 13.55), (STOP[0], 37.2, Z + 11.7), 28),
         (T_C - 1, (-15.38, 36.8, Z + 13.5), (STOP[0], 37.15, Z + 11.8), 30),
     ], ease="EASE_IN_OUT", shake=0.008, seed=6093)
-    # C: со стены, сверху — в лицо
+    # C: от стены, сверху-спереди: лицо, яйцо на груди
     look.camera_move(cams["C"], [
-        (T_C, (-13.0, 38.25, Z + 16.4), (STOP[0], 36.9, Z + 11.9), 30),
-        (T_EGG + 20, (-13.0, 38.25, Z + 16.35), (STOP[0], 36.85, Z + 12.0), 34),
-        (F1, (-13.0, 38.27, Z + 16.3), (STOP[0], 36.7, Z + 12.1), 40),
+        (T_C, (-12.3, 37.92, Z + 13.6), (STOP[0], 37.0, Z + 11.7), 24),
+        (T_EGG + 20, (-12.3, 37.92, Z + 13.55), (STOP[0], 36.9, Z + 11.8), 28),
+        (F1, (-12.32, 37.92, Z + 13.5), (STOP[0], 36.75, Z + 11.95), 32),
     ], ease="EASE_IN_OUT", shake=0.004, seed=6094)
     S2.cuts(cuts)
     return dict(frames=(F0, F1))
