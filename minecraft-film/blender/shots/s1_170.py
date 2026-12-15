@@ -24,6 +24,7 @@ import math
 import os
 
 import bpy
+from mathutils import Vector
 
 from mcfilm import anim, character, items, look, particles, paths, sets, world
 from mcfilm.character import PX
@@ -102,9 +103,9 @@ def build():
     items.on_back(dex, axe, "axe")
     props = os.path.join(paths.FILM, "props")
     pie1 = items.hold(dex, items.build(os.path.join(props, "pumpkin_pie_bitten.png"), px=0.032,
-                                       grip=(8, 8), obj_name="Pie_bitten"), "R", tilt=0)
+                                       grip=(8, 14), obj_name="Pie_bitten"), "R", tilt=0)
     pie2 = items.hold(dex, items.build(os.path.join(props, "pumpkin_pie_bitten2.png"),
-                                       px=0.032, grip=(8, 8), obj_name="Pie_bitten2"),
+                                       px=0.032, grip=(8, 14), obj_name="Pie_bitten2"),
                       "R", tilt=0)
     a = anim.Anim(dex)
     a.place(F0, (*START, Z), turn=anim.Anim.heading(13.8 - START[0], -29.2 - START[1]))
@@ -189,7 +190,8 @@ def build():
     _vis(pie1, [(F0, T_BITE)])
     _vis(pie2, [(T_BITE, F1 + 1)])
     sc.frame_set(T_BITE)
-    p_bite = pie2.matrix_world.translation.copy()
+    # надкушенный край — у верха картинки (хват — у нижнего)
+    p_bite = pie2.matrix_world @ Vector((0.0, 9.0 * 0.032, 0.0))
     sc.frame_set(F0)
 
     # ================= Шеф: всё ещё в окне =================

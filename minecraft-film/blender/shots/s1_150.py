@@ -34,6 +34,10 @@ DEX_HIDE = (32.45, 7.33)        # прижался к стене слева от
 DEX_WIN = (34.45, 7.33)         # перед окном
 PIE_AT = (34.5, 8.5)            # пирог на подоконнике (центр)
 PIE_PX = 0.032                  # пирог на подоконнике размером с ладонь, не с колесо
+# пирог держат за край (нижний ряд картинки), а не за середину: так он не входит
+# в свою руку и грудь, когда 1DEX1 ест и бежит (проверено перебором поз)
+PIE_GRIP = (8, 14)
+PIE_CENTER_UP = 4.5            # px: центр пирога выше точки хвата (по картинке)
 
 # Шеф ставит пирог левой рукой (в правой — окорок)
 PUT = {"arm_up.L": (-70, 0, 10), "arm_lo.L": (-22, 0, 0), "chest": (22, 0, 0),
@@ -120,7 +124,7 @@ def build():
     # ================= Шеф =================
     chef = character.build("Chef", "skins/04_shef.png")
     ham = items.hold(chef, items.build("cooked_porkchop", obj_name="Ham"), "R", tilt=60)
-    pie_c = items.hold(chef, items.build("pumpkin_pie", px=PIE_PX, obj_name="Pie_chef"),
+    pie_c = items.hold(chef, items.build("pumpkin_pie", px=PIE_PX, grip=PIE_GRIP, obj_name="Pie_chef"),
                        "L", tilt=0)
     c = anim.Anim(chef)
     c.place(F0, (*CHEF0, Z), turn=0)
@@ -193,10 +197,10 @@ def build():
     dex = character.build("1DEX1", "skins/10_1dex1.png")
     axe = items.build("diamond_axe", obj_name="Axe_back")
     items.on_back(dex, axe, "axe")
-    pie_h = items.hold(dex, items.build("pumpkin_pie", px=PIE_PX, obj_name="Pie_dex"), "R",
+    pie_h = items.hold(dex, items.build("pumpkin_pie", px=PIE_PX, grip=PIE_GRIP, obj_name="Pie_dex"), "R",
                        tilt=0)
     bitten = os.path.join(paths.FILM, "props", "pumpkin_pie_bitten.png")
-    pie_hb = items.hold(dex, items.build(bitten, px=PIE_PX, grip=(8, 8),
+    pie_hb = items.hold(dex, items.build(bitten, px=PIE_PX, grip=PIE_GRIP,
                                          obj_name="Pie_dex_bitten"), "R", tilt=0)
     a = anim.Anim(dex)
     east = anim.Anim.heading(1, 0)
@@ -260,8 +264,12 @@ def build():
     a.finish()
 
     # ================= пирог =================
-    pie = items.build("pumpkin_pie", px=PIE_PX, grip=(8, 8), obj_name="Pie")
-    sets._lay(pie, *PIE_AT, Z + sets.KITCHEN_SILL_Z, 15, px=PIE_PX)
+    pie = items.build("pumpkin_pie", px=PIE_PX, grip=PIE_GRIP, obj_name="Pie")
+    # точка хвата у края: сдвинуть, чтобы центр пирога лёг в PIE_AT
+    yaw = math.radians(15)
+    d = PIE_CENTER_UP * PIE_PX
+    sets._lay(pie, PIE_AT[0] + math.sin(yaw) * d, PIE_AT[1] - math.cos(yaw) * d,
+              Z + sets.KITCHEN_SILL_Z, 15, px=PIE_PX)
     bpy.context.view_layer.update()          # иначе matrix_world ещё единичная
     m_sill = pie.matrix_world.copy()
     kp = _Keyer(pie)
@@ -278,7 +286,8 @@ def build():
                     kind="poof", rate=5, life=(20, 34), rise=0.35, drift=(0.05, -0.04),
                     size=(0.05, 0.16), spread=0.08, camera=camA, seed=150)
     sc.frame_set(T_BITE)
-    p_bite = pie_hb.matrix_world.translation.copy()
+    # надкушенный край — у верха картинки (хват — у нижнего)
+    p_bite = pie_hb.matrix_world @ Vector((0.0, 9.0 * PIE_PX, 0.0))
     sc.frame_set(F0)
     particles.burst("Crumbs", tuple(p_bite), T_BITE, kind="chip", count=7,
                     speed=(0.4, 1.1), life=(8, 14), size=(0.035, 0.02), gravity=-7.0,

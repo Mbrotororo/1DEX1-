@@ -83,7 +83,7 @@ def build():
     axe = items.build("diamond_axe", obj_name="Axe_back")
     items.on_back(dex, axe, "axe")
     bitten = os.path.join(paths.FILM, "props", "pumpkin_pie_bitten.png")
-    items.hold(dex, items.build(bitten, px=0.032, grip=(8, 8), obj_name="Pie_dex_bitten"),
+    items.hold(dex, items.build(bitten, px=0.032, grip=(8, 14), obj_name="Pie_dex_bitten"),
                "R", tilt=0)
     a = anim.Anim(dex)
     west = anim.Anim.heading(-1, 0)
