@@ -232,6 +232,8 @@ def build():
 
     # --- 3. бросок ---
     a.pose(T_WIND, TWIRL, extra={"head": (-10, 14, 0)})
+    # рука идёт вверх сбоку, снаружи: по прямой топор прошёл бы сквозь голову
+    a.pose(T_WIND + 4, {"arm_up.R": (-110, 0, 40), "arm_lo.R": (-50, 0, 0)}, reset=False)
     a.pose(T_WIND + 8, WIND, easing="EASE_OUT")
     a.pose(T_REL - 1, WIND, extra={"arm_up.R": (-6, 0, 0)})
     a.pose(T_REL, THROW_MID, easing="EASE_IN")
