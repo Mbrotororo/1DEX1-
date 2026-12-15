@@ -22,7 +22,7 @@ def build():
     a.tilt(1, x=-90)
     lying = {"head": (12, 0, 0), "chest": (24, 0, 0),
              "arm_up.R": (-28, 0, 14), "arm_lo.R": (-78, 0, 0),
-             "arm_up.L": (-8, 0, 7), "arm_lo.L": (-14, 0, 0)}
+             "arm_up.L": (-22, 0, 7), "arm_lo.L": (-14, 0, 0)}
     a.pose(1, lying)
     # глаза круглые: брови вверх, рот «о»
     a.face(1, brows=0, mouth=0.1, lids=0.0)
