@@ -73,6 +73,55 @@ def boxes(body_list):
     return out
 
 
+def obb(rig, part, lo, hi):
+    """Коробка части в мире на текущем кадре: (центр, оси-столбцы, полуразмеры)."""
+    m = np.array(rig.matrix_world) @ np.array(rig.pose.bones[part].matrix)
+    c = m[:3, :3] @ ((lo + hi) * 0.5) + m[:3, 3]
+    ax = m[:3, :3].copy()
+    sc = np.linalg.norm(ax, axis=0)
+    ax = ax / sc
+    half = (hi - lo) * 0.5 * sc
+    return c, ax, half
+
+
+def obb_overlap(a, b):
+    """Глубина пересечения двух повёрнутых коробок (м), 0 — не пересекаются
+    (теорема о разделяющей оси: 15 осей)."""
+    ca, A, ha = a
+    cb, B, hb = b
+    d = cb - ca
+    axes = [A[:, i] for i in range(3)] + [B[:, i] for i in range(3)]
+    for i in range(3):
+        for j in range(3):
+            v = np.cross(A[:, i], B[:, j])
+            n = np.linalg.norm(v)
+            if n > 1e-6:
+                axes.append(v / n)
+    best = 9.0
+    for L in axes:
+        ra = np.sum(ha * np.abs(A.T @ L))
+        rb = np.sum(hb * np.abs(B.T @ L))
+        o = ra + rb - abs(d @ L)
+        if o <= 0:
+            return 0.0
+        best = min(best, o)
+    return best
+
+
+def severed(me_ob, rig):
+    """Кости, отрубленные к текущему кадру (gore.sever прячет их маской cut_*),
+    со всеми детьми: их коробки не считаются."""
+    out = set()
+    for mod in me_ob.modifiers:
+        if mod.type == "MASK" and mod.name.startswith("cut_") and mod.show_render:
+            bone = mod.vertex_group[len("cut_"):]
+            if bone in rig.data.bones:
+                b = rig.data.bones[bone]
+                out.add(b.name)
+                out.update(c.name for c in b.children_recursive)
+    return out
+
+
 def item_points(ob):
     """Уникальные вершины предмета (N, 3) в его локальных осях."""
     n = len(ob.data.vertices)

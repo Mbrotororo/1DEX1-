@@ -48,6 +48,20 @@ CAM_SEED = 183050
 D_XY = (-0.85, -48.15)
 
 
+# где топор лёг на доски (физика в этом шоте, замер в кадре F1) — для s9_186/s9_190
+AXE_DECK_MW = (-0.7134, 0.7008, -0.0, 1.6475, 0.7008, 0.7134, 0.0004, -47.8361,
+               0.0003, 0.0002, -1.0, 92.0375, 0.0, 0.0, 0.0, 1.0)
+
+
+def deck_axe(name="AxeDeck"):
+    """Топор 1DEX1 лежит на досках моста, как упал в s9_183."""
+    from mathutils import Matrix
+    from mcfilm import items
+    ob = items.build("diamond_axe", obj_name=name)
+    ob.matrix_world = Matrix([AXE_DECK_MW[i * 4:(i + 1) * 4] for i in range(4)])
+    return ob
+
+
 def spots(Z):
     """K — колени Херобрина (s9_180), D — где стоит 1DEX1."""
     K, _E, _P2 = P180.spots(Z)
