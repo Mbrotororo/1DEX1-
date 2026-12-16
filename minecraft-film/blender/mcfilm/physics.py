@@ -282,8 +282,12 @@ def release(ob, frame, *, vel=None, add=(0.0, 0.0, 0.0), spin=None, sound="auto"
     shape = _shape(free)
     com = shape[0]
     q0 = mw.to_quaternion()
-    p0 = mw @ (Vector((com.x / max(mw.to_scale().x, 1e-6), com.y / max(mw.to_scale().y, 1e-6),
-                       com.z / max(mw.to_scale().z, 1e-6))))
+    # масштаб со знаком: у предмета в левой руке матрица зеркальная (to_scale < 0)
+    sc = mw.to_scale()
+
+    def _div(c, s):
+        return c / (s if abs(s) > 1e-6 else math.copysign(1e-6, s))
+    p0 = mw @ Vector((_div(com.x, sc.x), _div(com.y, sc.y), _div(com.z, sc.z)))
     if spin is None:
         spin = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))
         spin = spin.normalized() * rnd.uniform(4.0, 9.0)

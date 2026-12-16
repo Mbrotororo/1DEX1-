@@ -666,3 +666,117 @@ def show_tongue(ob, f0, f1):
     for f, hide in ((f0, False), (f1, True)):
         ob.hide_render = hide
         ob.keyframe_insert("hide_render", frame=f)
+
+
+# ------------------------------------------------------------------ раны по ходу боя
+# области развёртки скина 64×64 (x0, y0, x1, y1), y — сверху, как в редакторе
+_LEGS = [(0, 16, 16, 32), (16, 48, 32, 64)]
+_BODY = [(16, 16, 40, 32)]
+_ARMS = [(40, 16, 56, 32), (32, 48, 48, 64)]
+_BODY_FRONT = (20, 20, 28, 32)
+_ARM_R_FRONT = (44, 20, 48, 32)
+_FACE = (8, 8, 16, 16)
+
+
+def _damage_arr(base, level, seed):
+    """Скин с ранами уровня level (1 — грязь, 2 — + царапины и кровь,
+    3 — + порванное худи, синяк). Прозрачность не меняется."""
+    import random
+    rnd = random.Random(seed + 101 * level)
+    arr = base.copy()
+    H = arr.shape[0]
+
+    def px(x, y):
+        return arr[H - 1 - y, x]
+
+    def opaque(x, y):
+        return px(x, y)[3] > 0.5
+
+    def paint(x, y, rgb, k=1.0):
+        p = px(x, y)
+        if p[3] > 0.5:
+            p[:3] = p[:3] * (1 - k) + np.array(rgb) * k
+
+    mud = (0.27, 0.21, 0.14)
+    blood = (0.42, 0.03, 0.03)
+    dark_blood = (0.25, 0.02, 0.02)
+    dirt_frac = {1: 0.10, 2: 0.17, 3: 0.24}[level]
+    for (x0, y0, x1, y1) in _LEGS + _BODY + _ARMS:
+        for y in range(y0, y1):
+            # грязь гуще книзу (брызги с травы)
+            w = 0.5 + (y - y0) / max(1, y1 - y0)
+            for x in range(x0, x1):
+                if rnd.random() < dirt_frac * w:
+                    paint(x, y, mud, rnd.uniform(0.35, 0.75))
+    if level >= 2:
+        fx0, fy0 = _FACE[:2]
+        for (x, y) in ((1, 5), (2, 6), (6, 2), (7, 3)):           # царапины на щеке и лбу
+            paint(fx0 + x, fy0 + y, blood, 0.85)
+        for _ in range(4 if level == 2 else 9):                     # потёки крови
+            x = rnd.randrange(_BODY_FRONT[0], _BODY_FRONT[2])
+            y = rnd.randrange(_BODY_FRONT[1], _BODY_FRONT[3] - 3)
+            for k in range(rnd.randint(2, 4)):
+                paint(x, y + k, blood if k < 2 else dark_blood, 0.8)
+        for _ in range(2 if level == 2 else 5):
+            x = rnd.randrange(_ARM_R_FRONT[0], _ARM_R_FRONT[2])
+            y = rnd.randrange(_ARM_R_FRONT[1], _ARM_R_FRONT[3] - 2)
+            paint(x, y, blood, 0.8)
+            paint(x, y + 1, dark_blood, 0.7)
+    if level >= 3:
+        fx0, fy0 = _FACE[:2]
+        for (x, y) in ((5, 3), (6, 3), (5, 4)):                     # синяк у глаза
+            paint(fx0 + x, fy0 + y, (0.30, 0.16, 0.30), 0.45)
+        for (x, y) in ((3, 7), (4, 7)):                             # кровь у рта
+            paint(fx0 + x, fy0 + y, blood, 0.8)
+        skin = np.array((0.87, 0.67, 0.54))                         # тон кожи
+        x0, y0, x1, y1 = _BODY[0]
+        for _ in range(7):                                          # дыры в худи
+            cx, cy = rnd.randrange(x0 + 1, x1 - 1), rnd.randrange(y0 + 1, y1 - 1)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0):
+                    if rnd.random() < 0.7 and opaque(cx + dx, cy + dy):
+                        paint(cx + dx, cy + dy, skin, 1.0)
+            paint(cx, cy + 1, dark_blood, 0.7)
+    return arr
+
+
+def damage(name, keys, *, seed=0):
+    """Раны на скине персонажа name по ходу боя: keys = [(кадр, уровень 0–3), ...].
+    Каждый уровень — своя картинка (из исходного скина); переключение мгновенное."""
+    m = bpy.data.materials.get(f"{name}_skin")
+    if m is None:
+        return
+    nt = m.node_tree
+    base = next(n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image is not None)
+    arr0 = tex.pixels(base.image).copy()
+    vec = base.inputs["Vector"].links[0].from_socket if base.inputs["Vector"].is_linked else None
+    targets = [l.to_socket for l in base.outputs["Color"].links]
+    lvl = nt.nodes.new("ShaderNodeValue")
+    lvl.name = "DamageLevel"
+    col = base.outputs["Color"]
+    for L in (1, 2, 3):
+        img = tex.new_image(f"{name}_skin_dmg{L}", _damage_arr(arr0, L, seed))
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        t.interpolation = "Closest"
+        t.extension = base.extension
+        if vec is not None:
+            nt.links.new(vec, t.inputs["Vector"])
+        ge = nt.nodes.new("ShaderNodeMath")
+        ge.operation = "GREATER_THAN"
+        nt.links.new(lvl.outputs[0], ge.inputs[0])
+        ge.inputs[1].default_value = L - 0.5
+        mix = nt.nodes.new("ShaderNodeMixRGB")
+        nt.links.new(ge.outputs[0], mix.inputs[0])
+        nt.links.new(col, mix.inputs[1])
+        nt.links.new(t.outputs["Color"], mix.inputs[2])
+        col = mix.outputs[0]
+    for s in targets:
+        nt.links.new(col, s)
+    sock = lvl.outputs[0]
+    for f, L in sorted(keys):
+        sock.default_value = float(L)
+        sock.keyframe_insert("default_value", frame=f)
+    for fc in tex.fcurves(nt):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "CONSTANT"
