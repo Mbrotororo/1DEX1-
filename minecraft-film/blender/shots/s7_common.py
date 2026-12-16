@@ -393,3 +393,60 @@ def egg_move(egg, a, keys, *, easing="EASE_IN_OUT"):
             for kp in fc.keyframe_points:
                 kp.interpolation = "BEZIER"
                 kp.easing = easing
+
+
+def draw_axe_at(d, frame, *, base="kneel", extra=None, settle=14):
+    """Как S5.draw_axe, но из любой стойки (на коленях в вагонетке): рука за
+    плечо — хват (frame + 5) — топор к бою (frame + settle)."""
+    extra = dict(extra or {})
+    reach = {"arm_up.R": (-172, 0, -18), "arm_lo.R": (-70, 0, 0), "head": (-4, 10, 0),
+             "chest": (-4, -10, 0)}
+    pull = {"arm_up.R": (-150, 0, 10), "arm_lo.R": (-20, 0, 0), "chest": (-6, 8, 0)}
+    ready = {"arm_up.R": (-34, 0, -6), "arm_lo.R": (-40, 0, 0), "chest": (8, 0, 0)}
+    d.pose(frame, base, extra={**extra, **reach}, easing="EASE_OUT")
+    S5.key_visible(d.axe_back, frame + 5, False)
+    S5.key_visible(d.axe_hand, frame + 5, True)
+    sfx.at(frame + 5, "item/armor/equip_iron", obj=d.rig, vol=0.6, pitch=1.3)
+    d.pose(frame + 8, base, extra={**extra, **pull}, easing="EASE_IN")
+    d.pose(frame + settle, base, extra={**extra, **ready}, easing="EASE_OUT")
+    sfx.at(frame + 10, "entity/player/attack/sweep", obj=d.rig, vol=0.6)
+    return frame + settle
+
+
+def cart_y(s_of, frame, track_=None):
+    """y передней вагонетки на прямом участке (трасса идёт по x = 0,5 на +Y)."""
+    return ROUTE[0][1] + s_of(frame)
+
+
+def on_cart(ob, cart):
+    """Камеру / цель — в оси вагонетки (едут вместе с ней)."""
+    ob.parent = cart
+    ob.matrix_parent_inverse.identity()
+    return ob
+
+
+def surface_frames(name, *, wall_x=3.0, ceil_z=4.0):
+    """Две вложенные пустышки для бега по стене и потолку (правая стена x = 3).
+    Персонаж — дочерний к второй; его оси (lx, ly, lz):
+      пол (оба поворота 0):        мир = (wall_x + ceil_z + lx, ly, lz)
+      стена (первая −90° по Y):     мир = (wall_x − lz, ly, ceil_z + lx)
+      потолок (обе −90°):          мир = (wall_x − lx, ly, ceil_z − lz)
+    Поворот делать, когда ноги в углу (lx = −ceil_z для пол→стена, lx = 0 для
+    стена→потолок): угол — ось поворота, ноги не уходят в камень. → (f1, f2)."""
+    f1 = bpy.data.objects.new(f"{name}_Floor2Wall", None)
+    f2 = bpy.data.objects.new(f"{name}_Wall2Ceil", None)
+    for o in (f1, f2):
+        bpy.context.scene.collection.objects.link(o)
+        o.empty_display_size = 0.3
+    f1.location = (wall_x, 0.0, 0.0)
+    f2.parent = f1
+    f2.matrix_parent_inverse.identity()
+    f2.location = (ceil_z, 0.0, 0.0)
+    return f1, f2
+
+
+def surface_turn(fr, f_at, *, deg=-90.0, dur=4):
+    """Пустышка fr поворачивается вокруг Y на deg за dur кадров с центром f_at."""
+    for f, a in ((f_at - dur // 2, 0.0), (f_at + dur - dur // 2, math.radians(deg))):
+        fr.rotation_euler = (0.0, a, 0.0)
+        fr.keyframe_insert("rotation_euler", index=1, frame=f)
