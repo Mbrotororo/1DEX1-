@@ -31,7 +31,7 @@ CUT_B, CUT_C = 104, 184
 D = (10.2, -26.95)                 # 1DEX1 (после поворота — лицом на восток)
 C1 = (11.62, -27.25)               # Командор у стойки (лицом на запад)
 C2 = (11.2, -27.1)                 # шаг к 1DEX1 с мечом
-C3 = (11.05, -26.95)               # шаг к 1DEX1 без меча
+C3 = (11.12, -26.95)               # шаг к 1DEX1 без меча
 TRIDENT_AT = (12.6, -27.7)         # обломок трезубца воткнут в гравий
 TAKE_I = 2                         # меч у восточного столба (x 11.4)
 
@@ -153,7 +153,7 @@ def build():
     c.pose(T_HANG + 10, "idle", extra=look_d, easing="EASE_IN_OUT")
     f = c.walk(T_HANG + 8, [(*C1, Z), (*C3, Z)], speed=1.0)
     c.place(f + 4, (*C3, Z), turn=west)
-    look_fist = {"head": (20, _yaw(west, C3, (D[0] + 0.3, D[1] - 0.3)), 0)}
+    look_fist = {"head": (14, _yaw(west, C3, (D[0] + 0.3, D[1] - 0.3)), 0)}
     c.pose(f + 4, "idle", extra=look_d)
     c.pose(T_COVER - 2, "idle", extra=look_fist, easing="EASE_IN_OUT")
     c.pose(T_NOD - 4, "idle", extra=dict(look_d, head=(0, look_d["head"][1], 0)),
@@ -238,7 +238,8 @@ def build():
     above = G + Vector((0, 0.08, 0.08))           # снять с крюка: чуть вверх и к себе
     offer = (0.26, -0.50, 1.24)
     hang_path = _mpath([
-        (64, _const(c_rest)), (T_GRAB - 2, _const(G)), (T_GRAB + 6, _const(G)),
+        (64, _const(c_rest)), (72, _const(G + Vector((0, 0.12, 0.14)))),   # над краем стойки
+        (T_GRAB - 2, _const(G)), (T_GRAB + 6, _const(G)),
         (T_GRAB + 12, _const(above)), (T_LIFT + 4, cl((0.3, -0.3, 1.3))),
         (T_OFFER, cl(offer)), (T_BACK + 2, cl(offer)), (T_BACK + 14, cl((0.3, -0.3, 1.3))),
         (T_HANG - 10, _const(above)), (T_HANG - 2, _const(G)), (T_HANG + 6, _const(G)),
@@ -257,7 +258,10 @@ def build():
     def toward(f):
         bpy.context.scene.frame_set(f)
         hilt = sword.matrix_world.translation.copy()
-        return hilt + (Vector((*D, hilt.z)) - hilt).normalized() * 0.3 + Vector((0, 0, -0.04))
+        p = hilt + (Vector((*D, hilt.z)) - hilt).normalized() * 0.3 + Vector((0, 0, -0.04))
+        p.y = max(p.y, D[1] + 0.14)        # левая не заходит за грудь (герб): с северной
+        p.x = max(p.x, D[0] + 0.36)        # стороны и подальше вперёд
+        return p
     r0 = T_OFFER + 2
     miss = max(miss, fight.reach(d, "L", list(range(r0, T_SEE + 21)), _mpath([
         (r0, _const(fight.hand_point(d, "L", r0))), (T_SEE - 2, toward),
