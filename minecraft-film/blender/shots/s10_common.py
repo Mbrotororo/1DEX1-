@@ -544,3 +544,36 @@ def path(keys):
                 return pa.lerp(pb, u)
         return keys[0][1] if f < keys[0][0] else keys[-1][1]
     return at
+
+
+def free_carry(free, held, frames, keyspans, rest_m, *, blend=6):
+    """Предмет, который берут откуда-то и кладут обратно (меч со стойки).
+    free — свободный объект (без родителя), held — такой же в кулаке
+    (items.hold; сам спрятан, служит «где он в руке»). keyspans — [(взял,
+    положил)]: вне них free стоит в rest_m, внутри — в кулаке; на краях за
+    blend кадров переезжает (рука уже там, где он лежит). Ключи — каждый кадр."""
+    from mathutils import Matrix
+    sc = bpy.context.scene
+    free.parent = None
+    free.rotation_mode = "QUATERNION"
+    loc0, q0, s0 = rest_m.decompose()
+    held_m = {}
+    for f in frames:
+        sc.frame_set(f)
+        held_m[f] = held.matrix_world.copy()
+    for f in frames:
+        w = 0.0
+        for a, b in keyspans:
+            if a <= f <= b:
+                w = min(1.0, (f - a) / blend, (b - f) / blend)
+                w = w * w * (3 - 2 * w)
+        l1, q1, _ = held_m[f].decompose()
+        loc = loc0.lerp(l1, w)
+        q = q0.slerp(q1, w)
+        free.matrix_world = Matrix.LocRotScale(loc, q, s0)
+        free.keyframe_insert("location", frame=f)
+        free.keyframe_insert("rotation_quaternion", frame=f)
+    held.hide_render = True
+    held.hide_viewport = True
+    held["grip_free"] = 0
+    return free
