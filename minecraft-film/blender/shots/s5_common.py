@@ -334,16 +334,40 @@ def hand_point(a, frame, side="L"):
 
 
 def drop_item(ob, frame, land, *, rot=(0.0, 0.0, 0.0), fall=10, sound=None, vol=0.6,
-              center=True, via=None, spin=(0.0, 0.0, 0.0)):
+              center=True, via=None, spin=(0.0, 0.0, 0.0), physics=True, seed=0):
     """Предмет выпадает (из руки / с кости): с кадра frame его заменяет копия в
-    мире, которая падает на land (x, y, z) за fall кадров (ускоряясь, как под
-    тяжестью), подпрыгивает и ложится с поворотом rot (градусы, мир).
-    center=True — land это центр предмета (а не его начало координат).
-    via — точка вершины дуги (выбитый из рук предмет летит, а не падает),
-    spin — сколько градусов он прокрутится в полёте до rot."""
+    мире, которая летит к land (x, y, z) за fall кадров и дальше живёт по
+    физике (mcfilm.physics): бьётся о камни, отскакивает, кувыркается и сама
+    ложится плашмя — rot тогда не нужен. via — точка на середине пути (выбитый
+    из рук предмет летит дугой), spin — сколько градусов он прокрутится за полёт.
+    physics=False или fall ≤ 3 («уже лежит к началу шота») — по-старому: копия
+    по ключам ложится на land с поворотом rot (градусы, мир)."""
     from mathutils import Euler
     sc = bpy.context.scene
     keep = sc.frame_current
+    if physics and fall > 3:
+        from mcfilm import physics as PH
+        sc.frame_set(frame)
+        mw0 = ob.matrix_world.copy()
+        shape = PH._shape(ob)
+        s0 = mw0.to_scale()
+        com = shape[0]
+        p0 = mw0 @ Vector((com.x / max(s0.x, 1e-6), com.y / max(s0.y, 1e-6),
+                           com.z / max(s0.z, 1e-6)))
+        if via is not None:
+            v0 = PH.aim(p0, via, max(2, fall // 2))
+        else:
+            v0 = PH.aim(p0, land, fall)
+        T = fall / 24.0
+        sp = Vector([math.radians(a) / T for a in spin])
+        if sp.length < 0.5:
+            rnd = random.Random(seed or sum(map(ord, ob.name)))
+            sp = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.4, 0.4)))
+            sp = sp.normalized() * rnd.uniform(3.0, 6.0)
+        free, _rest = PH.release(ob, frame, vel=v0, spin=sp,
+                                 sound=sound or "auto", vol=vol, seed=seed)
+        sc.frame_set(keep)
+        return free
     sc.frame_set(frame)
     mw = ob.matrix_world.copy()
     free = ob.copy()

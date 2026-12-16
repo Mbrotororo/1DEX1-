@@ -1,4 +1,10 @@
-"""Частицы как в Minecraft: плоские пиксельные спрайты, всегда лицом к камере.
+"""Частицы: клубы пыли и дыма, искры, свет. Всегда лицом к камере.
+
+REAL = True (по умолчанию) — реалистичные: мягкие объёмные клубы
+(процедурная текстура, свет и просвечивание, закрутка, расширение, таяние),
+движение по физике — сопротивление воздуха, ветер, турбулентность, всплытие
+горячего дыма, оседание пыли, удар о землю и блоки (solid.Solid).
+REAL = False — пиксельные спрайты игры, как было.
 
 Каждая частица — свой объект-плоскость (меш общий), у объекта свойства
 birth и life (кадры). Материал сам выбирает кадр анимации спрайта по возрасту
@@ -36,6 +42,53 @@ KINDS = {
     # дыхание дракона Края: клубы фиолетового светящегося облака
     "breath": ([f"big_smoke_{i}" for i in range(12)], (0.62, 0.16, 0.95), 2.2),
 }
+
+
+KINDS["dust"] = ([f"big_smoke_{i}" for i in range(12)], (0.60, 0.53, 0.45), 0.0)
+
+REAL = True
+# облака — мягкие клубы; точки — светящиеся/мелкие частички
+CLOUD = {"smoke", "dark_smoke", "poof", "dust", "breath", "explosion", "aura_black",
+         "aura_purple"}
+# физика: drag — сопротивление воздуха (1/с), lift — всплытие (м/с², горячий дым
+# вверх, пыль почти висит), turb — турбулентность (м/с²), grow — во сколько раз
+# клуб вырастет, dens — плотность, bounce — отскок от земли, cool — за сколько
+# секунд остывает (всплытие гаснет)
+PHYS = {
+    "poof": dict(drag=3.2, lift=0.45, turb=1.3, grow=3.2, dens=0.85, bounce=0.0, cool=1.0),
+    "dust": dict(drag=4.2, lift=0.15, turb=1.0, grow=3.8, dens=0.9, bounce=0.0, cool=1.5),
+    "smoke": dict(drag=0.9, lift=0.6, turb=1.1, grow=1.5, dens=0.75, bounce=0.0, cool=3.0),
+    "dark_smoke": dict(drag=0.9, lift=0.8, turb=1.1, grow=1.5, dens=0.9, bounce=0.0,
+                       cool=3.0),
+    "breath": dict(drag=1.5, lift=0.2, turb=1.5, grow=1.8, dens=0.7, bounce=0.0, cool=2.0),
+    "explosion": dict(drag=2.6, lift=2.4, turb=1.8, grow=2.4, dens=0.95, bounce=0.0, cool=1.2),
+    "aura_black": dict(drag=2.0, lift=0.5, turb=0.8, grow=1.5, dens=0.8, bounce=0.0, cool=2.0),
+    "aura_purple": dict(drag=2.0, lift=0.5, turb=0.8, grow=1.5, dens=0.7, bounce=0.0,
+                        cool=2.0),
+    "portal": dict(drag=1.0, lift=0.0, turb=0.7, grow=1.0, dens=1.0, bounce=0.2, cool=1.0),
+    "spark": dict(drag=0.35, lift=0.0, turb=0.2, grow=1.0, dens=1.0, bounce=0.45, cool=1.0),
+    "light": dict(drag=0.6, lift=0.4, turb=0.5, grow=1.0, dens=1.0, bounce=0.0, cool=2.0),
+    "shell": dict(drag=0.4, lift=0.0, turb=0.1, grow=1.0, dens=1.0, bounce=0.3, cool=1.0),
+    "chip": dict(drag=0.5, lift=0.0, turb=0.15, grow=1.0, dens=1.0, bounce=0.3, cool=1.0),
+}
+WIND = (0.0, 0.0, 0.0)          # ветер шота (м/с) — его задаёт шот при желании
+# свечение у реалистичных искр и света ярче (видно и днём); мелкие точки крупнее
+REAL_EMIT = {"spark": 16.0, "portal": 9.0, "light": 14.0, "shell": 1.0}
+DOT_MIN = 0.07
+
+_SOLID = [None, -1]
+
+
+def _solid():
+    """Твёрдость мира для столкновений частиц (кэш до новой постройки мира)."""
+    from . import blocks, terrain
+    n = len(blocks.BUILT) + len(terrain.BUILT)
+    if n == 0:
+        return None
+    if _SOLID[1] != n:
+        from .solid import Solid
+        _SOLID[0], _SOLID[1] = Solid(), n
+    return _SOLID[0]
 
 
 AUTO_VIEW = "FX_AutoView"
@@ -100,7 +153,198 @@ def _frame_driver(sock):
     d.expression = "frame"
 
 
+def _noise2(rng, n, size):
+    """Плавный периодический шум n×n узлов → size×size."""
+    import numpy as np
+    g = rng.random((n, n))
+    u = np.arange(size) * n / size
+    i0 = np.floor(u).astype(int) % n
+    i1 = (i0 + 1) % n
+    t = u - np.floor(u)
+    t = t * t * (3 - 2 * t)
+    a = g[i0][:, i0] * (1 - t)[None, :] + g[i0][:, i1] * t[None, :]
+    b = g[i1][:, i0] * (1 - t)[None, :] + g[i1][:, i1] * t[None, :]
+    return a * (1 - t)[:, None] + b * t[:, None]
+
+
+def _puff_image(style):
+    """Атлас 2×2 мягких клубов (cloud) или круглых светящихся точек (dot)."""
+    import numpy as np
+    key = f"fx_real_{style}"
+    img = bpy.data.images.get(key)
+    if img:
+        return img
+    S = 128
+    out = np.zeros((S * 2, S * 2, 4), dtype=np.float32)
+    rng = np.random.default_rng(4242 if style == "cloud" else 77)
+    yy, xx = np.mgrid[0:S, 0:S]
+    r = np.hypot(xx - S / 2 + 0.5, yy - S / 2 + 0.5) / (S / 2)
+    for k in range(4):
+        if style == "cloud":
+            nz = sum(_noise2(rng, 4 * 2 ** o, S) * 0.5 ** o for o in range(5))
+            nz = (nz - nz.min()) / (nz.max() - nz.min())
+            # клуб: шум + «пухлость» к центру, мягкий край
+            a = np.clip((nz * 0.9 + (1 - r) * 1.15 - 0.85) * 2.4, 0, 1)
+            a *= np.clip((1 - r) / 0.35, 0, 1)
+            a = a * a * (3 - 2 * a)
+            # объём: верх-лево светлее, низ темнее, впадины шума темнее
+            sh = 0.72 + 0.28 * nz + 0.12 * (0.5 - yy / S) * -1
+            col = np.clip(sh, 0.45, 1.0)
+        else:
+            a = np.exp(-(r / 0.42) ** 2 * 3.0)
+            a = np.where(r < 1, a, 0)
+            col = np.clip(1.15 - r * 0.6, 0, 1)
+        y0, x0 = (k // 2) * S, (k % 2) * S
+        out[y0:y0 + S, x0:x0 + S, 0] = col
+        out[y0:y0 + S, x0:x0 + S, 1] = col
+        out[y0:y0 + S, x0:x0 + S, 2] = col
+        out[y0:y0 + S, x0:x0 + S, 3] = a
+    img = bpy.data.images.new(key, S * 2, S * 2, alpha=True, float_buffer=False)
+    img.colorspace_settings.name = "sRGB"
+    img.pixels.foreach_set(out.ravel())
+    img.pack()
+    return img
+
+
+def _real_material(kind):
+    """Реалистичный клуб/искра: мягкая текстура, поворот по возрасту, плавное
+    появление и таяние, свет + просвечивание (или свечение)."""
+    name = f"particle_real_{kind}"
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    _, color, emit = KINDS[kind]
+    emit = REAL_EMIT.get(kind, emit)
+    cloud = kind in CLOUD
+    img = _puff_image("cloud" if cloud else "dot")
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.surface_render_method = "BLENDED"
+    m.use_backface_culling = False
+    m.use_transparency_overlap = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    N = nt.nodes.new
+    L = nt.links.new
+
+    def attr(nm):
+        a = N("ShaderNodeAttribute")
+        a.attribute_type, a.attribute_name = "OBJECT", nm
+        return a
+
+    def math_(op, a=None, b=None, va=None, vb=None):
+        n = N("ShaderNodeMath")
+        n.operation = op
+        if a is not None:
+            L(a, n.inputs[0])
+        elif va is not None:
+            n.inputs[0].default_value = va
+        if b is not None:
+            L(b, n.inputs[1])
+        elif vb is not None:
+            n.inputs[1].default_value = vb
+        return n.outputs[0]
+
+    out = N("ShaderNodeOutputMaterial")
+    now = N("ShaderNodeValue")
+    _frame_driver(now.outputs[0])
+    age = math_("SUBTRACT", now.outputs[0], attr("birth").outputs["Fac"])
+    frac_raw = math_("DIVIDE", age, attr("life").outputs["Fac"])
+    frac = math_("MINIMUM", math_("MAXIMUM", frac_raw, vb=0.0), vb=1.0)
+    # поворот текстуры: rot0 + spin·возраст (с)
+    ang = math_("ADD", attr("rot0").outputs["Fac"],
+                math_("MULTIPLY", attr("spin").outputs["Fac"],
+                      math_("DIVIDE", age, vb=24.0)))
+    uv = N("ShaderNodeUVMap")
+    rot = N("ShaderNodeVectorRotate")
+    rot.rotation_type = "Z_AXIS"
+    rot.inputs["Center"].default_value = (0.5, 0.5, 0.0)
+    L(uv.outputs[0], rot.inputs["Vector"])
+    L(ang, rot.inputs["Angle"])
+    # вариант клуба: четверть атласа (var 0..3)
+    var = attr("var").outputs["Fac"]
+    vx = math_("MODULO", var, vb=2.0)
+    vy = math_("FLOOR", math_("DIVIDE", var, vb=2.0))
+    sep = N("ShaderNodeSeparateXYZ")
+    L(rot.outputs[0], sep.inputs[0])
+    comb = N("ShaderNodeCombineXYZ")
+    L(math_("MULTIPLY", math_("ADD", sep.outputs["X"], vx), vb=0.5), comb.inputs["X"])
+    L(math_("MULTIPLY", math_("ADD", sep.outputs["Y"], vy), vb=0.5), comb.inputs["Y"])
+    t = N("ShaderNodeTexImage")
+    t.image = img
+    t.interpolation = "Linear"
+    t.extension = "CLIP"
+    L(comb.outputs[0], t.inputs["Vector"])
+    # круглая маска по самой плоскости (повёрнутые углы не берут соседний клуб)
+    sep0 = N("ShaderNodeSeparateXYZ")
+    L(uv.outputs[0], sep0.inputs[0])
+    dx = math_("SUBTRACT", sep0.outputs["X"], vb=0.5)
+    dy = math_("SUBTRACT", sep0.outputs["Y"], vb=0.5)
+    rr = math_("SQRT", math_("ADD", math_("MULTIPLY", dx, dx), math_("MULTIPLY", dy, dy)))
+    mask = math_("SUBTRACT", va=1.0, b=math_("MINIMUM", math_("MAXIMUM", math_(
+        "MULTIPLY", math_("SUBTRACT", rr, vb=0.44), vb=16.0), vb=0.0), vb=1.0))
+    # появление и таяние
+    fin = math_("MINIMUM", math_("DIVIDE", frac, vb=0.07 if cloud else 0.02), vb=1.0)
+    fout = math_("POWER", math_("SUBTRACT", va=1.0, b=frac), vb=1.4 if cloud else 0.8)
+    alive = math_("MULTIPLY", math_("GREATER_THAN", age, vb=0.0),
+                  math_("LESS_THAN", frac_raw, vb=1.0))
+    a = math_("MULTIPLY", t.outputs["Alpha"], mask)
+    a = math_("MULTIPLY", a, math_("MULTIPLY", fin, fout))
+    a = math_("MULTIPLY", a, attr("dens").outputs["Fac"])
+    a = math_("MULTIPLY", a, alive)
+    # цвет: текстура × цвет вида × оттенок частицы
+    tint = attr("tint")
+    mul = N("ShaderNodeMix")
+    mul.data_type = "RGBA"
+    mul.blend_type = "MULTIPLY"
+    mul.inputs["Factor"].default_value = 1.0
+    L(t.outputs["Color"], mul.inputs["A"])
+    mul.inputs["B"].default_value = (*color, 1.0)
+    mul2 = N("ShaderNodeMix")
+    mul2.data_type = "RGBA"
+    mul2.blend_type = "MULTIPLY"
+    mul2.inputs["Factor"].default_value = 1.0
+    L(mul.outputs["Result"], mul2.inputs["A"])
+    L(tint.outputs["Color"], mul2.inputs["B"])
+    col = mul2.outputs["Result"]
+    if emit > 0:
+        em = N("ShaderNodeEmission")
+        L(col, em.inputs["Color"])
+        # остывает к концу жизни (у взрыва — быстро: огонь → дым)
+        k = 2.6 if kind == "explosion" else 1.0
+        cool = math_("MAXIMUM", math_("SUBTRACT", va=1.0, b=math_("MULTIPLY", frac, vb=k)),
+                     vb=0.0)
+        L(math_("MULTIPLY", cool, vb=emit), em.inputs["Strength"])
+        shader = em.outputs[0]
+        if kind == "explosion":
+            dk = N("ShaderNodeBsdfDiffuse")
+            dk.inputs["Color"].default_value = (0.08, 0.07, 0.065, 1.0)
+            mx = N("ShaderNodeAddShader")
+            L(em.outputs[0], mx.inputs[0])
+            L(dk.outputs[0], mx.inputs[1])
+            shader = mx.outputs[0]
+    else:
+        df = N("ShaderNodeBsdfDiffuse")
+        L(col, df.inputs["Color"])
+        tl = N("ShaderNodeBsdfTranslucent")
+        L(col, tl.inputs["Color"])
+        mx = N("ShaderNodeMixShader")
+        mx.inputs["Fac"].default_value = 0.35
+        L(df.outputs[0], mx.inputs[1])
+        L(tl.outputs[0], mx.inputs[2])
+        shader = mx.outputs[0]
+    tr = N("ShaderNodeBsdfTransparent")
+    mix = N("ShaderNodeMixShader")
+    L(a, mix.inputs["Fac"])
+    L(tr.outputs[0], mix.inputs[1])
+    L(shader, mix.inputs[2])
+    L(mix.outputs[0], out.inputs["Surface"])
+    return m
+
+
 def material(kind):
+    if REAL and kind in PHYS:
+        return _real_material(kind)
     name = f"particle_{kind}"
     m = bpy.data.materials.get(name)
     if m:
@@ -240,6 +484,11 @@ def _spawn(coll, name, kind, camera, birth, life, tint=(1, 1, 1)):
     ob.material_slots[0].material = material(kind)
     coll.objects.link(ob)
     ob["birth"], ob["life"], ob["tint"] = float(birth), float(life), list(tint) + [1.0]
+    h = sum(map(ord, name))
+    ob["var"] = float(h % 4)
+    ob["rot0"] = (h * 2.399) % 6.283
+    ob["spin"] = ((h % 13) / 6.0 - 1.0) * (0.9 if kind in CLOUD else 0.0)
+    ob["dens"] = PHYS.get(kind, {}).get("dens", 1.0)
     ob.visible_shadow = False
     if camera is not None:
         c = ob.constraints.new("TRACK_TO")
@@ -255,6 +504,108 @@ def _spawn(coll, name, kind, camera, birth, life, tint=(1, 1, 1)):
     ob.hide_render = True
     ob.keyframe_insert("hide_render", frame=int(birth + life) + 1)
     return ob
+
+
+def _fly(ob, p0, v0, birth, life, kind, *, gravity=0.0, size=(0.2, 0.2), wind=None,
+         rnd=None, ground=True, step=2):
+    """Частица по физике: сопротивление воздуха к ветру, всплытие (остывает),
+    тяжесть gravity (м/с²), турбулентность (плавное поле), удар о землю и
+    блоки; облако быстро расширяется. Ключи место/размер каждые step кадров."""
+    from mathutils import Vector
+    rnd = rnd or random.Random(0)
+    ph = PHYS.get(kind, PHYS["poof"])
+    cloud = kind in CLOUD
+    wnd = Vector(wind if wind is not None else WIND)
+    sol = _solid() if ground else None
+    s0, s1 = size
+    if cloud:
+        s0 = s0 * 1.5
+        s1 = max(s0, s1 * 1.5) * ph["grow"]
+    else:
+        # мягкая точка видна меньше пиксельного квадрата — чуть крупнее
+        s0, s1 = max(s0 * 1.6, DOT_MIN), max(s1 * 1.6, DOT_MIN * 0.6)
+    ph1, ph2, ph3 = (rnd.uniform(0, 6.283) for _ in range(3))
+    fq = rnd.uniform(0.7, 1.3)
+    p = Vector(p0)
+    v = Vector(v0)
+    sub = 3
+    dt = 1.0 / 24.0 / sub
+    n = max(1, int(math.ceil(life)))
+    keys = []
+    t = 0.0
+    for fr in range(0, n + 1):
+        if fr % step == 0 or fr == n:
+            if cloud:
+                g = (1 - math.exp(-3.2 * fr / max(life, 1))) / (1 - math.exp(-3.2))
+            else:
+                g = fr / max(life, 1)
+            sz = s0 + (s1 - s0) * min(1.0, g)
+            keys.append((birth + fr, p.copy(), sz))
+        if fr == n:
+            break
+        for _ in range(sub):
+            lift = ph["lift"] * math.exp(-t / ph["cool"])
+            turb = ph["turb"] * Vector((
+                math.sin(1.7 * fq * p.y + 2.1 * t + ph1) + 0.5 * math.sin(3.1 * p.z + ph2),
+                math.sin(1.5 * fq * p.z + 1.7 * t + ph2) + 0.5 * math.sin(2.7 * p.x + ph3),
+                0.6 * math.sin(1.9 * fq * p.x + 1.3 * t + ph3)))
+            acc = Vector((0.0, 0.0, gravity + lift)) - (v - wnd) * ph["drag"] + turb
+            v += acc * dt
+            p += v * dt
+            t += dt
+            if sol is not None:
+                r = 0.3 * (s0 + (s1 - s0) * min(1.0, t * 24 / max(life, 1))) if cloud else 0.01
+                if sol.at(p.x, p.y, p.z - r) is not None:
+                    for _k in range(12):
+                        p.z += 0.04
+                        if sol.at(p.x, p.y, p.z - r) is None:
+                            break
+                    if v.z < 0:
+                        v.z = -v.z * ph["bounce"]
+                    v.x *= 0.82
+                    v.y *= 0.82
+    for fr, pos, sz in keys:
+        ob.location = pos
+        ob.scale = (sz, sz, sz)
+        ob.keyframe_insert("location", frame=fr)
+        ob.keyframe_insert("scale", frame=fr)
+    for fc in tex.fcurves(ob):
+        if fc.data_path in ("location", "scale"):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+
+
+def dust(name, origin, frame, *, count=22, radius=0.35, speed=(1.6, 4.0), up=(0.2, 1.1),
+         life=(40, 76), size=(0.3, 0.55), kind="dust", color=None, camera=None, seed=0):
+    """Пыль от удара о землю (приземление, удар топора, падение тела): кольцо
+    клубов расходится по земле, тормозит о воздух, поднимается, оседает, тает."""
+    rnd = random.Random(seed)
+    coll = _collection(f"FX_{name}")
+    cam = camera or auto_view()
+    out = []
+    from mathutils import Vector
+    for k in range(count):
+        lf = rnd.uniform(*life)
+        tone = rnd.uniform(0.82, 1.05)
+        tint = [tone * c for c in (color or (1.0, 1.0, 1.0))]
+        ob = _spawn(coll, f"{name}_{k:03d}", kind, cam, frame + rnd.uniform(0, 2), lf,
+                    tint=tint)
+        th = rnd.uniform(0, 2 * math.pi)
+        d = Vector((math.cos(th), math.sin(th), 0.0))
+        p0 = Vector(origin) + d * radius * rnd.random() + Vector((0, 0, rnd.uniform(0.05, 0.25)))
+        v0 = d * rnd.uniform(*speed) + Vector((0, 0, rnd.uniform(*up)))
+        sz = rnd.uniform(*size)
+        _fly(ob, p0, v0, ob["birth"], lf, kind, size=(sz, sz * 1.2), rnd=rnd)
+        out.append(ob)
+    return out
+
+
+def pebbles(name, origin, frame, *, textures=("cobblestone",), count=8, speed=(1.5, 4.0),
+            up=0.9, size=(0.03, 0.07), seed=0):
+    """Камешки и крошки из-под удара: настоящие кубики, прыгают и ложатся."""
+    from . import debris
+    return debris.blast(name, origin, frame, textures=textures, count=count, speed=speed,
+                        up=up, size=size, life=3.0, seed=seed)
 
 
 def spray(name, origin, direction, frame, *, kind="portal", count=16, speed=(1.5, 3.5),
@@ -281,6 +632,11 @@ def spray(name, origin, direction, frame, *, kind="portal", count=16, speed=(1.5
         v = rnd.uniform(*speed)
         b = frame + rnd.uniform(0, 2.0)
         p0 = Vector(origin) + (u * math.cos(ph) + w * math.sin(ph)) * radius * rnd.random()
+        if REAL and kind in PHYS:
+            ob["birth"] = float(b)
+            _fly(ob, p0, d * v, b, lf, kind, gravity=gravity, size=size, rnd=rnd)
+            out.append(ob)
+            continue
         for i in range(steps + 1):
             t = lf / 24.0 * i / steps
             p = p0 + d * v * t
@@ -317,6 +673,18 @@ def smoke(name, origin, frames=(1, 240), *, kind="smoke", rate=5.0, life=(40, 70
                     tint=[rnd.uniform(0.85, 1.0)] * 3)
         ox, oy, oz = origin
         p0 = (ox + rnd.uniform(-spread, spread), oy + rnd.uniform(-spread, spread), oz)
+        if REAL and kind in PHYS:
+            # воздух несёт дым: подъём rise и ветер drift; клуб тянется к нему
+            wnd = (drift[0] + rnd.uniform(-0.2, 0.2), drift[1] + rnd.uniform(-0.2, 0.2),
+                   rise * rnd.uniform(0.75, 1.15))
+            v0 = (wnd[0] * 0.5, wnd[1] * 0.5, rise * 1.4)
+            s0 = size[0] * rnd.uniform(0.8, 1.2)
+            s1 = size[1] * rnd.uniform(0.8, 1.2) / PHYS[kind]["grow"] * 1.3
+            _fly(ob, p0, v0, f, lf, kind, size=(s0, s1), wind=wnd, rnd=rnd, step=3)
+            out.append(ob)
+            f += 24.0 / rate * rnd.uniform(0.6, 1.4)
+            k += 1
+            continue
         t = lf / 24.0
         wob = rnd.uniform(-0.4, 0.4)
         p1 = (p0[0] + (drift[0] + wob) * t, p0[1] + drift[1] * t, oz + rise * t)
@@ -354,6 +722,11 @@ def burst(name, origin, frame, *, kind="poof", count=14, speed=(1.0, 3.0), life=
         v = rnd.uniform(*speed)
         ox, oy, oz = origin
         p0 = (ox + d[0] * radius, oy + d[1] * radius, oz + d[2] * radius)
+        if REAL and kind in PHYS:
+            _fly(ob, p0, tuple(c * v for c in d), frame, lf, kind, gravity=gravity,
+                 size=size, rnd=rnd)
+            out.append(ob)
+            continue
         steps = 4
         for i in range(steps + 1):
             t = lf / 24.0 * i / steps

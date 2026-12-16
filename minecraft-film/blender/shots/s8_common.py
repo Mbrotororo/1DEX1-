@@ -227,25 +227,29 @@ def baby_turn(b, frame, turn, *, pitch=BABY_PITCH):
 
 
 # ------------------------------------------------------------------ всадник
-def seat_matrix(d, frame, offset=SEAT):
-    """Мировая матрица места всадника на спине (без масштаба рига)."""
+def seat_matrix(d, frame, offset=SEAT, bone="body"):
+    """Мировая матрица места всадника на спине (без масштаба рига); bone —
+    на какой кости сидит (body — спина, neck2 — шея)."""
     from mathutils import Matrix
     sc = bpy.context.scene
     sc.frame_set(frame)
-    pb = d.rig.pose.bones["body"]
+    pb = d.rig.pose.bones[bone]
     off = Vector(offset) * dragon.MPX * d.scale
     m = d.rig.matrix_world @ pb.matrix @ Matrix.Translation(off)
     loc, rot, _s = m.decompose()
     return Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
 
 
-def ride(a, d, f0, f1, *, offset=SEAT, step=1):
+def ride(a, d, f0, f1, *, offset=SEAT, step=1, bone="body", yaw=0.0):
     """Всадник a едет на спине дракона d с кадра f0 по f1: каждый кадр риг
     персонажа ставится в место на спине (место, курс и крен тела дракона).
+    yaw — повернуть всадника на месте (180 — лицом к хвосту).
     Позы (колени, руки) задаются отдельно — a.pose(...)."""
+    from mathutils import Matrix
     prev = None
+    rz = Matrix.Rotation(math.radians(yaw), 4, "Z")
     for f in list(range(f0, f1 + 1, step)) + ([f1] if (f1 - f0) % step else []):
-        m = seat_matrix(d, f, offset)
+        m = seat_matrix(d, f, offset, bone) @ rz
         e = m.to_euler("XYZ", prev) if prev is not None else m.to_euler("XYZ")
         prev = e
         a.place(f, tuple(m.translation), turn=math.degrees(e.z), interp="LINEAR")
@@ -269,6 +273,42 @@ def toss(a, f0, f1, p0, p1, *, height=1.5, spin=360.0):
         a.key(path, 0, f1 + 1, 0.0, "CONSTANT", "cog")
     a._free.append((f0 + 1, f1 - 1))
     a._loc = tuple(p1)
+
+
+# стоит на шее: стык звеньев neck2/neck3 (между шипами), подошвы на верхней
+# грани (кубы шеи 10 px, верх — +5 px от шарнира)
+NECK_SEAT = (0.0, -4.6, 5.0)
+
+
+def key_shown(objs, f_hide, f_show=None):
+    """Объекты (и их дети) не видны с f_hide; с f_show — снова видны."""
+    seen = []
+    stack = list(objs)
+    while stack:
+        o = stack.pop()
+        if o in seen:
+            continue
+        seen.append(o)
+        stack += list(o.children)
+    keys = [(f_hide - 1, False), (f_hide, True)]
+    if f_show is not None:
+        keys += [(f_show - 1, True), (f_show, False)]
+    # уже спрятанное (топор за спиной, когда он в руке) не трогаем
+    sc = bpy.context.scene
+    sc.frame_set(f_hide - 1)
+    seen = [o for o in seen if not o.hide_render]
+    for o in seen:
+        for fr, hid in keys:
+            o.hide_render = o.hide_viewport = hid
+            o.keyframe_insert("hide_render", frame=fr)
+            o.keyframe_insert("hide_viewport", frame=fr)
+
+
+def flight_time_vz(p0z, p1z, n_frames):
+    """Начальная вертикальная скорость, чтобы прыжок из p0z в p1z длился
+    n_frames кадров (для leap)."""
+    T = n_frames / 24.0
+    return (p1z - p0z + 0.5 * G_FILM * T * T) / T
 
 
 G_FILM = 9.81 * 1.6          # «киношная» гравитация (как у anim.jump)
