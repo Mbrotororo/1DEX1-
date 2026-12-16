@@ -57,7 +57,9 @@ def build():
     sfx.mark(a.rig, T_UPRISE[1] - 2, "step")
     f_hit = fight.punch(a, T_PUNCH, "cross")
     # удар рукоятью в подбородок: голова назад — взлетает
-    a.pose(T_UPPER, "idle", extra=fight.FISTS)
+    # левый кулак у лица прижат (не навстречу его руке с рукоятью снизу)
+    a.pose(T_UPPER, "idle", extra=fight._add(fight.FISTS, {"arm_up.L": (16, 0, 8),
+                                                           "arm_lo.L": (-12, 0, 0)}))
     LAUNCH = fight._add(anim.POSES["stand"], {
         "head": (-40, 0, 0), "chest": (-24, 0, 0), "arm_up.R": (-30, 0, 50),
         "arm_up.L": (-30, 0, -50), "arm_lo.R": (-20, 0, 0), "arm_lo.L": (-20, 0, 0),

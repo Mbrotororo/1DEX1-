@@ -12,10 +12,11 @@ import math
 
 from mathutils import Vector
 
-from mcfilm import anim, character, fight, look, sfx, weather
+from mcfilm import anim, character, fight, hitbox, look, sfx, weather
 from mcfilm import villains as V
 from shots import s5_common as S5
 from shots import s7_common as S7
+from shots import s9_186 as P186
 from shots import s9_common as S9
 
 F0, F1 = 1, 192
@@ -150,6 +151,25 @@ def build():
 
     hb.finish(ground=False)
     a.finish(ground=False)
+
+    # взмах наотмашь в начале сальто: предплечье Херобрина шло сквозь руку
+    # 1DEX1 — Херобрина на эти кадры чуть отвести (к ноге в лицо — обратно)
+    import bpy
+    sc = bpy.context.scene
+    P186._BODIES["bl"] = hitbox.boxes(hitbox.bodies())
+    every = tuple(hb.rig.pose.bones.keys())
+    away = 0.0
+    for _ in range(5):
+        o = 0.0
+        for f in range(T_FLIP - 6, T_FLIP + 8):
+            sc.frame_set(f)
+            o = max(o, P186.depth(hb, every, a))
+        if o <= 0.008:
+            break
+        P186.shift_from(hb, AX * (o + 0.006), T_FLIP - 10, T_FLIP - 4,
+                        back=(T_FLIP + 8, T_FACE - 2))
+        away += o + 0.006
+    print(f"S9_070 Херобрин отведён на {away:.3f} м у сальто, вход после {o:.3f} м")
 
     # сталь мимо — искры там, где клинок задел топор нет: только кулаки и нога;
     # блок (75) — клинок о предплечья: искр нет, глухой удар

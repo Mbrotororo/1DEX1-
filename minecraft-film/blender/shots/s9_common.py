@@ -71,14 +71,15 @@ def field_light(view, *, cam_fill=110.0):
     return ob
 
 
-def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False):
+def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False, extra=None):
     """Ночь, ливень, огни замка, дым. names — буквы камер, cuts_at — кадры
     склеек (первая — F0). crater=True — в поле кратер (с s9_090).
+    extra(w) — правка блоков мира до сборки (напр. blast_hole — дыра в мосту).
     Возвращает (env, cams, view)."""
     if crater:
         from mcfilm import world
         world.HMOD = crater_hmod
-    env = S5.siege(F0, F1, moon_el=56.0, moon_az=0.0, alarm=0.9, exposure=1.3)
+    env = S5.siege(F0, F1, moon_el=56.0, moon_az=0.0, alarm=0.9, exposure=1.3, extra=extra)
     Z = env["Z"]
     sc = env["scene"]
     cams = {n: look.camera(f"Cam{n}", lens=30, loc=(0, 0, 0)) for n in names}
@@ -527,3 +528,43 @@ def lying_arm(hb, frame):
     w["grip_free"] = 0
     w["_kept_hidden"] = True               # show_from его не покажет
     return dict(stump=res["stump"], arm=arm, hilt=hilt)
+
+
+# ---------------------------------------------------------------------------
+# Дыра в мосту от TNT (s9_190 — взрыв, дальше — дыра). TNT стоял в клетке
+# S5.DROP_CELL на западном бревне; доски и брёвна вокруг вынесло.
+# ---------------------------------------------------------------------------
+BLAST_CELLS = [(-3, -46), (-3, -45), (-3, -44), (-2, -46), (-2, -45), (-2, -44),
+               (-1, -45), (-1, -44)]
+
+
+def _deck_z(w):
+    """Высота слоя досок моста (клетка z) — ищем по самому мосту."""
+    for z in range(0, 300):
+        if w.get((-1, -47, z)) == "spruce_planks":
+            return z
+    raise RuntimeError("не нашёл доски моста")
+
+
+def blast_hole(w):
+    """extra для setup: убрать клетки настила, которые вынесло взрывом."""
+    z = _deck_z(w)
+    for x, y in BLAST_CELLS:
+        w.set((x, y, z), None)
+
+
+def deck_blocks(Z, f_gone=None):
+    """Те же клетки настила отдельными блоками (до взрыва мост целый):
+    в кадре f_gone они исчезают — их место занимают летящие обломки."""
+    from mcfilm import blocks
+    out = []
+    for x, y in BLAST_CELLS:
+        log = x in (-3, 3)
+        ob = blocks.prop(f"DeckBlk_{x}_{y}", "spruce_log" if log else "spruce_planks")
+        ob.location = (x + 0.5, y + 0.5, Z - 0.5)
+        if log:                                       # бревно вдоль моста (ось y)
+            ob.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+        if f_gone is not None:
+            S5.key_visible(ob, f_gone, False)
+        out.append(ob)
+    return out

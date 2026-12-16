@@ -14,10 +14,11 @@ import math
 
 from mathutils import Vector
 
-from mcfilm import anim, character, fight, look, particles, sfx
+from mcfilm import anim, character, fight, hitbox, look, particles, sfx
 from mcfilm import villains as V
 from shots import s5_common as S5
 from shots import s7_common as S7
+from shots import s9_186 as P186
 from shots import s9_common as S9
 
 F0, F1 = 1, 168
@@ -190,6 +191,24 @@ def build():
     hb.finish()
     a.finish(ground=False)
 
+    # стопа — на скрещённые предплечья, а не сквозь них в голову: Херобрина
+    # приподнять на глубину входа (подлёт и удар), после удара сдвиг сходит
+    import bpy
+    sc = bpy.context.scene
+    P186._BODIES["bl"] = hitbox.boxes(hitbox.bodies())
+    legs = ("leg_lo.R", "leg_up.R", "leg_lo.L", "leg_up.L")
+    lift = 0.0
+    for _ in range(6):
+        o = 0.0
+        for f in range(T_DASH[1] - 4, T_KICK + 5):
+            sc.frame_set(f)
+            o = max(o, P186.depth(hb, legs, a))
+        if o <= 0.008:
+            break
+        P186.shift_from(hb, Vector((0.0, 0.0, o + 0.006)), T_DASH[0], T_DASH[1] - 4,
+                        back=(T_KICK + 6, T_KICK + 14))
+        lift += o + 0.006
+
     # ================= воронка в траве =================
     S5.portal("GroundVortex", tuple(gp), 0.0, T_GP, f_close=t_in + 1, radius=1.7, depth=0.26,
               spin=0.6, seed=98013, pitch=-90.0, light=1200.0)
@@ -219,6 +238,7 @@ def build():
          tuple(pd0 + AX * 0.4 + Vector((0, 0, -0.2))), 32),
     ], shake=0.03, seed=98040, ease="AUTO")
     S5.jolt(cams["A"], T_KICK, amp=0.12, dur=12, seed=98041)
+    print(f"S9_080 Херобрин приподнят на {lift:.3f} м, вход ног после {o:.3f} м")
     # B: сверху, чуть сбоку — падает от нас прямо в воронку
     cB0 = pd0 + SD * 1.6 + AX * 0.2 + Vector((0, 0, 2.0))
     # Херобрин спускается почти вертикально над gp + AX*2 — камера уходит на −AX,

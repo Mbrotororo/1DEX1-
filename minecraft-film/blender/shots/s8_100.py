@@ -105,9 +105,10 @@ def build():
     # прибавки к стойке guard (у неё рука уже поднята: −38 / −62)
     A_PARRY = fight._add(A_G, {"arm_up.R": (-57, 0, 40), "arm_lo.R": (2, 0, 0),
                                "chest": (4, 24, 0), "head": (-6, -14, 0)})
+    # замах одной правой: левая остаётся в стойке — вплотную к Херобрину она
+    # прошла бы вверх сквозь его голову
     CHOP_UP = fight._add(A_G, {"chest": (-12, -6, 0), "head": (-10, 0, 0),
-                               "arm_up.R": (-150, 0, 24), "arm_lo.R": (-30, 0, 0),
-                               "arm_up.L": (-136, 0, -20), "arm_lo.L": (-40, 0, 0)})
+                               "arm_up.R": (-150, 0, 24), "arm_lo.R": (-30, 0, 0)})
     a.pose(F0, GUARD_D)
     a.pose(16, A_G, easing="EASE_IN_OUT")
     a.face(F0, brows="angry", mouth=0.0, lids=0.2)
