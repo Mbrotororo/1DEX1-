@@ -271,6 +271,54 @@ def toss(a, f0, f1, p0, p1, *, height=1.5, spin=360.0):
     a._loc = tuple(p1)
 
 
+G_FILM = 9.81 * 1.6          # «киношная» гравитация (как у anim.jump)
+
+
+def leap(a, f_off, p0, p1, *, vz0=3.2):
+    """Прыжок/падение по-настоящему: вертикаль — баллистика (киношная g), по
+    горизонтали — равномерно (как сохранённая скорость). Время полёта — из
+    высоты, начальной вертикальной скорости vz0 и g. → кадр приземления."""
+    from mcfilm import sfx
+    dz = p0[2] - p1[2]
+    T = (vz0 + math.sqrt(max(0.0, vz0 * vz0 + 2 * G_FILM * dz))) / G_FILM
+    n = max(8, round(T * 24))
+    for k in range(n + 1):
+        s = k / n
+        t = s * T
+        z = p0[2] + vz0 * t - 0.5 * G_FILM * t * t
+        a.place(f_off + k, (p0[0] + (p1[0] - p0[0]) * s, p0[1] + (p1[1] - p0[1]) * s, z),
+                interp="LINEAR")
+    a._free.append((f_off + 1, f_off + n - 1))
+    a._loc = tuple(p1)
+    sfx.mark(a.rig, f_off, "jump")
+    return f_off + n
+
+
+JAW = (0.0, -16.0, -3.0)     # середина пасти в осях кости head (px): тут зажата добыча
+
+
+def jaw_point(d, frame):
+    return bone_world(d, "head", frame, JAW)
+
+
+def hold_in_jaw(a, d, f0, f1, *, drop=1.1, turn_off=0.0):
+    """Добыча в пасти: каждый кадр корень персонажа — под серединой пасти на
+    drop м (схвачен за грудь), курс — по курсу головы дракона + turn_off."""
+    prev = None
+    for f in range(f0, f1 + 1):
+        sc = bpy.context.scene
+        sc.frame_set(f)
+        m = d.rig.matrix_world @ d.rig.pose.bones["head"].matrix
+        fwd = m.to_3x3() @ Vector((0.0, -1.0, 0.0))
+        t = math.degrees(math.atan2(fwd.x, -fwd.y)) + turn_off
+        if prev is not None:
+            t = prev + ((t - prev + 180.0) % 360.0 - 180.0)
+        prev = t
+        p = jaw_point(d, f)
+        a.place(f, (p.x, p.y, p.z - drop), turn=t, interp="LINEAR")
+    a._free.append((f0, f1))
+
+
 def young_spot(L):
     """Где стоит выросший дракон на уступе (как в s8_030): → (DO, D_TURN, dat),
     dat(ahead, right, z) — точка в его осях (z от пола уступа)."""
