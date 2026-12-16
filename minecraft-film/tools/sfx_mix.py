@@ -170,6 +170,11 @@ def mix(json_path, out=None):
         else:
             x = decode(os.path.join(root, e["file"]))
         x = pitched(x, e.get("pitch", 1.0))
+        if e.get("fade"):                               # плавно стихает (секунды от начала звука)
+            ta, tb = e["fade"]
+            tt = np.arange(len(x)) / SR
+            env = np.clip((tb - tt) / max(tb - ta, 1e-3), 0.0, 1.0).astype(np.float32)
+            x = x * env[:, None]
         pan = e.get("pan", 0.0)
         a = (pan + 1) * np.pi / 4                       # равная мощность
         g = np.array([np.cos(a), np.sin(a)], dtype=np.float32) * np.sqrt(2) * e["vol"]

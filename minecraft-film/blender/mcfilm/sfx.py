@@ -75,17 +75,19 @@ def unmark(obj, f0, f1, kinds=("step", "run")):
 
 
 def at(frame, sound, *, obj=None, pos=None, vol=1.0, pitch=1.0, var=0.05, reach=1.0,
-       flat=False, dur=None):
+       flat=False, dur=None, fade=None):
     """Ручная реплика. obj (объект или имя) или pos (x, y, z) — где звучит;
     без них — «в голове» зрителя (без панорамы и затухания) или flat=True.
-    var — разброс тона (±), reach — во сколько раз дальше слышно (колокол 4)."""
+    var — разброс тона (±), reach — во сколько раз дальше слышно (колокол 4).
+    fade=(fa, fb) — кадры: до fa громкость полная, к fb плавно стихает до нуля."""
     sc = bpy.context.scene
     items = _get(sc, "sfx_cues")
     name = obj.name if hasattr(obj, "name") else obj
     items.append({"f": float(frame), "s": sound, "obj": name,
                   "pos": list(pos) if pos is not None else None, "vol": vol,
                   "pitch": pitch, "var": var, "reach": reach, "dur": dur,
-                  "flat": bool(flat or (obj is None and pos is None))})
+                  "flat": bool(flat or (obj is None and pos is None)),
+                  "fade": list(fade) if fade else None})
     _put(sc, "sfx_cues", items)
 
 
@@ -284,6 +286,9 @@ def resolve(f0, f1, fps=FPS, seed=0):
               "pitch": round(pitch, 4), "pan": round(pan, 3)}
         if typ == "cue" and e.get("dur"):
             ev["dur"] = e["dur"]
+        if typ == "cue" and e.get("fade"):
+            fa, fb = e["fade"]
+            ev["fade"] = [round((fa - f) / fps, 4), round((fb - f) / fps, 4)]
         out.append(ev)
         if extra:
             out.append({"t": round(t, 4), "file": rnd.choice(extra), "vol": round(v * 0.6, 4),

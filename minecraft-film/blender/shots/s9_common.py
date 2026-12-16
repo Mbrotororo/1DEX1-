@@ -71,10 +71,12 @@ def field_light(view, *, cam_fill=110.0):
     return ob
 
 
-def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False, extra=None):
+def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False, extra=None,
+          rain_fade=None):
     """Ночь, ливень, огни замка, дым. names — буквы камер, cuts_at — кадры
     склеек (первая — F0). crater=True — в поле кратер (с s9_090).
     extra(w) — правка блоков мира до сборки (напр. blast_hole — дыра в мосту).
+    rain_fade=(fa, fb[, rest]) — дождь стихает (струи и шум).
     Возвращает (env, cams, view)."""
     if crater:
         from mcfilm import world
@@ -95,8 +97,9 @@ def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False, 
     particles.WIND = (1.2, 0.4, 0.0)
     field_light(view)
     if rain:
-        weather.rain("Rain", (F0, F1), view, radius=9.0, alpha=rain, lean=0.18, seed=seed + 3)
-        weather.rain_sound((F0, F1), vol=0.45, seed=seed + 4)
+        weather.rain("Rain", (F0, F1), view, radius=9.0, alpha=rain, lean=0.18, seed=seed + 3,
+                     fade=rain_fade)
+        weather.rain_sound((F0, F1), vol=0.45, seed=seed + 4, fade=rain_fade)
     sfx.at(F0, "synth/wind", vol=0.3, flat=True, var=0.0, dur=(F1 - F0) / 24.0 + 0.5)
     for k, f in enumerate(thunder):
         weather.bolt(f"Bolt{k}", tuple(MID + Vector((40.0 - 25 * k, 70.0 + 10 * k, 0.0))), f,
