@@ -29,6 +29,9 @@ ROAD_Y0 = -50       # где дорога начинается (конец по�
 # где ели не ставить
 HMOD = None
 NO_TREES = []
+# поляны (cx, cy, r): ели в круге не строятся, но генератор тянет те же
+# случайные числа — остальной лес стоит на тех же местах, что и без поляны
+CLEARINGS = []
 
 
 def _smoothstep(a, b, x):
@@ -144,7 +147,8 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
                 continue
             if noise[j, i] < 0.42 and rng.random() < 0.7:
                 continue
-            terrain.spruce(w, x, y, int(H[j, i]) + 1, rng)
+            clear = any((x - cx) ** 2 + (y - cy) ** 2 <= r * r for cx, cy, r in CLEARINGS)
+            terrain.spruce(blocks.World() if clear else w, x, y, int(H[j, i]) + 1, rng)
             placed += 1
     if extra is not None:
         extra(w)

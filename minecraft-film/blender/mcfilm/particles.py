@@ -45,6 +45,8 @@ KINDS = {
 
 
 KINDS["dust"] = ([f"big_smoke_{i}" for i in range(12)], (0.60, 0.53, 0.45), 0.0)
+# пепел (смерть дракона): серые хлопья, падают медленно, как снег
+KINDS["ash"] = ([f"generic_{i}" for i in range(7, -1, -1)], (0.36, 0.34, 0.37), 0.0)
 
 REAL = True
 # облака — мягкие клубы; точки — светящиеся/мелкие частички
@@ -70,6 +72,7 @@ PHYS = {
     "light": dict(drag=0.6, lift=0.4, turb=0.5, grow=1.0, dens=1.0, bounce=0.0, cool=2.0),
     "shell": dict(drag=0.4, lift=0.0, turb=0.1, grow=1.0, dens=1.0, bounce=0.3, cool=1.0),
     "chip": dict(drag=0.5, lift=0.0, turb=0.15, grow=1.0, dens=1.0, bounce=0.3, cool=1.0),
+    "ash": dict(drag=2.4, lift=0.0, turb=0.9, grow=1.0, dens=1.0, bounce=0.0, cool=1.0),
 }
 WIND = (0.0, 0.0, 0.0)          # ветер шота (м/с) — его задаёт шот при желании
 # свечение у реалистичных искр и света ярче (видно и днём); мелкие точки крупнее
@@ -645,6 +648,34 @@ def spray(name, origin, direction, frame, *, kind="portal", count=16, speed=(1.5
             ob.scale = (s, s, s)
             ob.keyframe_insert("location", frame=b + lf * i / steps)
             ob.keyframe_insert("scale", frame=b + lf * i / steps)
+        out.append(ob)
+    return out
+
+
+def fall(name, center, frames, *, radius=12.0, z=(0.5, 18.0), kind="ash", count=120,
+         gravity=-4.0, size=(0.07, 0.05), life=(70, 120), camera=None, seed=0):
+    """Пепел или искры падают, как снег: рождаются в цилиндре над center
+    (радиус radius, высота z над center) в случайные кадры frames, сразу с
+    падающей скоростью; ветер шота сносит, турбулентность кружит, на земле
+    ложатся и тают."""
+    from mathutils import Vector
+    rnd = random.Random(seed)
+    coll = _collection(f"FX_{name}")
+    cam = camera or auto_view()
+    ph = PHYS.get(kind, PHYS["poof"])
+    v_t = -gravity / max(ph["drag"], 0.1)
+    out = []
+    for k in range(count):
+        lf = rnd.uniform(*life)
+        b = rnd.uniform(frames[0], frames[1])
+        tone = rnd.uniform(0.75, 1.1)
+        ob = _spawn(coll, f"{name}_{k:03d}", kind, cam, b, lf, tint=[tone] * 3)
+        r = radius * math.sqrt(rnd.random())
+        th = rnd.uniform(0, 2 * math.pi)
+        p0 = Vector(center) + Vector((r * math.cos(th), r * math.sin(th), rnd.uniform(*z)))
+        v0 = Vector((rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), -v_t * rnd.uniform(0.7, 1.1)))
+        sz = rnd.uniform(*size)
+        _fly(ob, p0, v0, b, lf, kind, gravity=gravity, size=(sz, sz * 0.8), rnd=rnd, step=3)
         out.append(ob)
     return out
 

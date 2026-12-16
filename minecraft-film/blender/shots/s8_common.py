@@ -7,6 +7,7 @@ import bpy
 from mathutils import Vector
 
 from mcfilm import dragon
+from mcfilm import world as _world
 
 NN, NT = dragon.N_NECK, dragon.N_TAIL
 
@@ -37,6 +38,16 @@ LEGS = {
 LEG_H = {"crouch": 43.4, "lie": 32.8}
 # всадник: на спине между 1-м и 2-м шипом (px от шарнира кости body)
 SEAT = (0.0, 6.0, 0.0)
+# луг в долине перед замком (высоты 16–18): здесь 1DEX1 падает и бьётся с
+# Херобрином; ели в круге не стоят (во всех шотах сцены 8 — для склейки)
+FIELD_CLEAR = (-52.0, -95.0, 21.0)
+_world.CLEARINGS = [FIELD_CLEAR]
+FIELD = (-46.0, -100.0)      # над этой точкой дракон отпускает 1DEX1 (s8_110)
+DEX_KNEEL = (-43.6, -92.4)   # где 1DEX1 встал на колено после кувырка (s8_110)
+DEX_STAND = (-44.7, -93.6)   # куда он шагнул, крича дракону (s8_120) — там и стоит
+HB_LAND = (-43.0, -101.0)    # куда Херобрин спрыгивает с умирающего дракона (s8_130/140)
+# фиолетовая кровь дракона
+PURPLE = [(0.30, 0.04, 0.50), (0.42, 0.08, 0.68), (0.22, 0.02, 0.38), (0.55, 0.15, 0.80)]
 YOUNG_SCALE = 0.9            # молодой дракон: 15 м с хвостом, спина 1,35 м шириной
 
 
@@ -263,9 +274,10 @@ def ride_path(a, d, keys, *, yaw=0.0, step=1):
     летящем драконе); дуга — прыжок вверх на столько метров по пути к этому
     ключу; лёжа — наклон тела вокруг оси x (−90 — на спине головой назад,
     к хвосту), поднят на полтолщины тела над опорой.
-    Например, с шеи (NECK_SEAT, neck2) на перед спины (BACK_FRONT, body)."""
+    Например, с шеи (NECK_SEAT, neck2) на перед спины (BACK_FRONT, body).
+    yaw — число или функция кадр → градусы (развернуться на месте)."""
     from mathutils import Matrix
-    rz = Matrix.Rotation(math.radians(yaw), 4, "Z")
+    yaw_fn = yaw if callable(yaw) else (lambda f, y=yaw: y)
     keys = sorted(keys, key=lambda k: k[0])
     f0, f1 = keys[0][0], keys[-1][0]
     prev = None
@@ -291,7 +303,7 @@ def ride_path(a, d, keys, *, yaw=0.0, step=1):
             q = ma.to_quaternion().slerp(mb.to_quaternion(), t)
             m = Matrix.Translation(loc) @ q.to_matrix().to_4x4()
             lie = lie_a + (lie_b - lie_a) * (t0 * t0 * (3 - 2 * t0))
-        m = m @ rz
+        m = m @ Matrix.Rotation(math.radians(yaw_fn(f)), 4, "Z")
         if lie:
             lift = 0.12 * abs(math.sin(math.radians(lie)))
             m = m @ Matrix.Translation((0.0, 0.0, lift)) @ Matrix.Rotation(math.radians(lie), 4, "X")

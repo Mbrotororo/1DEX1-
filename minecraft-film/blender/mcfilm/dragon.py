@@ -483,7 +483,7 @@ def _path_fn(path):
 
 
 def fly(d, f0, f1, path=None, *, period=1.6, jaw=1.0, glide=(), facing=None,
-        pitch_gain=10.0, phase=0.0, roar=(), tuck=()):
+        pitch_gain=10.0, phase=0.0, roar=(), tuck=(), extra=None):
     """Полёт как в игре: взмахи крыльев, волна по шее и хвосту, покачивание тела;
     при поворотах шея и хвост изгибаются по дуге, тело кренится и отстаёт
     (история поворотов, как getMovementOffsets в игре).
@@ -492,7 +492,9 @@ def fly(d, f0, f1, path=None, *, period=1.6, jaw=1.0, glide=(), facing=None,
     period — секунд на взмах (число или функция кадра),
     glide  — [(кадр0, кадр1), ...]: крылья расправлены, без взмахов,
     roar   — [(кадр0, кадр1), ...]: пасть открыта широко,
-    tuck   — [(кадр0, кадр1), ...]: пике, крылья прижаты к телу (без взмахов).
+    tuck   — [(кадр0, кадр1), ...]: пике, крылья прижаты к телу (без взмахов),
+    extra  — функция кадр → (вес, часть состояния) или None: своя поза поверх
+             полёта (лапы вперёд — схватить, шея вниз — посмотреть).
     Возвращает функцию pos(кадр)."""
     rig = d.rig
     sc = d.scale
@@ -542,6 +544,10 @@ def fly(d, f0, f1, path=None, *, period=1.6, jaw=1.0, glide=(), facing=None,
             st = _lerp_state(st, {**GLIDE}, g)
         if tw > 0:
             st = _lerp_state(st, {**TUCK}, tw)
+        if extra is not None:
+            ex = extra(f)
+            if ex and ex[0] > 0:
+                st = _lerp_state(st, ex[1], ex[0])
         q = _quats(st)
         for bn, qq in q.items():
             last[bn] = keys.quat(bn, f, qq, last.get(bn))
@@ -584,3 +590,210 @@ def eyes(d, frame, glow):
     s = bsdf.inputs["Emission Strength"]
     s.default_value = glow
     s.keyframe_insert("default_value", frame=frame)
+
+
+# ------------------------------------------------------------------ смерть
+EXPLODING = os.path.join(paths.MOBS, "enderdragon", "dragon_exploding.png")
+
+
+def _ray_material():
+    """Луч смерти: из центра белый, к концам фиолетовый и прозрачный
+    (цвет и прозрачность — из цвета вершин, как в игре)."""
+    m = bpy.data.materials.get("DragonDeathRay")
+    if m:
+        return m
+    m = bpy.data.materials.new("DragonDeathRay")
+    m.use_nodes = True
+    m.surface_render_method = "BLENDED"
+    m.use_backface_culling = False
+    m.use_transparency_overlap = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    N, L = nt.nodes.new, nt.links.new
+    col = N("ShaderNodeVertexColor")
+    col.layer_name = "Col"
+    fade = N("ShaderNodeValue")
+    fade.name = "Fade"
+    fade.outputs[0].default_value = 1.0
+    mul = N("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    L(col.outputs["Alpha"], mul.inputs[0])
+    L(fade.outputs[0], mul.inputs[1])
+    em = N("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 7.0
+    L(col.outputs["Color"], em.inputs["Color"])
+    tr = N("ShaderNodeBsdfTransparent")
+    mix = N("ShaderNodeMixShader")
+    L(mul.outputs[0], mix.inputs[0])
+    L(tr.outputs[0], mix.inputs[1])
+    L(em.outputs[0], mix.inputs[2])
+    out = N("ShaderNodeOutputMaterial")
+    L(mix.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def _ray_mesh(name, length, width):
+    """Веер из 3 треугольников: центр и три точки на конце (как в игре)."""
+    h = 0.8660254 * width
+    verts = [(0.0, 0.0, 0.0), (-h, length, -0.5 * width), (h, length, -0.5 * width),
+             (0.0, length, width)]
+    faces = [(0, 1, 2), (0, 2, 3), (0, 3, 1)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index
+            ca.data[li].color = (1.0, 1.0, 1.0, 1.0) if vi == 0 else (1.0, 0.0, 1.0, 0.0)
+    me.materials.append(_ray_material())
+    return me
+
+
+def _dissolve_material(d, f0, f1):
+    """Шкура тает по шуму dragon_exploding.png (как в игре): пиксели гаснут,
+    где шум ниже порога; на краю — фиолетово-белое свечение."""
+    m = d.eye_mat
+    nt = m.node_tree
+    N, L = nt.nodes.new, nt.links.new
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    skin = next(n for n in nt.nodes if n.type == "TEX_IMAGE" and n.name != "Eyes")
+    ex = N("ShaderNodeTexImage")
+    ex.name = "Exploding"
+    ex.image = tex.image(EXPLODING)
+    ex.interpolation = "Closest"
+    if skin.inputs["Vector"].is_linked:
+        L(skin.inputs["Vector"].links[0].from_socket, ex.inputs["Vector"])
+    thr = N("ShaderNodeValue")
+    thr.name = "Dissolve"
+
+    def gt(a, b_sock=None, b_val=None):
+        n = N("ShaderNodeMath")
+        n.operation = "GREATER_THAN"
+        L(a, n.inputs[0])
+        if b_sock is not None:
+            L(b_sock, n.inputs[1])
+        else:
+            n.inputs[1].default_value = b_val
+        return n
+
+    keep = gt(ex.outputs["Alpha"], thr.outputs[0])
+    edge_thr = N("ShaderNodeMath")
+    edge_thr.operation = "ADD"
+    L(thr.outputs[0], edge_thr.inputs[0])
+    edge_thr.inputs[1].default_value = 0.07
+    inner = gt(ex.outputs["Alpha"], edge_thr.outputs[0])
+    edge = N("ShaderNodeMath")
+    edge.operation = "SUBTRACT"
+    L(keep.outputs[0], edge.inputs[0])
+    L(inner.outputs[0], edge.inputs[1])
+    # альфа: прежняя (вырез текстуры) × «ещё не растаял»
+    old = bsdf.inputs["Alpha"].links[0].from_socket if bsdf.inputs["Alpha"].is_linked else None
+    a_mul = N("ShaderNodeMath")
+    a_mul.operation = "MULTIPLY"
+    if old is not None:
+        L(old, a_mul.inputs[0])
+    else:
+        a_mul.inputs[0].default_value = 1.0
+    L(keep.outputs[0], a_mul.inputs[1])
+    L(a_mul.outputs[0], bsdf.inputs["Alpha"])
+    # свечение края поверх шкуры
+    em = N("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (0.85, 0.45, 1.0, 1.0)
+    e_mul = N("ShaderNodeMath")
+    e_mul.operation = "MULTIPLY"
+    L(edge.outputs[0], e_mul.inputs[0])
+    e_mul.inputs[1].default_value = 40.0
+    L(e_mul.outputs[0], em.inputs["Strength"])
+    add = N("ShaderNodeAddShader")
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    L(bsdf.outputs[0], add.inputs[0])
+    L(em.outputs[0], add.inputs[1])
+    L(add.outputs[0], out.inputs["Surface"])
+    sock = thr.outputs[0]
+    for f, v in ((f0, -0.01), (f1, 1.01)):
+        sock.default_value = v
+        sock.keyframe_insert("default_value", frame=f)
+
+
+def death(d, f0, f1, *, dissolve=None, rays=60, seed=0, camera=None, booms=True,
+          light=True):
+    """Смерть дракона как в игре: из тела растут лучи света (их всё больше, они
+    медленно вращаются), вокруг тела хлопают взрывы, шкура тает по шуму
+    dragon_exploding (dissolve = (кадр0, кадр1), по умолчанию — вторая половина).
+    Лучи — дети рига в центре тела. Возвращает объект-свет (или None)."""
+    import random
+    from . import particles, sfx
+    rnd = random.Random(seed)
+    rig = d.rig
+    S = MPX * d.scale
+    coll = bpy.data.collections.new(f"FX_{d.name}_Death")
+    bpy.context.scene.collection.children.link(coll)
+    pb = rig.pose.bones["body"]
+    center = pb.bone.head_local + Vector((0.0, 16.0 * S, 2.0 * S))
+    span = max(1.0, f1 - f0)
+    for i in range(rays):
+        # в игре лучей (t + t²)/2·60 — рождение i-го луча
+        t_b = (-1.0 + math.sqrt(1.0 + 8.0 * (i + 1) / rays)) / 2.0
+        fb = f0 + t_b * span
+        length = (rnd.random() * 20.0 + 5.0 + t_b * 10.0) * d.scale
+        width = (rnd.random() * 2.0 + 1.0 + t_b * 2.0) * d.scale
+        me = _ray_mesh(f"{d.name}_Ray{i:02d}", length, width)
+        ob = bpy.data.objects.new(f"{d.name}_Ray{i:02d}", me)
+        coll.objects.link(ob)
+        ob.parent = rig
+        ob.location = center
+        ob.rotation_mode = "XYZ"
+        r0 = Vector([rnd.uniform(0, 2 * math.pi) for _ in range(3)])
+        spin = Vector([rnd.uniform(-1, 1) for _ in range(3)]).normalized() * math.radians(
+            rnd.uniform(40, 110))
+        ob.rotation_euler = r0
+        ob.keyframe_insert("rotation_euler", frame=int(fb))
+        ob.rotation_euler = r0 + spin * ((f1 - fb) / span + 0.3)
+        ob.keyframe_insert("rotation_euler", frame=int(f1) + 8)
+        for f, s in ((int(fb) - 1, 0.0), (int(fb) + 6, 1.0), (int(f1), 1.25),
+                     (int(f1) + 6, 0.0)):
+            ob.scale = (s, s, s) if s else (0.0, 0.0, 0.0)
+            ob.keyframe_insert("scale", frame=f)
+        for fc in tex._fcurves(ob):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+    # к концу лучи бледнеют (как в игре — последние 20 %)
+    fade = _ray_material().node_tree.nodes["Fade"].outputs[0]
+    for f, v in ((f0 + 0.8 * span, 1.0), (f1 + 4, 0.0)):
+        fade.default_value = v
+        fade.keyframe_insert("default_value", frame=int(f))
+    da = dissolve or (int(f0 + 0.5 * span), int(f1))
+    _dissolve_material(d, *da)
+    # взрывы вокруг тела (в игре — каждый тик)
+    if booms:
+        f = f0 + 2
+        k = 0
+        while f < f1:
+            sc = bpy.context.scene
+            sc.frame_set(int(f))
+            c = rig.matrix_world @ center
+            p = c + Vector((rnd.uniform(-4, 4), rnd.uniform(-4, 4), rnd.uniform(-1, 3))) * d.scale
+            particles.burst(f"{d.name}_Boom{k:02d}", tuple(p), int(f), kind="explosion",
+                            count=3, speed=(0.3, 1.2), life=(12, 20), size=(1.6, 2.6),
+                            gravity=0.0, camera=camera, seed=rnd.randint(0, 99999),
+                            radius=0.6)
+            if k % 3 == 0:
+                sfx.at(int(f), f"random/explode{1 + k % 4}", pos=tuple(p), vol=0.35,
+                       pitch=rnd.uniform(0.8, 1.1), reach=6.0)
+            f += rnd.uniform(3.0, 6.0)
+            k += 1
+    sfx.at(int(f0), "mob/enderdragon/end", obj=rig, vol=0.9, reach=10.0)
+    if not light:
+        return None
+    lt = bpy.data.lights.new(f"{d.name}_DeathLight", "POINT")
+    lt.color = (0.95, 0.75, 1.0)
+    lt.shadow_soft_size = 2.0
+    lob = bpy.data.objects.new(f"{d.name}_DeathLight", lt)
+    bpy.context.scene.collection.objects.link(lob)
+    lob.parent = rig
+    lob.location = center
+    for f, e in ((f0, 0.0), (f0 + 0.3 * span, 40000.0), (f1, 160000.0), (f1 + 10, 0.0)):
+        lt.energy = e
+        lt.keyframe_insert("energy", frame=int(f))
+    return lob
+
