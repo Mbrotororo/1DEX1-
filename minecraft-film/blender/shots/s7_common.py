@@ -503,6 +503,30 @@ def egg_put_down(a, egg, light, cart, frame, *, where=EGG_IN_CART, dur=4):
     return egg2, li2
 
 
+def egg_pick_up(a, egg_c, light_c, cart, frame, *, loc=EGG_LOW, dur=4, power=12.0):
+    """Обратное egg_put_down: яйцо со дна вагонетки поднимается в руку за dur
+    кадров, в кадр frame его сменяет яйцо у кости chest (как held_egg, loc).
+    Вызывать после a.finish(). → (egg, light)."""
+    from mathutils import Vector
+    egg, li = held_egg(a, frame, loc=loc, light=light_c is not None, power=power)
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    bpy.context.view_layer.update()
+    target = cart.matrix_world.inverted() @ egg.matrix_world.translation
+    base = Vector(egg_c.location)
+    egg_c.keyframe_insert("location", frame=frame - dur)
+    egg_c.location = target
+    egg_c.keyframe_insert("location", frame=frame)
+    egg_c.location = base
+    S5.key_visible(egg_c, frame, False)
+    S5.key_visible(egg, frame, True)
+    if light_c is not None:
+        S5.key_visible(light_c, frame, False)
+        S5.key_visible(li, frame, True)
+    sfx.at(frame - dur, "dig/stone1", obj=cart, vol=0.3, pitch=1.5)
+    return egg, li
+
+
 def egg_in_cart(cart, frame=1, *, where=EGG_IN_CART, power=12.0):
     """Яйцо уже лежит в вагонетке (следующие шоты). → (egg, light)."""
     egg = props3d.dragon_egg(f"Egg_cart_{cart.name}", (0, 0, 0), scale=S6.EGG_SCALE)

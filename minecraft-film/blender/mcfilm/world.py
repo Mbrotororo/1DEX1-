@@ -24,6 +24,10 @@ WATER_Z = 14        # уровень озёр в долинах
 FOG_TOP = 56        # верх «моря тумана»: выше почти чисто
 ROAD_SLOPE = 0.5    # дорога: блоков вниз на блок пути (шаг через блок)
 ROAD_Y0 = -50       # где дорога начинается (конец подъёмного моста)
+# хуки шотов: HMOD(X, Y, H) -> H' (numpy) — свой рельеф (скала над замком в
+# сцене 7); NO_TREES — прямоугольники (x0, y0, x1, y1), где ели не ставить
+HMOD = None
+NO_TREES = []
 
 
 def _smoothstep(a, b, x):
@@ -68,6 +72,8 @@ def _heights(X, Y, seed, near=True):
     H = np.where(on_y, np.maximum(H, spur), H)
     road = on_y & (np.abs(X) <= 4) & (Y < ROAD_Y0) & (road_h > valley)
     H = np.where(road, road_h, H)
+    if HMOD is not None:
+        H = HMOD(X, Y, H)
     return np.floor(H).astype(np.int32), road
 
 
@@ -131,6 +137,8 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
             if abs(x) < 60 and -46 < y < 52:
                 continue
             if road[j, i] or (abs(x) < 8 and y < -40):
+                continue
+            if any(a <= x <= c and b <= y <= d for a, b, c, d in NO_TREES):
                 continue
             if noise[j, i] < 0.42 and rng.random() < 0.7:
                 continue

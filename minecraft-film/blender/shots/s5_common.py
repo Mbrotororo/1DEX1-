@@ -43,10 +43,12 @@ def stair_top(x):
     return float(min(15, max(0, b - 11)))
 
 
-def siege(F0, F1, *, moon_el=24.0, moon_az=None, alarm=1.0, fog=0.003, exposure=1.15):
+def siege(F0, F1, *, moon_el=24.0, moon_az=None, alarm=1.0, fog=0.003, exposure=1.15,
+          extra=None):
     """Ночь осады: замок, красная луна (moon_el — высота над горизонтом),
-    фонари замка горят в полную силу (тревога). Возвращает dict(Z, world, moon)."""
-    info = world.build(seed=7, frames=(F0, F1))
+    фонари замка горят в полную силу (тревога). Возвращает dict(Z, world, moon).
+    extra(w) — свои блоки в мир замка (до сборки меша)."""
+    info = world.build(seed=7, frames=(F0, F1), extra=extra)
     Z = info["castle_z"]
     sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
     sc.eevee.volumetric_end = 900
