@@ -39,6 +39,40 @@ def _impact_frame():
             return T_OUT + n, z0, z_floor
 
 
+def _body_checker(f0, f1):
+    """→ fn(ob, f_from): насколько глубоко (м) блок ob в полёте (кадры f_from…f1,
+    по его ключам) входит в коробки тел. Позы тел — уже готовые (после finish)."""
+    import bpy
+    import numpy as np
+    from mcfilm import hitbox, tex
+    sc = bpy.context.scene
+    blist = hitbox.boxes(hitbox.bodies())
+    parts = {}
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        parts[f] = hitbox.frame_parts(blist)
+
+    def check(ob, f_from):
+        bb = [Vector(c) for c in ob.bound_box]
+        lo = Vector((min(c.x for c in bb), min(c.y for c in bb), min(c.z for c in bb)))
+        hi = Vector((max(c.x for c in bb), max(c.y for c in bb), max(c.z for c in bb)))
+        pts = [Vector((lo.x + (hi.x - lo.x) * u, lo.y + (hi.y - lo.y) * v, lo.z + (hi.z - lo.z) * w))
+               for u in (0.0, 0.5, 1.0) for v in (0.0, 0.5, 1.0) for w in (0.0, 0.5, 1.0)]
+        loc = {fc.array_index: fc for fc in tex.fcurves(ob) if fc.data_path == "location"}
+        rot = {fc.array_index: fc for fc in tex.fcurves(ob)
+               if fc.data_path == "rotation_quaternion"}
+        worst = 0.0
+        for f in range(max(f_from, f0), f1 + 1):
+            p = Vector([loc[k].evaluate(f) for k in range(3)])
+            q = Quaternion([rot[k].evaluate(f) for k in range(4)]).normalized()
+            R = q.to_matrix()
+            pw = np.array([tuple(p + R @ v) for v in pts])[None]
+            d, _who = hitbox.depth(pw, parts[f])
+            worst = max(worst, float(d.max()))
+        return worst
+    return check
+
+
 T_IMP, Z0, Z_FLOOR = _impact_frame()
 CUT_B = T_IMP - 3
 CUT_C = T_IMP + 46
@@ -158,6 +192,9 @@ def build():
 
     hb.finish()
     a.finish(ground=False)
+    # лёжа: голова на земле, а не в ней (корпус чуть наклонён от ног)
+    up, ang = a.lie_contact(F0, F1)
+    print(f"S9_090 лёжа: подъём {up * 100:.1f} см, наклон корпуса {ang:.1f}°")
 
     # ================= воронка в небе =================
     S5.portal("SkyVortex", tuple(skyp), 0.0, T_SKYP, f_close=T_OUT + 10, radius=1.6, depth=1.8,
@@ -173,6 +210,8 @@ def build():
     to_camB = off_b.normalized()
     cells = S9.crater_cells()
     n_snd = 0
+    n_retry, worst_in = 0, 0.0
+    _block_in_body = _body_checker(T_IMP, F1)
     for i, (x, y, z, top) in enumerate(cells):
         ob = blocks.prop(f"CraterB{i:02d}", "grass_block" if top else "dirt")
         c = Vector((x + 0.5, y + 0.5, z + 0.5))
@@ -198,10 +237,26 @@ def build():
         f_go = T_IMP + (0 if r < S9.CR_R1 else 1)
         snd = "dig/wet_grass" if n_snd < 10 and rnd.random() < 0.45 else None
         n_snd += 1 if snd else 0
-        physics.simulate(ob, f_go, c, Quaternion(), v0, w0, sound=snd, vol=0.6,
-                         seed=99021 + i)
+        # обломки не падают обратно в тела (физика блоков знает только мир):
+        # полёт проверяется по коробкам тел, при входе — бросок сильнее наружу
+        for k_try in range(8):
+            ob.animation_data_clear()
+            physics.simulate(ob, f_go, c, Quaternion(), v0, w0, sound=None, seed=99021 + i)
+            hit = _block_in_body(ob, f_go + 2)
+            if hit <= 0.02:
+                break
+            n_retry += 1
+            v0 = Vector((v0.x * 1.3, v0.y * 1.3, v0.z * 1.08))
+            w0 = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized() \
+                * rnd.uniform(3.0, 8.0)
+        worst_in = max(worst_in, hit)
+        if snd:                                    # тот же полёт, теперь со звуком ударов
+            ob.animation_data_clear()
+            physics.simulate(ob, f_go, c, Quaternion(), v0, w0, sound=snd, vol=0.6,
+                             seed=99021 + i)
     print(f"S9_090 кратер {tuple(round(v, 2) for v in cr)}: блоков {len(cells)}, "
-          f"удар в кадре {T_IMP}")
+          f"удар в кадре {T_IMP}; обломки в телах: перебросов {n_retry}, "
+          f"худший вход {worst_in * 100:.1f} см")
     # пыль, брызги, мелкие комья
     particles.dust("ImpactRing", (cr.x, cr.y, cr.z + 0.1), T_IMP, count=44, radius=1.6,
                    speed=(4.0, 9.0), up=(0.3, 1.6), life=(40, 80), size=(0.45, 0.95),
@@ -228,15 +283,19 @@ def build():
         (CUT_C - 1, tuple(cB + (cr - cB).normalized() * 0.6), tuple(cr + Vector((0, 0, 0.5))), 26),
     ], shake=0.015, seed=99041, ease="AUTO")
     S5.jolt(cams["B"], T_IMP, amp=0.22, dur=20, seed=99042)
-    # C: с края кратера напротив Херобрина, сверху вниз: 1DEX1 на дне, потом
-    # над краем появляется Херобрин
-    cC = S9.ground(cr - to_hb * 3.0 + perp * 0.7) + Vector((0, 0, 2.5))
+    # C: высоко с края кратера, сверху вниз: 1DEX1 на дне, потом над краем
+    # появляется Херобрин. Сторона — где после удара не легли вылетевшие блоки
+    # (подобрано лучами к его груди: с прежней точки напротив Херобрина его
+    # закрывали CraterB)
+    az_c = math.radians(170.0)
+    cC = floor_c + Vector((math.cos(az_c) * 4.0, math.sin(az_c) * 4.0, 0.0)) \
+        + Vector((0, 0, 0.5 + 4.3))
     look.camera_move(cams["C"], [
         (CUT_C, tuple(cC), tuple(floor_c + Vector((0, 0, 0.3)) + to_hb * 0.3), 32),
         (CUT_C + 30, tuple(cC + Vector((0, 0, -0.1))),
          tuple(floor_c + Vector((0, 0, 0.35)) + to_hb * 0.4), 32),
         (F1, tuple(cC + Vector((0, 0, -0.25)) + to_hb * 0.2),
-         tuple(floor_c.lerp(rim + Vector((0, 0, 1.4)), 0.45)), 30),
+         tuple(floor_c.lerp(rim + Vector((0, 0, 1.5)), 0.55)), 25),
     ], shake=0.01, seed=99043, ease="AUTO")
     _ = env
     return dict(frames=(F0, F1))
