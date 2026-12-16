@@ -1,0 +1,187 @@
+{
+ "fps": 24,
+ "music_gain": 0.7,
+ "sfx_volume": 1.8,
+ "shots": [
+  {
+   "shot": "s9_010",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s9_020",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s9_030",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s9_040",
+   "in": 1,
+   "out": 144
+  },
+  {
+   "shot": "s9_050",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s9_060",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s9_070",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s9_080",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s9_090",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s9_100",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s9_110",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s9_120",
+   "in": 1,
+   "out": 64
+  },
+  {
+   "shot": "s1_140",
+   "in": 296,
+   "out": 314,
+   "look": "memory",
+   "mute": true
+  },
+  {
+   "shot": "s1_140",
+   "in": 418,
+   "out": 438,
+   "look": "memory",
+   "mute": true
+  },
+  {
+   "shot": "s9_120",
+   "in": 65,
+   "out": 110
+  },
+  {
+   "shot": "s8_010",
+   "in": 123,
+   "out": 150,
+   "look": "memory",
+   "mute": true
+  },
+  {
+   "shot": "s6_060",
+   "in": 140,
+   "out": 170,
+   "look": "memory",
+   "mute": true
+  },
+  {
+   "shot": "s6_070",
+   "in": 142,
+   "out": 172,
+   "look": "memory",
+   "mute": true
+  },
+  {
+   "shot": "s9_120",
+   "in": 111,
+   "out": 192
+  },
+  {
+   "shot": "s9_130",
+   "in": 1,
+   "out": 96
+  },
+  {
+   "shot": "s9_140",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s9_150",
+   "in": 1,
+   "out": 31
+  },
+  {
+   "shot": "s9_160",
+   "in": 1,
+   "out": 110
+  },
+  {
+   "shot": "s9_170",
+   "in": 1,
+   "out": 100
+  },
+  {
+   "shot": "s9_180",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s9_183",
+   "in": 1,
+   "out": 136
+  },
+  {
+   "shot": "s9_186",
+   "in": 1,
+   "out": 196
+  },
+  {
+   "shot": "s9_190",
+   "in": 1,
+   "out": 262
+  },
+  {
+   "shot": "s9_200",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s9_210",
+   "in": 1,
+   "out": 100
+  }
+ ],
+ "music": [
+  {
+   "track": "Curse of the Scarab.mp3",
+   "at": 0.0,
+   "from": 0.0,
+   "fade_in": 1.0,
+   "fade_out": 3.0,
+   "until": 86.5,
+   "volume": 0.9
+  },
+  {
+   "track": "Curse of the Scarab.mp3",
+   "at": 98.74,
+   "from": 140.7,
+   "fade_in": 0.05,
+   "fade_out": 0.3,
+   "until": 149.97,
+   "volume": 0.95
+  }
+ ]
+}

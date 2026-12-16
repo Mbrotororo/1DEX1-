@@ -64,13 +64,14 @@ def _rain_material(name, *, color, emission, alpha, speed):
 
 def rain(name, frames, view, *, radius=9.0, step=1.0, z0=-5.0, z1=10.0, speed=2.6,
          color=(0.62, 0.68, 0.85), emission=0.32, alpha=0.75, seed=0, lean=0.0,
-         inner=2.4, collection=None):
+         inner=2.4, collection=None, fade=None):
     """Дождь вокруг активной камеры. view — пустышка look.view_proxy (дождь
     едет за ней). speed — сколько высот текстуры (4 м) в секунду проезжает
     (2,6 ≈ 10 м/с). lean — наклон струй от ветра (м по x на метр высоты).
     inner — радиус пустого круга у камеры: ближние струи иначе — толстые
     светлые полосы во весь кадр, за ними не видно героев.
-    Виден на кадрах frames (f0, f1). → объект."""
+    Виден на кадрах frames (f0, f1). fade=(fa, fb[, rest]) — стихает: с кадра fa
+    струи плавно бледнеют до доли rest (0 — совсем нет) к кадру fb. → объект."""
     rnd = random.Random(seed)
     mat = _rain_material(f"{name}_mat", color=color, emission=emission, alpha=alpha,
                          speed=speed)
@@ -107,16 +108,27 @@ def rain(name, frames, view, *, radius=9.0, step=1.0, z0=-5.0, z1=10.0, speed=2.
         ob.hide_render = ob.hide_viewport = hid
         ob.keyframe_insert("hide_render", frame=fr)
         ob.keyframe_insert("hide_viewport", frame=fr)
+    if fade:
+        fa, fb = fade[0], fade[1]
+        rest = fade[2] if len(fade) > 2 else 0.0
+        mul = next(n for n in mat.node_tree.nodes if n.type == "MATH")
+        sock = mul.inputs[1]
+        for fr, val in ((fa, alpha), (fb, alpha * rest)):
+            sock.default_value = val
+            sock.keyframe_insert("default_value", frame=fr)
+        sock.default_value = alpha             # ключи — Безье: плавно и в начале, и в конце
     return ob
 
 
-def rain_sound(frames, *, vol=0.5, every=96, seed=0):
-    """Шум дождя «в голове» зрителя: петли rain1..8 внахлёст."""
+def rain_sound(frames, *, vol=0.5, every=96, seed=0, fade=None):
+    """Шум дождя «в голове» зрителя: петли rain1..8 внахлёст. fade=(fa, fb) —
+    к кадру fb стихает совсем."""
     rnd = random.Random(seed)
     f0, f1 = frames
     f = f0
-    while f < f1:
-        sfx.at(f, f"ambient/weather/rain{rnd.randint(1, 8)}", vol=vol, flat=True, var=0.03)
+    while f < f1 and (not fade or f < fade[1]):
+        sfx.at(f, f"ambient/weather/rain{rnd.randint(1, 8)}", vol=vol, flat=True, var=0.03,
+               fade=tuple(fade[:2]) if fade else None)
         f += every
 
 
