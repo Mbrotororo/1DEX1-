@@ -116,6 +116,10 @@ def build():
                     power=120.0, radius=0.15)
     S7.egg_cracks(egg, (F0, F0 + 1, F0 + 2, F0 + 3), seed=8012)
     S7.egg_glow(egg, li, [(F0, 12.0, 120.0), (T_BREAK - 2, 18.0, 180.0)])
+    # после вылупления свет — перед скорлупой, ниже: не пересвечивает мордочку
+    li.keyframe_insert("location", frame=T_BREAK)
+    li.location = (EG[0] - fx * 0.38, EG[1] - fy * 0.38, FL + 0.28)
+    li.keyframe_insert("location", frame=T_BREAK + 6)
     # дрожит
     egg.rotation_mode = "XYZ"
     r0 = egg.rotation_euler.copy()
@@ -266,10 +270,10 @@ def build():
     E = (EG[0], EG[1])
     mid = (POS[0] + fx * 0.4, POS[1] + fy * 0.4)
     look.camera_move(cams["A"], [
-        (F0, (E[0] + fx * 2.3 + lx * 0.9, E[1] + fy * 2.3 + ly * 0.9, FL + 0.62),
-         (mid[0], mid[1], FL + 0.7), 30),
-        (CUT_B - 1, (E[0] + fx * 2.0 + lx * 0.8, E[1] + fy * 2.0 + ly * 0.8, FL + 0.6),
-         (mid[0], mid[1], FL + 0.7), 32),
+        (F0, (E[0] + fx * 2.9 + lx * 1.1, E[1] + fy * 2.9 + ly * 1.1, FL + 0.78),
+         (mid[0], mid[1], FL + 0.86), 28),
+        (CUT_B - 1, (E[0] + fx * 2.6 + lx * 1.0, E[1] + fy * 2.6 + ly * 1.0, FL + 0.78),
+         (mid[0], mid[1], FL + 0.86), 30),
     ], shake=0.005, seed=8022)
     # B: через его правое плечо — мордочка дракончика в скорлупе
     look.camera_move(cams["B"], [
@@ -280,16 +284,16 @@ def build():
     ], shake=0.004, seed=8023)
     # D: спереди-слева у скорлупы — чих летит ему в лицо, он смеётся
     look.camera_move(cams["D"], [
-        (CUT_D, (E[0] + fx * 0.75 + lx * 0.85, E[1] + fy * 0.75 + ly * 0.85, FL + 0.7),
-         (POS[0] + fx * 0.3, POS[1] + fy * 0.3, FL + 0.85), 32),
-        (CUT_C - 1, (E[0] + fx * 0.85 + lx * 0.9, E[1] + fy * 0.85 + ly * 0.9, FL + 0.72),
-         (POS[0] + fx * 0.3, POS[1] + fy * 0.3, FL + 0.88), 32),
+        (CUT_D, (E[0] + fx * 1.0 + lx * 1.5, E[1] + fy * 1.0 + ly * 1.5, FL + 0.86),
+         (POS[0] + fx * 0.45, POS[1] + fy * 0.45, FL + 0.95), 26),
+        (CUT_C - 1, (E[0] + fx * 1.05 + lx * 1.55, E[1] + fy * 1.05 + ly * 1.55, FL + 0.88),
+         (POS[0] + fx * 0.45, POS[1] + fy * 0.45, FL + 0.98), 26),
     ], shake=0.005, seed=8025)
     look.camera_move(cams["C"], [
-        (CUT_C, (E[0] + fx * 1.75 + lx * 0.25, E[1] + fy * 1.75 + ly * 0.25, FL + 0.62),
-         (E[0] - fx * 0.2, E[1] - fy * 0.2, FL + 0.72), 35),
-        (F1, (E[0] + fx * 1.55 + lx * 0.22, E[1] + fy * 1.55 + ly * 0.22, FL + 0.62),
-         (E[0] - fx * 0.2, E[1] - fy * 0.2, FL + 0.72), 37),
+        (CUT_C, (E[0] + fx * 2.0 + lx * 0.6, E[1] + fy * 2.0 + ly * 0.6, FL + 0.42),
+         (E[0] - fx * 0.35, E[1] - fy * 0.35, FL + 0.86), 30),
+        (F1, (E[0] + fx * 1.85 + lx * 0.55, E[1] + fy * 1.85 + ly * 0.55, FL + 0.42),
+         (E[0] - fx * 0.35, E[1] - fy * 0.35, FL + 0.88), 32),
     ], shake=0.004, seed=8024)
     SO.far_clip()
     return dict(frames=(F0, F1))

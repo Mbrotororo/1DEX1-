@@ -208,7 +208,9 @@ def cup_and_baby(L, frame=1, *, egg_scale=0.62, light=60.0, seed=8013):
     cup.location = (L.egg[0], L.egg[1], L.FL)
     cup.rotation_euler = (0.0, 0.0, math.radians(L.turn))
     cup.active_material = props3d._egg_material()
-    li = look.point("EggLight", (L.egg[0], L.egg[1], L.FL + 0.55), color=(0.62, 0.22, 1.0),
+    # свет перед скорлупой, низко: не пересвечивает мордочку
+    li = look.point("EggLight", (L.egg[0] - L.fx * 0.38, L.egg[1] - L.fy * 0.38, L.FL + 0.28),
+                    color=(0.62, 0.22, 1.0),
                     power=light, radius=0.15)
     b = baby(scale=BABY_SCALE, turn=L.turn + 180.0,
              loc=(L.egg[0] - L.fx * 0.03, L.egg[1] - L.fy * 0.03, L.FL + BABY_Z))

@@ -202,7 +202,6 @@ def build():
                   (T_FLASH + 10, 1800.0), (T_GROWN, 300.0), (F1, 200.0)):
         li.data.energy = e
         li.data.keyframe_insert("energy", frame=fr)
-    li.location = (E[0], E[1], FL + 0.55)
     li.keyframe_insert("location", frame=T_FLASH)
     li.location = dat(2.4, 0.0, 1.4)
     li.keyframe_insert("location", frame=T_GROWN)
