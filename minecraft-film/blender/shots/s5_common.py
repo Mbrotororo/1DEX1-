@@ -850,6 +850,9 @@ def portal(name, center, facing, f_open, *, f_close=None, radius=1.4, depth=1.5,
     ld.color = (0.62, 0.22, 1.0)
     ld.shadow_soft_size = radius * 0.6
     ld.use_soft_falloff = True
+    # туман подсвечивает чуть-чуть: сильный свет у камеры проявляет в объёме
+    # клетки сетки тумана (крупные фиолетовые квадраты на весь кадр, s9_060)
+    ld.volume_factor = 0.1
     lo = bpy.data.objects.new(f"{name}_light", ld)
     bpy.context.scene.collection.objects.link(lo)
     fwd = R @ Vector((0.0, -1.0, 0.0))

@@ -57,9 +57,13 @@ def build():
     sfx.mark(a.rig, T_UPRISE[1] - 2, "step")
     f_hit = fight.punch(a, T_PUNCH, "cross")
     # удар рукоятью в подбородок: голова назад — взлетает
-    # левый кулак у лица прижат (не навстречу его руке с рукоятью снизу)
-    a.pose(T_UPPER, "idle", extra=fight._add(fight.FISTS, {"arm_up.L": (16, 0, 8),
-                                                           "arm_lo.L": (-12, 0, 0)}))
+    # после своего удара левая на миг опущена к груди — защита открыта, рукоять
+    # идёт снизу в открытый подбородок (у лица предплечье стояло на её пути)
+    a.pose(T_UPPER - 4, "idle", extra=fight._add(fight.FISTS, {"arm_up.L": (30, 0, 18),
+                                                               "arm_lo.L": (40, 0, 0)}),
+           easing="EASE_IN_OUT")
+    a.pose(T_UPPER, "idle", extra=fight._add(fight.FISTS, {"arm_up.L": (34, 0, 22),
+                                                           "arm_lo.L": (44, 0, 0)}))
     LAUNCH = fight._add(anim.POSES["stand"], {
         "head": (-40, 0, 0), "chest": (-24, 0, 0), "arm_up.R": (-30, 0, 50),
         "arm_up.L": (-30, 0, -50), "arm_lo.R": (-20, 0, 0), "arm_lo.L": (-20, 0, 0),
@@ -175,9 +179,11 @@ def build():
     hb.finish()
     a.finish()
     S9.splash("Uprise", pd, T_UPRISE[1], count=10, seed=96020, view=view)
-    S9.splash("Launch", pd, T_UPPER + 1, count=26, seed=96021, view=view)
-    particles.dust("LaunchRing", (pd.x, pd.y, pd.z + 0.05), T_UPPER + 1, count=20, radius=0.4,
-                   speed=(2.5, 5.0), up=(0.1, 0.5), life=(18, 34), size=(0.2, 0.45),
+    # брызги при взлёте — мелкие и немного: камера B у травы в 2,6 м, крупные
+    # клубы (их ещё красит свет воронки) закрывали ей сам удар
+    S9.splash("Launch", pd, T_UPPER + 1, count=10, size=(0.06, 0.14), seed=96021, view=view)
+    particles.dust("LaunchRing", (pd.x, pd.y, pd.z + 0.05), T_UPPER + 1, count=8, radius=0.4,
+                   speed=(1.0, 2.0), up=(0.1, 0.4), life=(12, 22), size=(0.08, 0.16),
                    color=(0.55, 0.6, 0.62), camera=view, seed=96022)
 
     # ================= камеры (с +SIDE) =================
