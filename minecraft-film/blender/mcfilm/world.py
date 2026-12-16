@@ -25,7 +25,8 @@ FOG_TOP = 56        # верх «моря тумана»: выше почти ч
 ROAD_SLOPE = 0.5    # дорога: блоков вниз на блок пути (шаг через блок)
 ROAD_Y0 = -50       # где дорога начинается (конец подъёмного моста)
 # хуки шотов: HMOD(X, Y, H) -> H' (numpy) — свой рельеф (скала над замком в
-# сцене 7); NO_TREES — прямоугольники (x0, y0, x1, y1), где ели не ставить
+# сцене 7); NO_TREES — прямоугольники (x0, y0, x1, y1) или функции f(x, y) → bool,
+# где ели не ставить
 HMOD = None
 NO_TREES = []
 
@@ -138,7 +139,8 @@ def build(seed=7, *, trees=True, far=True, collection=None, frames=(1, 2400),
                 continue
             if road[j, i] or (abs(x) < 8 and y < -40):
                 continue
-            if any(a <= x <= c and b <= y <= d for a, b, c, d in NO_TREES):
+            if any(r(x, y) if callable(r) else (r[0] <= x <= r[2] and r[1] <= y <= r[3])
+                   for r in NO_TREES):
                 continue
             if noise[j, i] < 0.42 and rng.random() < 0.7:
                 continue

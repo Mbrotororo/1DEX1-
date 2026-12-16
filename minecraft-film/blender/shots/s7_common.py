@@ -620,3 +620,86 @@ def beam_break(info, frame, *, seed=0, camera=None, push=(0.0, -2.0, -1.0)):
     sfx.at(frame, "dig/wood", pos=(0.5, CHOP_Y + 0.5, 3.4), vol=1.0, pitch=0.8)
     sfx.at(frame + 1, "random/break", pos=(0.5, CHOP_Y + 0.5, 3.4), vol=0.8, pitch=0.7)
     return obs
+
+
+# ------------------------------------------------------------------ трещины
+def _crack_material(strength=14.0, color=(0.85, 0.5, 1.0)):
+    m = bpy.data.materials.get("EggCrackMat")
+    if m is not None:
+        return m
+    m = bpy.data.materials.new("EggCrackMat")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*color, 1.0)
+    em.inputs["Strength"].default_value = strength
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    return m
+
+
+def egg_cracks(egg, frames, *, name="EggCrack", seed=0, width_px=0.55):
+    """Светящиеся трещины на яйце (дочерние к яйцу, в его осях). Каждая —
+    зигзаг снизу вверх по боковой грани (две ступени яйца); frames — кадры
+    появления трещин по очереди (их число = число трещин, до 4: грани +y, −x,
+    −y, +x). Звук треска на каждой. → список объектов."""
+    import random
+    rnd = random.Random(seed)
+    m = _crack_material()
+    P = 1.0 / 16.0
+    out = []
+    faces = ["+y", "-x", "-y", "+x"]
+    for i, f_on in enumerate(frames[:4]):
+        face = faces[i]
+        verts, polys = [], []
+        u = rnd.uniform(6.0, 10.0)
+        for (z0, z1, inset) in ((3.3, 8.0, 1.0), (8.0, 10.9, 2.0)):
+            pts = [(u, z0)]
+            n = 3 if inset == 1.0 else 2
+            for j in range(1, n):
+                pts.append((u + rnd.uniform(-1.6, 1.6), z0 + (z1 - z0) * j / n))
+            u = pts[-1][0] + rnd.uniform(-0.8, 0.8)
+            pts.append((u, z1))
+            plane = 16.0 - inset + 0.12 if face[0] == "+" else inset - 0.12
+            for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
+                du, dv = u1 - u0, v1 - v0
+                ln = math.hypot(du, dv) or 1.0
+                nu, nv = -dv / ln * width_px / 2, du / ln * width_px / 2
+                quad = [(u0 + nu, v0 + nv), (u1 + nu, v1 + nv), (u1 - nu, v1 - nv),
+                        (u0 - nu, v0 - nv)]
+                base = len(verts)
+                for (qu, qv) in quad:
+                    if face[1] == "x":
+                        x, y = plane, qu
+                    else:
+                        x, y = qu, plane
+                    verts.append(((x - 8.0) * P, (y - 8.0) * P, qv * P))
+                polys.append((base, base + 1, base + 2, base + 3))
+        me = bpy.data.meshes.new(f"{name}{i}")
+        me.from_pydata(verts, [], polys)
+        me.materials.append(m)
+        ob = bpy.data.objects.new(f"{name}{i}", me)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.parent = egg
+        ob.matrix_parent_inverse.identity()
+        ob.visible_shadow = False
+        S5.key_visible(ob, f_on, True)
+        sfx.at(f_on, "random/glass1", obj=egg, vol=0.5, pitch=0.55 + 0.08 * i)
+        sfx.at(f_on, "dig/stone1", obj=egg, vol=0.4, pitch=0.7)
+        out.append(ob)
+    return out
+
+
+def egg_glow(egg, light, keys):
+    """Свечение яйца по ключам [(кадр, сила крапинок, сила света)]."""
+    mat = egg.active_material
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    sock = bsdf.inputs["Emission Strength"]
+    for f, s, li in keys:
+        sock.default_value = s
+        sock.keyframe_insert("default_value", frame=f)
+        if light is not None:
+            light.data.energy = li
+            light.data.keyframe_insert("energy", frame=f)

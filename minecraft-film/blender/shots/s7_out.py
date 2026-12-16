@@ -65,8 +65,36 @@ def _peak(X, Y):
     return np.maximum(hp, _mountain(X, Y))
 
 
+# горная тропа (по ней рыцари Легенды несли яйцо): с восточного края площадки
+# по узкому гребню вниз, на восток-северо-восток, в горы и туман
+PATH_P0 = (47.0, 136.0)
+PATH_DIR = (0.9218, 0.3872)          # нормированный (1, 0.42)
+PATH_LEN = 110.0
+
+
+def _path_frame(X, Y):
+    rx, ry = X - PATH_P0[0], Y - PATH_P0[1]
+    s = rx * PATH_DIR[0] + ry * PATH_DIR[1]
+    q = -rx * PATH_DIR[1] + ry * PATH_DIR[0]
+    sc = np.clip(s, 0.0, 400.0)
+    wob = 3.0 * np.sin(sc / 14.0)
+    return s, sc, np.abs(q - wob)
+
+
+def _ridge(X, Y):
+    s, sc, q2 = _path_frame(X, Y)
+    crest = TOP - 1 - 0.2 * sc
+    h = crest - 1.6 * np.maximum(q2 - 1.6, 0) ** 1.35
+    return np.where(s >= -1.0, h, -1e9)
+
+
+def on_path(x, y):
+    s, _sc, q2 = _path_frame(np.array([float(x)]), np.array([float(y)]))
+    return bool(s[0] >= -2 and q2[0] <= 3.5)
+
+
 def hmod(X, Y, H):
-    out = np.maximum(H, _peak(X, Y))
+    out = np.maximum(H, np.maximum(_peak(X, Y), _ridge(X, Y)))
     tun = (X >= TUN_X[0]) & (X <= TUN_X[1]) & (Y >= MOUTH_Y) & (Y <= TUN_END)
     return np.where(tun, TOP, out)
 
@@ -112,6 +140,22 @@ def _extra(w):
         w.set((x, y, FLOOR), nm)
     for (x, y) in ((33, 141), (47, 133), (46, 144)):
         w.set((x, y, FLOOR), "mossy_cobblestone")
+    # тропа: утоптанная земля по гребню
+    seen = set()
+    k = 0.0
+    while k < PATH_LEN:
+        wob = 3.0 * math.sin(k / 14.0)
+        cx = PATH_P0[0] + PATH_DIR[0] * k - PATH_DIR[1] * wob
+        cy = PATH_P0[1] + PATH_DIR[1] * k + PATH_DIR[0] * wob
+        for ox in (-0.6, 0.0, 0.6):
+            for oy in (-0.6, 0.0, 0.6):
+                c = (math.floor(cx + ox), math.floor(cy + oy))
+                if c in seen:
+                    continue
+                seen.add(c)
+                h = world.ground(c[0], c[1])
+                w.set((c[0], c[1], h), "dirt_path" if rng.random() < 0.8 else "coarse_dirt")
+        k += 0.5
     terrain.spruce(w, 34, 145, FLOOR, rng, height=9)
     terrain.spruce(w, 47, 140, FLOOR, rng, height=7)
 
@@ -121,11 +165,15 @@ def ground(x, y):
     return float(world.ground(math.floor(x), math.floor(y)) + 1)
 
 
-def outside(F0, F1, *, exposure=1.15, fog=0.003):
+def outside(F0, F1, *, exposure=1.7, fog=0.001, moon_power=1.8):
     world.HMOD = hmod
-    world.NO_TREES = [(28, 118, 54, 175)]
+    world.NO_TREES = [(28, 118, 54, 175), on_path]
     O = S5.siege(F0, F1, moon_el=MOON_EL, moon_az=MOON_AZ, extra=_extra, fog=fog,
                  exposure=exposure)
+    # на скале своих огней нет: луна ярче (красный ключ) + холодный свет неба
+    O["sun"].data.energy = moon_power
+    look.area("LedgeSky", (40.0, 150.0, FLOOR + 40.0), (40.0, 132.0, FLOOR), size=50.0,
+              power=2600.0, color=(0.45, 0.52, 0.95), shadow=False)
     tr = minecart.Track([(AXIS_X, TUN_END - 0.5, FLOOR), (AXIS_X, float(EDGE_Y), FLOOR)])
     O["track"] = tr
     return O
@@ -210,6 +258,48 @@ def edge_sparks(name, x, frame, *, camera=None, seed=0):
                     count=8, speed=(1.0, 2.5), life=(10, 20), size=(0.08, 0.05), gravity=-12.0,
                     camera=camera, seed=seed + 1, radius=0.3)
     sfx.at(frame, "random/anvil_land", pos=(x, EDGE_Y, FLOOR), vol=0.35, pitch=1.6)
+
+
+# пожары в замке (видны со скалы): крыши конюшни, сарая, кухни, зала, ворота
+FIRES = [(31, -26), (-34, -25), (-24, 31), (31, 14), (16, -12), (40, -6)]
+
+
+def castle_fires(O, F0, F1, *, view=None, seed=7070, big=True, columns=True):
+    """Огонь на крышах (уже горит к F0) + тёплый свет + столбы дыма."""
+    from mcfilm import arrows
+    w, Z = O["world"], O["Z"]
+    cells, tops = [], []
+    for i, (cx, cy) in enumerate(FIRES):
+        best = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if (dx + dy + i) % 2:
+                    continue
+                t = S5.top_at(w, cx + dx, cy + dy, Z, z_max=40)
+                if t is not None:
+                    cells.append((cx + dx, cy + dy, t))
+                    best = max(best or t, t)
+        tops.append((cx + 0.5, cy + 0.5, (best or Z) + 1.0))
+    arrows.fire_patch("CastleFire", cells, F0 - 60, spread=1, seed=seed)
+    if big:
+        for i, p in enumerate(tops):
+            look.point(f"CastleFireGlow{i}", (p[0], p[1], p[2] + 1.5), color=(1.0, 0.42, 0.12),
+                       power=9000.0, radius=2.5)
+    out = []
+    if columns:
+        for i, (x, y, z) in enumerate(tops):
+            out += particles.smoke(f"CastleSmoke{i}", (x, y, z), (F0, F1), kind="dark_smoke",
+                                   rate=2.5, life=(110, 160), rise=3.0, drift=(1.4, 0.6),
+                                   size=(2.5, 9.0), spread=1.2, camera=view, seed=seed + 11 * i)
+    return out
+
+
+def far_clip(dist=1300.0):
+    """Луна стоит ~750 м от скалы: дальняя плоскость камер дальше (точность
+    глубины задаёт ближняя плоскость 0,05 м, поэтому ничего не мерцает)."""
+    import bpy
+    for cd in bpy.data.cameras:
+        cd.clip_end = dist
 
 
 def moon_cam_target(cam_loc, *, k=1.0):
