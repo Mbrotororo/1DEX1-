@@ -562,6 +562,7 @@ def hide_from(a, frame):
         if o is not rig and _hidden_at(o, frame):
             o["_kept_hidden"] = True
             continue
+        o["_hid_by_hide_from"] = True
         for fr, hid in ((frame - 1, False), (frame, True)):
             o.hide_render = hid
             o.keyframe_insert("hide_render", frame=fr)
@@ -569,11 +570,17 @@ def hide_from(a, frame):
             o.keyframe_insert("hide_viewport", frame=fr)
 
 
-def show_from(a, frame):
+def show_from(a, frame, *, respect_hidden=True):
+    """Персонаж появляется с кадра frame. respect_hidden — не показывать то, что
+    спрятано своими ключами (топор за спиной, когда он в руке; меч, которого
+    уже нет); спрятанное через hide_from показывается."""
     rig = a.rig
     obs = [rig] + [o for o in bpy.data.objects if o.parent is rig]
     for o in obs:
         if o is not rig and o.get("_kept_hidden"):
+            continue
+        if o is not rig and respect_hidden and _hidden_at(o, frame) \
+                and not o.get("_hid_by_hide_from"):
             continue
         for fr, hid in ((frame - 1, True), (frame, False)):
             o.hide_render = hid

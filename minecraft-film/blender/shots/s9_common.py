@@ -525,4 +525,5 @@ def lying_arm(hb, frame):
     hilt.matrix_world = HILT_REST
     hilt["grip_free"] = 0
     w["grip_free"] = 0
+    w["_kept_hidden"] = True               # show_from его не покажет
     return dict(stump=res["stump"], arm=arm, hilt=hilt)
