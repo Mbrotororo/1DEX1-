@@ -303,6 +303,18 @@ HB_STAND = ground(LIE_REST + LIE_DIR * 0.1 + LIE_RIGHT * 1.15)
 HB_STAND_TURN = heading(HB_STAND, LIE_REST + LIE_DIR * 1.0)
 
 
+def p140():
+    """s9_140: (где была грудь 1DEX1 — там меч в земле, где рубил Херобрин,
+    где 1DEX1 встал после переката, куда отошёл). Считать внутри шота (кратер)."""
+    chest = ground(LIE_REST + LIE_DIR * 1.1)
+    v = (HB_STAND - chest).xy.to_3d().normalized()
+    hb = ground(chest + v * 0.85)
+    roll = ground(LIE_REST - LIE_RIGHT * 0.62)
+    away = (roll - hb).xy.to_3d().normalized()
+    dex = ground(roll + away * 1.6)
+    return chest, hb, roll, dex
+
+
 def crater_cells():
     """Блоки, которых в кратере нет: [(x, y, z блока, верхний ли), ...] —
     z блока = его нижняя грань (как в мире)."""

@@ -67,10 +67,9 @@ def build():
     lie = Vector(S9.LIE_REST)
     tdir = Vector(S9.LIE_DIR)
     right = Vector(S9.LIE_RIGHT)
-    chest_g = S9.ground(lie + tdir * 1.1)               # где была его грудь
+    chest_g, p_strike, p_roll, p_back = S9.p140()      # где была его грудь, …
     stand = Vector(S9.HB_STAND)
     v = (stand - chest_g).xy.to_3d().normalized()       # от груди к Херобрину
-    p_strike = S9.ground(chest_g + v * 0.85)
     t_hb = S9.heading(p_strike, chest_g)
 
     # ================= 1DEX1 =================
@@ -112,10 +111,8 @@ def build():
     a.pose(T_ROLL[1], fight._add(TUCKR, {"arm_up.L": (-70, 0, -30), "arm_lo.L": (-40, 0, 0),
                                          "head": (-20, 0, 0)}), easing="EASE_OUT")
     sgn = 1.0                                          # +y — перекат влево (проверено)
-    side_l = -right
     t_lie = S9.LIE_TURN
     p0 = Vector(p_bed)
-    p_roll = S9.ground(lie + side_l * 0.62)
     n_r = T_ROLL[1] - T_ROLL[0]
     for k in range(n_r + 1):
         u = k / n_r
@@ -160,7 +157,6 @@ def build():
     a._turn = t_up
     # два шага назад, лицом к нему
     away = (p_roll - p_strike).xy.to_3d().normalized()
-    p_back = S9.ground(p_roll + away * 1.6)
     a.place(T_BACK, tuple(p_roll), turn=t_up)
     a.place(T_BACK + 9, tuple(S9.ground(p_roll + away * 0.85)), turn=t_up + 4)
     a.place(T_BACK + 18, tuple(p_back), turn=S9.near(S9.heading(p_back, p_strike), t_up))

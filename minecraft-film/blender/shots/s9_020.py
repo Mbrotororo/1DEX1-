@@ -215,7 +215,9 @@ def build():
     S5.key_visible(log, t_cut, False)
     sfx.at(T_GRAB, "dig/wood", pos=tuple(c_rest), vol=0.3, pitch=1.2)
     sfx.at(T_SET[1], "dig/wood", pos=tuple(c_up), vol=0.7, pitch=0.8)
-    miss = fight.reach(a, "L", list(range(T_GRAB - 2, T_SET[1] + 3)), end_pt)
+    # толкает край, пока чурбан не перевалит за середину (дальше он встаёт сам,
+    # под своим весом) — дальше рука не дотянется из приседа, отпускает
+    miss = fight.reach(a, "L", list(range(T_GRAB - 2, T_SET[0] + 9)), end_pt)
     print(f"S9_020 левая рука у края чурбана, промах {miss:.3f} м")
 
     # половинки разлетаются по физике
