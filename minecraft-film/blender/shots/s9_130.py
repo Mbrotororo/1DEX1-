@@ -23,7 +23,8 @@ T_SQUEEZE = 40               # сжал: топор приподнялся
 T_DRAG = (46, 70)            # тянет топор к себе по траве
 T_RAISE = 64                 # Херобрин начинает поднимать меч
 WIDE = S9.WIDE
-HAND_UP = 0.09               # кисть на рукояти: центр кулака над началом топора
+HAND_UP = 0.11               # кисть на рукояти: центр кулака над началом топора (низ кулака — на траве)
+DRAG_UP = 0.08               # топор на весу, пока тянет к себе
 
 
 def build():
@@ -98,6 +99,9 @@ def build():
 
     hb.finish()
     a.finish(ground=False)
+    # лёжа: голова на земле, а не в ней (корпус чуть наклонён от ног)
+    up, ang = a.lie_contact(F0, F1)
+    print(f"S9_130 лёжа: подъём {up * 100:.1f} см, наклон корпуса {ang:.1f}°")
 
     # ================= кисть: по траве к рукояти, сжать, потянуть =================
     import bpy
@@ -126,9 +130,13 @@ def build():
             return g_hand + Vector((0, 0, 0.035))
         u = min(1.0, (f - T_DRAG[0]) / (T_DRAG[1] - T_DRAG[0]))
         e = u * u * (3 - 2 * u)
-        return g_hand + pull * e + Vector((0, 0, 0.035 * (1 - e) + 0.01))
+        # тянет к себе, чуть на весу: кулак ближе к плечу — локоть сгибается
+        # вниз, и без подъёма предплечье уходило в землю (до 8 см)
+        return g_hand + pull * e + Vector((0, 0, 0.035 + DRAG_UP * e))
     frames = list(range(T_REACH, F1 + 1))
-    miss = fight.reach(a, "R", frames, hand_t, ease_in=4)
+    # локоть — не ниже толщины руки над травой (лёжа «вниз» — в землю)
+    el_floor = S9.gz(G.x, G.y) + 0.16
+    miss = fight.reach(a, "R", frames, hand_t, ease_in=4, elbow_floor=el_floor)
     print(f"S9_130 кисть на рукояти: промах {miss:.3f} м")
 
     # топор — в кулак (без скачка): «дочерний» от кисти с кадра T_GRIP
@@ -148,6 +156,7 @@ def build():
         if "influence" in fc.data_path:
             for kp in fc.keyframe_points:
                 kp.interpolation = "CONSTANT"
+    axe["grip_skip"] = [f"{a.rig.name}:arm_lo.R"]       # в его кулаке
     sc.frame_set(T_GRIP)
     drift = (axe.matrix_world.translation - G).length
     print(f"S9_130 топор в кулаке: скачок {drift:.4f} м")

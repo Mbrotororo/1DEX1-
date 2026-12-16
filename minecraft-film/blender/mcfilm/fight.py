@@ -226,11 +226,12 @@ def _cache(a, side):
     }
 
 
-def solve_arm(a, side, target, *, start=None):
+def solve_arm(a, side, target, *, start=None, elbow_floor=None):
     """Углы руки (градусы: up XYZ, lo YXZ), чтобы кисть была в target (мир).
     Точно для двух костей: сгиб локтя — из длины до цели, плечо — поворот на
-    цель, локоть смотрит вниз-наружу. Сцена должна стоять на нужном кадре.
-    → (up, lo, промах м)."""
+    цель, локоть смотрит вниз-наружу. elbow_floor — z мира, ниже которого
+    центр локтя не опускать (лёжа «вниз» — это земля). Сцена должна стоять на
+    нужном кадре. → (up, lo, промах м)."""
     from mathutils import Matrix, Quaternion
     P = a.rig.pose.bones
     c = _cache(a, side)
@@ -271,6 +272,8 @@ def solve_arm(a, side, target, *, start=None):
         elw = el - base.translation
         out = (base.to_3x3() @ Vector((sgn, 0, 0))).normalized()
         score = elw.z - 0.35 * elw.dot(out)
+        if elbow_floor is not None and el.z < elbow_floor:
+            score += 100.0 * (elbow_floor - el.z)
         if best is None or score < best[0]:
             best = (score, q)
     q = best[1]
@@ -282,16 +285,18 @@ def solve_arm(a, side, target, *, start=None):
             (hp - Vector(target)).length)
 
 
-def reach(a, side, frames, target_fn, *, ease_in=3):
+def reach(a, side, frames, target_fn, *, ease_in=3, elbow_floor=None):
     """После finish(): кисть side на кадрах frames — в точке target_fn(кадр)
     (мир). Ключи только рук (на опору ног не влияют). ease_in — за сколько
-    кадров до первого рука начинает тянуться (ключ «как было» не трогаем)."""
+    кадров до первого рука начинает тянуться (ключ «как было» не трогаем).
+    elbow_floor — как у solve_arm (число или функция кадра)."""
     sc = bpy.context.scene
     P = a.rig.pose.bones
     worst = 0.0
     for f in frames:
         sc.frame_set(f)
-        up, lo, miss = solve_arm(a, side, target_fn(f))
+        fl = elbow_floor(f) if callable(elbow_floor) else elbow_floor
+        up, lo, miss = solve_arm(a, side, target_fn(f), elbow_floor=fl)
         worst = max(worst, miss)
         # lo — YXZ: (x, y, z) хранится как rotation_euler в порядке x, y, z
         a.bone_rot(f"arm_up.{side}", f, up)
