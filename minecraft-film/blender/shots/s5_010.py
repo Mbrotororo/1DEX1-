@@ -13,7 +13,7 @@ import random
 import bpy
 from mathutils import Vector
 
-from mcfilm import anim, items, look, sfx, villains as V
+from mcfilm import anim, blocks, items, look, sfx, villains as V
 
 from shots import s5_common as S5
 
@@ -28,13 +28,31 @@ LINE = {"herobrine": (0.5, -49.6), "agent": (-1.6, -50.6), "reaper": (2.7, -50.8
         "mask": (-7.0, -53.4), "ghost": (7.9, -53.6)}
 
 
+PACK_SIZE = 0.5     # блоки связки в 1,5 раза крупнее прежних; у ворот и на мосту — полные
+# слоты в осях арматуры (лицом к −Y, спина +Y): полка выше плеч, за затылком
+PACK_SLOTS = ((-0.25, 0.55, 1.67), (0.25, 0.55, 1.67), (0.0, 0.55, 2.17))
+
+
 def tnt_pack(a, name="TNT_pack"):
-    """Связка TNT на спине Крипера (три блока)."""
+    """Связка TNT на спине Крипера: рама из еловых реек на ремне, на полке
+    над плечами два блока, третий сверху. Выше плеч — руки при ходьбе их не
+    задевают; от затылка зазор — голова не входит в блоки."""
     out = []
-    for i, (dx, dz) in enumerate(((-0.17, 0.0), (0.17, 0.0), (0.0, 0.34))):
-        ob = V.tnt(f"{name}{i}", size=0.33)
-        items.attach(ob, a.rig, "chest", (dx, 0.29, 1.0 + dz))
+    for i, loc in enumerate(PACK_SLOTS):
+        ob = V.tnt(f"{name}{i}", size=PACK_SIZE)
+        items.attach(ob, a.rig, "chest", loc)
         out.append(ob)
+    parts = [(blocks.prop(f"{name}_shelf", "spruce_planks", (0, 0, 0), (16, 9, 1)),
+              (0.0, 0.56, 1.389), (0.0, 0.0, 0.0))]
+    for s in (-1, 1):            # рейки от лопаток к полке
+        parts.append((blocks.prop(f"{name}_brace{'RL'[s > 0]}", "spruce_planks",
+                                  (0, 0, 0), (1, 1, 5)),
+                      (0.12 * s, 0.2325, 1.23), (-30.8, 0.0, 0.0)))
+    for s, nm in ((-1, "front"), (1, "back")):    # ремень на груди и спине
+        parts.append((blocks.prop(f"{name}_belt_{nm}", "brown_wool", (0, 0, 0), (7, 0.3, 1)),
+                      (0.0, 0.137 * s, 1.15), (0.0, 0.0, 0.0)))
+    for ob, loc, rot in parts:
+        items.attach(ob, a.rig, "chest", loc, rot)
     return out
 
 

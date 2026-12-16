@@ -54,6 +54,23 @@ def near(turn, ref):
     return turn
 
 
+def field_light(view, *, cam_fill=110.0):
+    """Свет поля боя. Небесный заполняющий свет осады висит над замком, а поле
+    в ~85 м от него — там бойцы были чёрными силуэтами (EEVEE-кадры s9_160).
+    Свой мягкий свет неба над полем + слабая холодная подсветка от камеры
+    (едет за активной камерой по склейкам): видны лица, скин, оружие."""
+    look.area("FieldFill", tuple(MID + Vector((0.0, 6.0, 48.0))), tuple(MID), size=90.0,
+              power=2800.0, color=(0.38, 0.47, 0.92), shadow=False)
+    ob = look.point("CamFill", tuple(MID), color=(0.62, 0.7, 1.0), power=cam_fill, radius=0.6)
+    ob.data.use_shadow = False
+    c = ob.constraints.new("COPY_LOCATION")
+    c.target = view
+    ob.location = (0.0, 0.0, 0.0)
+    c.use_offset = True
+    ob.location = (0.0, 0.0, 1.1)               # чуть выше объектива — тени вниз
+    return ob
+
+
 def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False):
     """Ночь, ливень, огни замка, дым. names — буквы камер, cuts_at — кадры
     склеек (первая — F0). crater=True — в поле кратер (с s9_090).
@@ -61,7 +78,7 @@ def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False):
     if crater:
         from mcfilm import world
         world.HMOD = crater_hmod
-    env = S5.siege(F0, F1, moon_el=56.0, moon_az=0.0, alarm=0.9)
+    env = S5.siege(F0, F1, moon_el=56.0, moon_az=0.0, alarm=0.9, exposure=1.3)
     Z = env["Z"]
     sc = env["scene"]
     cams = {n: look.camera(f"Cam{n}", lens=30, loc=(0, 0, 0)) for n in names}
@@ -75,6 +92,7 @@ def setup(F0, F1, names, cuts_at, *, seed, rain=0.55, thunder=(), crater=False):
     S5.smoke_columns(Z, [(0.5, -41.5, Z + 1.0), (4.6, -27.5, Z + 0.3), (31.0, 14.0, Z + 7.0)],
                      (F0, F1), seed=seed + 2)
     particles.WIND = (1.2, 0.4, 0.0)
+    field_light(view)
     if rain:
         weather.rain("Rain", (F0, F1), view, radius=9.0, alpha=rain, lean=0.18, seed=seed + 3)
         weather.rain_sound((F0, F1), vol=0.45, seed=seed + 4)
@@ -450,3 +468,61 @@ def glint(weapon, frame, *, dur=9, strength=60.0, name="Glint"):
         ob.keyframe_insert("scale", frame=f)
     ob.visible_shadow = False
     return ob
+
+
+# ---------------------------------------------------------------------------
+# После s9_160: где стоят 1DEX1 и Херобрин, где легла отрубленная рука
+# (числа — из сборки s9_160: печатает «S9_160 конец / FOREARM_REST / HILT_REST»)
+# ---------------------------------------------------------------------------
+D160 = Vector((-44.499, -92.901, 18.0))
+D160_TURN = 62.3
+H160 = Vector((-43.299, -93.973, 18.0))
+H160_TURN = -93.7
+FOREARM_REST = Matrix(((0.1049, 0.6777, 0.7278, -42.3658),
+                       (0.0918, -0.7353, 0.6715, -92.4151),
+                       (0.9902, -0.0037, -0.1394, 18.1121),
+                       (0.0, 0.0, 0.0, 1.0)))
+HILT_REST = Matrix(((0.9508, 0.2914, 0.1049, -42.5643),
+                    (-0.3011, 0.9492, 0.0918, -92.1997),
+                    (-0.0728, -0.1189, 0.9902, 18.1132),
+                    (0.0, 0.0, 0.0, 1.0)))
+BREAK_AT = 0.55              # где сломан красный меч (доля от рукояти)
+
+
+def lying_arm(hb, frame):
+    """Херобрин уже без правого предплечья (обрубок у локтя), меча в руке
+    нет, а сама рука с обломком меча лежит в траве — как легла в s9_160.
+    frame — кадр среза (до начала шота). → dict(stump, arm, hilt)."""
+    import bpy
+    from mcfilm import gore, physics, tex
+    keep = sfx.at
+    sfx.at = lambda *a, **k: None          # без крика: это было в прошлом шоте
+    try:
+        res = gore.sever(hb.ch, "arm_lo.R", frame, push=(0.0, 0.0, 0.0), spin=0.0, seed=1,
+                         life=0.3, spray=False)
+    finally:
+        sfx.at = keep
+    arm = res["piece"]
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    bpy.context.view_layer.update()
+    m_bone = hb.rig.matrix_world @ hb.rig.pose.bones["arm_lo.R"].matrix
+    mp0 = arm.matrix_world.copy()
+    for fc in tex.fcurves(arm):
+        if fc.data_path in ("location", "rotation_quaternion"):
+            fc.keyframe_points.clear()
+    arm.matrix_world = FOREARM_REST @ m_bone.inverted() @ mp0
+    arm.keyframe_insert("location", frame=frame)
+    arm.keyframe_insert("rotation_quaternion", frame=frame)
+    # обломок меча: клинок сломан там же, где в s9_160
+    w = hb.weapon
+    bb = [Vector(c) for c in w.bound_box]
+    tip = max(bb, key=lambda c: c.x * c.x + c.y * c.y)
+    d = Vector((tip.x, tip.y, 0.0))
+    piece = S5.break_item(w, d * BREAK_AT, d.normalized(), name=f"{w.name}_tipgone")
+    bpy.data.objects.remove(piece)
+    hilt, _mw = physics._free_copy(w, frame)
+    hilt.matrix_world = HILT_REST
+    hilt["grip_free"] = 0
+    w["grip_free"] = 0
+    return dict(stump=res["stump"], arm=arm, hilt=hilt)

@@ -63,11 +63,13 @@ def _rain_material(name, *, color, emission, alpha, speed):
 
 
 def rain(name, frames, view, *, radius=9.0, step=1.0, z0=-5.0, z1=10.0, speed=2.6,
-         color=(0.62, 0.68, 0.85), emission=0.55, alpha=0.75, seed=0, lean=0.0,
-         collection=None):
+         color=(0.62, 0.68, 0.85), emission=0.32, alpha=0.75, seed=0, lean=0.0,
+         inner=2.4, collection=None):
     """Дождь вокруг активной камеры. view — пустышка look.view_proxy (дождь
     едет за ней). speed — сколько высот текстуры (4 м) в секунду проезжает
     (2,6 ≈ 10 м/с). lean — наклон струй от ветра (м по x на метр высоты).
+    inner — радиус пустого круга у камеры: ближние струи иначе — толстые
+    светлые полосы во весь кадр, за ними не видно героев.
     Виден на кадрах frames (f0, f1). → объект."""
     rnd = random.Random(seed)
     mat = _rain_material(f"{name}_mat", color=color, emission=emission, alpha=alpha,
@@ -78,7 +80,7 @@ def rain(name, frames, view, *, radius=9.0, step=1.0, z0=-5.0, z1=10.0, speed=2.
         for j in range(-n, n + 1):
             x, y = i * step + rnd.uniform(-0.2, 0.2), j * step + rnd.uniform(-0.2, 0.2)
             r = math.hypot(x, y)
-            if r < 0.9 or r > radius:
+            if r < inner or r > radius:
                 continue
             # квад поперёк луча к центру: камера видит его лицом
             tx, ty = -y / r * 0.5 * step, x / r * 0.5 * step

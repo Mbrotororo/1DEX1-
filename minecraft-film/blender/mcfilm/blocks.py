@@ -48,7 +48,7 @@ for n in ("stone_bricks cracked_stone_bricks mossy_stone_bricks chiseled_stone_b
           "deepslate_tiles polished_deepslate blackstone polished_blackstone_bricks "
           "packed_ice diorite granite terracotta blue_terracotta cyan_terracotta "
           "red_terracotta gray_terracotta red_wool yellow_wool black_wool gray_wool "
-          "light_gray_wool white_concrete rooted_dirt mud_bricks "
+          "light_gray_wool brown_wool white_concrete rooted_dirt mud_bricks "
           "coal_ore iron_ore copper_ore redstone_block").split():
     _cube(n, n)
 _cube("deepslate", top="deepslate_top", side="deepslate")

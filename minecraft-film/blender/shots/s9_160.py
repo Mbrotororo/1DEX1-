@@ -274,6 +274,8 @@ def build():
     a.pose(g_touch, LAND, easing="EASE_IN_OUT")
     a.pose(g_touch + 3, CROUCH, easing="EASE_OUT")
     a.pose(G_SEV - 3, LOWR, easing="EASE_IN_OUT")
+    a.pose(G_SEV - 1, ov(SLASH, {"arm_up.R": (-50, 0, -45), "arm_lo.R": (-10, 0, 0)}),
+           easing="EASE_IN")
     a.pose(G_SEV, SLASH, easing="EASE_IN")
     a.pose(G_SEV + 3, FOLLOW2, easing="EASE_OUT")
     a.pose(G_SEV + 8, LOWER2, easing="EASE_IN_OUT")
@@ -423,6 +425,10 @@ def build():
         if err.length < 0.01:
             break
         T = T + err * 0.9
+    # проводка: кисть дальше вверх-влево по ходу удара
+    swing = (UP * 0.55 - side * 0.75).normalized()
+    for k in (1, 2, 3):
+        fight.reach(a, "R", [G_SEV + k], lambda f, k=k: T + swing * (0.16 * k), ease_in=1)
     print(f"S9_160 удар 2: рука 1DEX1 в точку, промах {err.length:.3f} м "
           f"(по высоте {err.z:+.3f})")
     sc.frame_set(G_SEV)
@@ -505,7 +511,12 @@ def build():
     spin_arm = (side * 0.6 + ax * 0.8).normalized() * 11.0
     arm_rest = physics.simulate(arm, G_SEV, p0, q0, v_arm, spin_arm, shape=shape,
                                 sound=physics.metal_sound(hb.weapon), vol=0.6, seed=160031)
+    sc.frame_set(G_SEV)
+    m_bone = hb.rig.matrix_world @ hb.rig.pose.bones["arm_lo.R"].matrix
     sc.frame_set(F1)
+    fa = arm.matrix_world @ pm.inverted() @ m_bone
+    print("S9_160 FOREARM_REST", [[round(v, 4) for v in row] for row in fa])
+    print("S9_160 HILT_REST", [[round(v, 4) for v in row] for row in hilt.matrix_world])
     print(f"S9_160 рука с обломком легла к кадру {arm_rest} в "
           f"{tuple(round(c, 2) for c in arm.matrix_world.translation)}; остриё — к "
           f"{tip_rest} в {tuple(round(c, 2) for c in tip_free.matrix_world.translation)}")
@@ -559,8 +570,8 @@ def build():
     # за ним — оглянувшийся Херобрин (первая воронка — у него за спиной)
     cA = S9.ground(p2 + ax * 2.4 + sB * 1.4) + UP * 0.35
     look.camera_move(cams["A"], [
-        (F0, tuple(cA), tuple(hb0 + ax * 0.4 + UP * 1.3), 22),
-        (CUT_B - 1, tuple(cA + UP * 0.05), tuple(hb0 + ax * 0.8 + UP * 2.4), 22),
+        (F0, tuple(cA), tuple(hb0 + ax * 0.4 + UP * 1.3), 20),
+        (CUT_B - 1, tuple(cA + UP * 0.05), tuple(hb0 + ax * 0.8 + UP * 2.0), 20),
     ], shake=0.01, seed=160050, ease="AUTO")
     # B: сбоку, широко — сальто и удар
     cB = S9.ground(mid + sB * 5.6) + UP * 1.4
@@ -578,6 +589,11 @@ def build():
         (F1, tuple(cC - ax * 0.15 + sB * 0.1), tuple(m2 + UP * 1.0 - ax * 0.3), 28),
     ], shake=0.01, seed=160052, ease="AUTO")
     S5.jolt(cams["C"], G_SEV, amp=0.06, dur=10, seed=160053)
+    sc.frame_set(F1)
+    print(f"S9_160 конец: 1DEX1 {tuple(round(c, 3) for c in S9.root(a, F1))}, "
+          f"Херобрин {tuple(round(c, 3) for c in S9.root(hb, F1))}, поворот Херобрина "
+          f"{math.degrees(hb.rig.rotation_euler[2]):.1f}, 1DEX1 "
+          f"{math.degrees(a.rig.rotation_euler[2]):.1f}")
     print(f"S9_160 кадры: ловит {G_CATCH}, удар {G_IMP}, рука {G_SEV}, касание травы "
           f"{g_touch}; склейки B {CUT_B}, C {CUT_C}; t(F1) = {t_of(F1):.1f}")
     _ = env
