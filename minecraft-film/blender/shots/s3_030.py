@@ -91,16 +91,19 @@ def build():
         # кость голени — от колена; носок ниже на ~0,35 м и вперёд
         return FOOT[f] + Vector((0, 0, -0.33)) + fwd * 0.12
 
-    tnts = [V.tnt(f"TNT{k}", size=0.34) for k in range(3)]
+    TS = 0.45                     # блоки крупнее (были 0,34)
+    tnts = [V.tnt(f"TNT{k}", size=TS) for k in range(3)]
     end = T_FREEZE - 10
+    track = [dict() for _ in tnts]
     for k, ob in enumerate(tnts):
         spin = 0.0
         beat = k
         held_side = "R" if k % 2 == 0 else "L"
         for f in range(F0, F1 + 1):
             t_throw0 = T_START + k * P
+            held = True
             if f < t_throw0:
-                pos = hand("R" if k % 2 == 0 else "L", f) + Vector((0, 0, 0.12 * k))
+                pos = hand("R" if k % 2 == 0 else "L", f)
             else:
                 # последний бросок этого блока до f
                 beat = k + 3 * ((f - t_throw0) // (3 * P))
@@ -116,11 +119,13 @@ def build():
                         a0, a1 = hand(side, tb), foot(tf)
                         pos = a0.lerp(a1, u) + Vector((0, 0, 4 * 0.7 * u * (1 - u)))
                         spin += 14
+                        held = False
                     elif f <= t_back:
                         u = (f - tf) / (t_back - tf)
                         a0, a1 = foot(tf), hand("R", t_back)
                         pos = a0.lerp(a1, u) + Vector((0, 0, 4 * 0.45 * u * (1 - u)))
                         spin += 10
+                        held = False
                     else:
                         pos = hand("R", f)
                         held_side = "R"
@@ -132,11 +137,46 @@ def build():
                     pos = a0.lerp(a1, u) + Vector((0, 0, 4 * H_UP * u * (1 - u)))
                     spin += 9
                     held_side = other
+                    held = False
                 else:
                     pos = hand(other, f)
-            if beat > T_MISS_BEAT and k != T_MISS_BEAT % 3:
-                pass
-            ob.location = pos + Vector((0, 0, 0.17))
+            track[k][f] = [pos + Vector((0, 0, TS / 2)), spin, held]
+    # блоки не должны входить друг в друга: в одной руке (в начале и после
+    # промаха) верхний стоит на нижнем; только что брошенный/летящий проходит
+    # над тем, что в руке. Подъём плавный (±2 кадра), без скачка.
+    def separate(base, smooth):
+        """Подъём каждого блока по кадрам, чтобы не входил в другие. В руке
+        сверху тот, кого бросят раньше (меньший k)."""
+        lift = [dict() for _ in tnts]
+        for f in range(F0, F1 + 1):
+            order = sorted(range(3), key=lambda k: (not track[k][f][2], -k))
+            placed = []
+            for j in order:
+                pj = base(j, f)
+                need = 0.0
+                for i in placed:
+                    pi = base(i, f) + Vector((0, 0, lift[i][f]))
+                    # в руке стоят вплотную; в полёте блоки крутятся — углы
+                    # торчат, нужен запас
+                    gap = TS if track[i][f][2] and track[j][f][2] else TS * 1.3
+                    if (pi - pj).xy.length < TS * 1.35 and abs(pj.z + need - pi.z) < gap:
+                        need = max(need, pi.z + gap - pj.z)
+                lift[j][f] = need
+                placed.append(j)
+        out = [dict() for _ in tnts]
+        for k in range(3):
+            for f in range(F0, F1 + 1):
+                out[k][f] = max(lift[k].get(g, 0.0) * (1.0 - abs(g - f) / (smooth + 1.0))
+                                for g in range(f - smooth, f + smooth + 1))
+        return out
+
+    # плавный подъём (±2 кадра), затем добор там, где сглаживание само свело блоки
+    l1 = separate(lambda k, f: track[k][f][0], 2)
+    l2 = separate(lambda k, f: track[k][f][0] + Vector((0, 0, l1[k][f])), 1)
+    for k, ob in enumerate(tnts):
+        for f in range(F0, F1 + 1):
+            pos, spin, _ = track[k][f]
+            ob.location = pos + Vector((0, 0, l1[k][f] + l2[k][f]))
             ob.rotation_euler = (math.radians(spin * 0.3), math.radians(spin), 0)
             ob.keyframe_insert("location", frame=f)
             ob.keyframe_insert("rotation_euler", frame=f)
@@ -153,8 +193,9 @@ def build():
     side_v = Vector((-f2.y, f2.x, 0))
     c0 = Vector((bx, by, bz)) + f2 * 3.4 + side_v * 1.4
     S3.camera_move(cam, [
-        (F0, tuple(c0 + Vector((0, 0, 1.3))), (bx, by, bz + 1.35), 30),
-        (t_miss, tuple(c0 + Vector((0, 0, 1.2)) - f2 * 0.6), (bx, by, bz + 1.2), 30),
+        # блоки крупные и летают выше — кадр шире, взгляд выше
+        (F0, tuple(c0 + Vector((0, 0, 1.4))), (bx, by, bz + 1.75), 24),
+        (t_miss, tuple(c0 + Vector((0, 0, 1.3)) - f2 * 0.4), (bx, by, bz + 1.6), 24),
         # промах: камера уходит вниз за блоком, шире — видно, как все вздрогнули
         (t_foot, tuple(c0 + Vector((0, 0, 0.8)) + f2 * 0.8 + side_v * 0.8),
          (bx + f2.x * 0.5, by + f2.y * 0.5, bz + 0.6), 24),
