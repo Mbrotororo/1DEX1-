@@ -27,6 +27,8 @@ from shots import s5_common as S5
 from shots import s7_common as S7
 from shots import s7_out as SO
 from shots import s8_common as S8
+from shots import s9_160 as P160
+from shots import s9_186 as P186
 
 F0, F1 = 1, 288
 CUT_B, CUT_C1, CUT_C2, CUT_D, CUT_E = 57, 151, 171, 207, 233
@@ -105,10 +107,12 @@ def build():
     # прибавки к стойке guard (у неё рука уже поднята: −38 / −62)
     A_PARRY = fight._add(A_G, {"arm_up.R": (-57, 0, 40), "arm_lo.R": (2, 0, 0),
                                "chest": (4, 24, 0), "head": (-6, -14, 0)})
-    # замах одной правой: левая остаётся в стойке — вплотную к Херобрину она
-    # прошла бы вверх сквозь его голову
-    CHOP_UP = fight._add(A_G, {"chest": (-12, -6, 0), "head": (-10, 0, 0),
-                               "arm_up.R": (-150, 0, 24), "arm_lo.R": (-30, 0, 0)})
+    # перед замахом левая опускается вниз-наружу: Херобрин пригибается вперёд,
+    # и его голова оказывается там, где левая рука стоит в стойке
+    A_G_LOW = fight._add(A_G, {"arm_up.L": (34, 0, 14), "arm_lo.L": (34, 0, 0)})
+    # замах одной правой, левая внизу для равновесия
+    CHOP_UP = fight._add(A_G_LOW, {"chest": (-12, -6, 0), "head": (-10, 0, 0),
+                                   "arm_up.R": (-150, 0, 24), "arm_lo.R": (-30, 0, 0)})
     a.pose(F0, GUARD_D)
     a.pose(16, A_G, easing="EASE_IN_OUT")
     a.face(F0, brows="angry", mouth=0.0, lids=0.2)
@@ -124,12 +128,14 @@ def build():
     a.pose(T_THR + 6, fight._add(A_G, {"chest": (4, -26, -16), "head": (0, 16, 8),
                                        "drop": 0.4}), easing="EASE_OUT")
     f_jab = fight.punch(a, T_JAB, "jab", base=A_G, speed=1.1)
-    f_elb = fight.punch(a, T_ELB, "elbow", base=A_G)
+    # локоть — левый, свободной рукой: правым (с топором) лезвие шло в свою голову
+    f_elb = fight.punch(a, T_ELB, "elbow_l", base=A_G)
     a.pose(140, fight._add(A_G, {"head": (-4, 0, -8)}), easing="EASE_IN_OUT")
+    a.pose(160, fight._add(A_G, {"head": (-4, 0, -4)}), easing="EASE_IN_OUT")
     a.face(f_jab, brows="angry", mouth=0.3, lids=0.3)
     a.face(f_elb + 6, brows="angry", mouth=0.0, lids=0.25)
     # замах сверху — и получает ногой в грудь
-    a.pose(172, A_G)
+    a.pose(171, A_G_LOW, easing="EASE_IN_OUT")
     a.pose(181, CHOP_UP, easing="EASE_OUT")
     f_hit = T_KICK + 7
     a.pose(f_hit, CHOP_UP)
@@ -250,11 +256,21 @@ def build():
                                  "chest": (-6, 6, 0), "head": (-12, 0, 0),
                                  "arm_up.L": (-74, 0, -42), "arm_lo.L": (0, 0, 0)})
     CROUCH = fight._add(anim.POSES["crouch"], WIDE)
+    # глубокий присед: шип всего 0,34 м над спиной, иначе левая не дотянется
+    # (высоту корня ставит seat_feet после finish — стопы на спине)
     HB_GRIP = fight._add(anim.POSES["crouch"], {
-        **WIDE, "chest": (30, 0, 0), "head": (-40, 0, 0),
-        "leg_up.R": (-14, 0, 0), "leg_lo.R": (20, 0, 0),
-        "leg_up.L": (-14, 0, 0), "leg_lo.L": (20, 0, 0),
+        **WIDE, "chest": (40, 0, 0), "head": (-48, 0, 0),
+        "leg_up.R": (-34, 0, 0), "leg_lo.R": (50, 0, 0),
+        "leg_up.L": (-34, 0, 0), "leg_lo.L": (50, 0, 0),
         "arm_up.R": (-40, 0, -20), "arm_lo.R": (-30, 0, 0), "drop": 0.5})
+    # корпус наклонён сильнее: в ударе он откидывается (−22°), а рука на шипе
+    HB_KICK = fight._add(HB_GRIP, {"chest": (22, 0, 0), "head": (-18, 0, 0)})
+    # толчок ногой из глубокого приседа: колено к груди, потом разгибание —
+    # бедро поднимается меньше, чем в push_kick от обычного приседа (стопа в живот)
+    fight.PUNCH.setdefault("push_kick_low", (7, 10, [
+        (0.5, {"chest": (-4, 0, 0), "leg_up.R": (-60, 0, 0)}),
+        (1.0, {"chest": (-22, 0, 0), "head": (12, 0, 0), "leg_up.R": (-61, 0, 0),
+               "leg_lo.R": (-125, 0, 0), "arm_up.R": (14, 0, 24)})]))
     hb.pose(F0, RAISE)
     hb.pose(T_HOP[0] - 4, RAISE)
     hb.pose(T_HOP[0], fight._add(CROUCH, {"arm_up.R": (-40, 0, 0)}), easing="EASE_IN")
@@ -278,7 +294,7 @@ def build():
     hb.swing(T_THR, "thrust", base=HB_G, speed=1.3)
     # получает левой и локтем
     fight.hit(hb, f_jab, "head", side="R", back=0.0, base=HB_G, recover=6, seed=10006)
-    fight.hit(hb, f_elb, "head", side="L", power=1.25, back=0.0, base=HB_G, recover=8,
+    fight.hit(hb, f_elb, "head", side="R", power=1.25, back=0.0, base=HB_G, recover=8,
               seed=10007)
     hb.pose(f_elb + 16, fight._add(HB_G, {"head": (18, 0, 6), "chest": (8, 0, 0)}),
             easing="EASE_IN_OUT")
@@ -289,7 +305,7 @@ def build():
     hb.face(CUT_C1 + 10, brows="angry", lids=0.1, mouth=0.0)
     # пригнулся, левой за шип — и толкает ногой
     hb.pose(T_KICK - 6, HB_GRIP, easing="EASE_IN_OUT")
-    f_k = fight.punch(hb, T_KICK, "push_kick", base=HB_GRIP, speed=1.0)
+    f_k = fight.punch(hb, T_KICK, "push_kick_low", base=HB_KICK, speed=1.0)
     assert f_k == f_hit, (f_k, f_hit)
     hb.pose(T_TAIL, fight._add(HB_GRIP, {"head": (-6, 0, 0)}), easing="EASE_IN_OUT")
     hb.pose(T_SLIP + 6, fight._add(HB_GRIP, {"head": (6, 0, 0)}), easing="EASE_IN_OUT")
@@ -311,14 +327,59 @@ def build():
     a.finish(ground=False)
     hb.finish(ground=False)
 
+    # ================= стопы Херобрина на спине (после finish) =================
+    # опора — спина дракона, не блоки: корень по высоте так, чтобы нижняя
+    # стопа стояла на спине (как стоит в стойке — FOOT_Z над местом)
+    FOOT_Z = 0.06
+    f_seat = T_KICK - 12
+    lift = {}
+    for f in range(f_seat, F1 + 1):
+        m = M(f, S8.BACK_FRONT)
+        # в ударе опора — левая; правая в это время в воздухе
+        feet = "L" if T_KICK <= f <= f_hit + 12 else "LR"
+        z = min((m.inverted() @ P186.sole(hb, s_)).z for s_ in feet)
+        lift[f] = m.to_3x3() @ Vector((0.0, 0.0, FOOT_Z - z))
+
+    def seat_d(f):
+        f = int(round(f))
+        if f < f_seat:
+            return Vector()
+        return lift[min(f, F1)] * P160.smooth((f - f_seat) / 6.0)
+    P160.shift_root(hb, seat_d)
+
     # ================= руки в точку (после finish) =================
-    SPIKE = (0.0, -9.0, 6.0)        # передний край первого шипа спины, сверху
-    miss = fight.reach(hb, "L", list(range(T_KICK - 8, F1, 2)) + [F1],
-                       lambda f: M(f, SPIKE).translation, ease_in=4)
-    print(f"S8_100 Херобрин держится за шип: промах {miss:.2f} м")
-    miss = fight.reach(a, "L", list(range(T_GRAB, T_SLIP, 2)) + [T_SLIP - 1],
-                       lambda f: M(f, GRIP, "tail2").translation)
-    print(f"S8_100 1DEX1 висит на хвосте: промах {miss:.2f} м")
+    SPIKE = (1.0, -9.0, 6.0)        # передний край первого шипа спины, сверху, левее
+    grip_fr = list(range(T_KICK - 4, F1, 2)) + [F1]
+    miss = fight.reach(hb, "L", grip_fr, lambda f: M(f, SPIKE).translation, ease_in=6)
+    f_low = min(range(T_KICK - 6, F1 + 1, 6), key=lambda f: (M(f, S8.BACK_FRONT).inverted()
+                                                              @ P186.sole(hb, "L")).z)
+    print(f"S8_100 Херобрин держится за шип: промах {miss:.3f} м, опущен до "
+          f"{max(v.length for v in lift.values()):.2f} м, стопа на {f_low}: "
+          f"{(M(f_low, S8.BACK_FRONT).inverted() @ P186.sole(hb, 'L')).z:.3f}")
+    hang_fr = list(range(T_GRAB, T_SLIP, 2)) + [T_SLIP - 1]
+    miss = fight.reach(a, "L", hang_fr, lambda f: M(f, GRIP, "tail2").translation)
+    # рука не дотянулась — подвинуть самого висящего (корень) на недостачу:
+    # прикидка места тела под кистью неточная; падение — с того же сдвига
+    shift = Vector()
+    for _ in range(4):
+        if miss <= 0.01:
+            break
+        err = {f: M(f, GRIP, "tail2").translation - fight.hand_point(a, "L", f) for f in hang_fr}
+
+        def d_at(f, err=err):
+            if f < T_GRAB:
+                return Vector()
+            if f >= hang_fr[-1]:
+                return err[hang_fr[-1]]
+            j = max(k for k in range(len(hang_fr)) if hang_fr[k] <= f)
+            f0_, f1_ = hang_fr[j], hang_fr[j + 1]
+            return err[f0_].lerp(err[f1_], (f - f0_) / (f1_ - f0_))
+        P160.shift_root(a, d_at)
+        shift += err[hang_fr[-1]]
+        miss = fight.reach(a, "L", hang_fr, lambda f: M(f, GRIP, "tail2").translation)
+    for f in fall_pts:
+        fall_pts[f] = fall_pts[f] + shift
+    print(f"S8_100 1DEX1 висит на хвосте: промах {miss:.3f} м (тело сдвинуто на {shift.length:.2f} м)")
 
     # ================= звон клинков: искры =================
     for nm, f in (("ClashA", T_SLASH + 7), ("ClashB", T_CHOP + 9)):
@@ -377,9 +438,11 @@ def build():
                                            ((2.2, 2.0, 1.9), (2.0, 1.8, 1.85)),
                                            ((0.0, -0.85, 1.55), (0.0, -0.85, 1.55)), 50),
                      shake=0.015, seed=10043, ease="AUTO")
-    # C2: сбоку и шире — дракон идёт вверх, удар ногой, 1DEX1 катится к хвосту
+    # C2: над шеей, из-за спины пригнувшегося Херобрина — дракон идёт вверх,
+    # удар ногой в лицо камере, 1DEX1 катится вниз по спине к хвосту (сбоку
+    # взмах крыла закрывал обоих, сзади 1DEX1 закрывал Херобрина)
     look.camera_move(cams["C2"], ride_keys(CUT_C2, CUT_D - 1,
-                                           ((5.6, 0.2, 1.4), (6.4, 2.4, 1.0)),
+                                           ((1.5, -4.0, 2.3), (1.8, -3.4, 3.0)),
                                            ((0.0, 0.2, 0.9), (0.0, 2.6, 0.4)), 28),
                      shake=0.03, seed=10044, ease="AUTO")
     S5.jolt(cams["C2"], f_hit, amp=0.08, dur=10, seed=10045)
