@@ -48,8 +48,11 @@ for n in ("stone_bricks cracked_stone_bricks mossy_stone_bricks chiseled_stone_b
           "deepslate_tiles polished_deepslate blackstone polished_blackstone_bricks "
           "packed_ice diorite granite terracotta blue_terracotta cyan_terracotta "
           "red_terracotta gray_terracotta red_wool yellow_wool black_wool gray_wool "
-          "light_gray_wool white_concrete rooted_dirt mud_bricks").split():
+          "light_gray_wool white_concrete rooted_dirt mud_bricks "
+          "coal_ore iron_ore copper_ore redstone_block").split():
     _cube(n, n)
+_cube("deepslate", top="deepslate_top", side="deepslate")
+_cube("redstone_lamp_on", "redstone_lamp_on", emission=3.0)
 _cube("snow_block", "snow")
 _cube("grass_block_snow", top="snow", bottom="dirt", side="grass_block_snow")
 _cube("lava", "lava_still", emission=6.0)
@@ -109,6 +112,14 @@ for n, t, e in (("torch", "torch", 4.0), ("soul_torch", "soul_torch", 4.0),
 for n, t in (("lantern", "lantern"), ("soul_lantern", "soul_lantern")):
     DEFS[n] = dict(kind="lantern", side=t, alpha="CLIP", emission=3.5, solid=False)
 DEFS["iron_chain"] = dict(kind="chain", side="iron_chain", alpha="CLIP", solid=False)
+# рельсы — плоская плитка на 1 px над полом; meta: "y" (вдоль Y) или "x";
+# поворот: rail_corner — meta 0..3 (поворот на 90° против часовой)
+for n, t, e in (("rail", "rail", 0.0), ("rail_corner", "rail_corner", 0.0),
+                ("powered_rail", "powered_rail", 0.0),
+                ("powered_rail_on", "powered_rail_on", 0.6)):
+    DEFS[n] = dict(kind="rail", side=t, alpha="CLIP", emission=e, solid=False)
+# столб забора (без перекладин) — опоры шахты
+DEFS["oak_fence"] = dict(kind="post", side="oak_planks", alpha="OPAQUE", solid=False)
 for n, t, tint in (("short_grass", "short_grass", GRASS), ("fern", "fern", GRASS),
                    ("dandelion", "dandelion", None), ("poppy", "poppy", None),
                    ("azure_bluet", "azure_bluet", None), ("oxeye_daisy", "oxeye_daisy", None),
@@ -177,7 +188,7 @@ def _materials_for(name):
     if d["kind"] in ("slab", "stairs"):
         return {"top": block_material(d["top"]), "bottom": block_material(d["bottom"]),
                 "side": block_material(d["side"])}
-    if d["kind"] in ("torch", "lantern", "chain", "cross", "pane"):
+    if d["kind"] in ("torch", "lantern", "chain", "cross", "pane", "rail", "post"):
         m = block_material(d["side"], alpha=a, tint=d.get("tint"), emission=e)
         return {"side": m}
     res = {
@@ -474,6 +485,21 @@ class World:
                 _box_px(mesh, (x, y, z), (6, 6, z0 + 7), (10, 10, z0 + 9), uvs2, m["side"])
             elif k == "chain":
                 _cross(mesh, (x, y, z), m["side"], width_px=3, uv=(0, 0, 3, 16))
+            elif k == "rail":
+                # плитка на высоте 1 px; поворот UV: "y"/0 — как в файле
+                # (рельсы вдоль Y), "x"/1 — на 90°, 2, 3 — дальше
+                rot = {"y": 0, "x": 1, None: 0}.get(meta, meta)
+                uv = list(UV4)
+                for _ in range(int(rot) % 4):
+                    uv = uv[1:] + uv[:1]
+                h = 1 / 16
+                pts = [(x, y, z + h), (x + 1, y, z + h), (x + 1, y + 1, z + h),
+                       (x, y + 1, z + h)]
+                mesh.quad(pts, uv, m["side"])
+            elif k == "post":
+                uvs = {f: (6, 0, 10, 16) for f in ("+x", "-x", "+y", "-y")}
+                uvs["+z"] = uvs["-z"] = (6, 6, 10, 10)
+                _box_px(mesh, (x, y, z), (6, 6, 0), (10, 10, 16), uvs, m["side"])
             elif k in ("slab", "stairs"):
                 _shaped(mesh, (x, y, z), k, meta, m)
             elif k == "pane":

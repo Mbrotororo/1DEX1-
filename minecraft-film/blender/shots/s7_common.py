@@ -1,0 +1,395 @@
+"""Общее для сцены 7 «ТАЙНЫЕ ХОДЫ» (s7_010 … s7_050 — под замком).
+
+Старая шахта под замком: тоннель 5 блоков в ширину и 4 в высоту, рельсы по
+середине. Путь (осевая линия рельсов, уровень рельса z = 0):
+
+    станция  y −8…3: зал 9×12, высота 6, в потолке люк (из проулка, s6_110);
+             под люком — две сцепленные вагонетки; рельсы тут — «золотые»
+             (powered), загораются, когда Хранительница бьёт посохом;
+    прямой   y 3…228 вдоль +Y: опоры (брёвна в стенах + балка под потолком)
+             каждые 6 м, фонари на каждой второй;
+    гравий   y 150…176: потолок из гравия на свободных столбах (их рубят, s7_040);
+    тьма     y 196…236: без фонарей, паутина — там Улыбка (s7_050);
+    поворот  направо, на +X (радиус 7), дальше прямо к выходу на скалу.
+
+Координаты сцены свои (это не мир замка): тоннель стоит отдельно, вокруг —
+темнота. Вагонетки: 1DEX1 — в передней (Cart1), Хранительница — в задней.
+
+    T = S7.tunnel(F0, F1)                  # мир, свет, путь T["track"]
+    c1, c2, s_of = S7.carts(F0, F1, speeds=[(f, v), ...], s0=...)
+    S7.seat(anim, cart)                    # седок в осях вагонетки
+"""
+
+import math
+import random
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+from mcfilm import anim, blocks, items, look, minecart, particles, props3d, sfx, terrain
+from shots import s5_common as S5
+from shots import s6_common as S6
+
+FLOOR = 0.0
+AXIS_Z = 2.0                   # середина сечения тоннеля
+HALF = 2.5                     # полуширина (5 блоков)
+TOP = 4                        # потолок — блоки на z = 4 (воздух z 0…3)
+STATION = dict(x=(-4, 4), y=(-9, 3), z=(0, 5))
+HATCH_Y = (-4, -1)             # проём люка в потолке станции (x = 0)
+HATCH_H = 7                    # высота шахты люка над потолком (z 6…12)
+TURN_Y = 228.5
+TURN_R = 7.0
+EXIT_X = 60.5
+ROUTE = [(0.5, -7.5, 0.0), (0.5, TURN_Y, 0.0), (EXIT_X, TURN_Y, 0.0)]
+GRAVEL = (150, 176)            # потолок из гравия, свободные столбы
+DARK = (196, 238)              # без фонарей
+SUPPORT_EVERY = 6.0
+POWERED = (-8, 8)              # «золотые» рельсы станции (y)
+# вагонетки на станции: передняя (1DEX1) под люком y = −1,5, задняя за ней
+CART1_S0 = 6.05                # s пути для y = −1.45
+CART_GAP = minecart.GAP
+
+
+def track():
+    return minecart.Track(ROUTE, radius=TURN_R)
+
+
+# ------------------------------------------------------------------ мир
+def _path_xy(tr, step=0.1):
+    n = int(tr.length / step) + 1
+    return np.array([tuple(tr.pos(i * step))[:2] for i in range(n)]), step
+
+
+def _dist_field(P, xs, ys):
+    """Минимальное горизонтальное расстояние от середин клеток до пути."""
+    X, Y = np.meshgrid(np.asarray(xs, float) + 0.5, np.asarray(ys, float) + 0.5)
+    pts = np.stack([X.ravel(), Y.ravel()], 1)
+    out = np.full(len(pts), 1e9)
+    S = np.zeros(len(pts))
+    for i in range(0, len(P), 400):
+        seg = P[i:i + 400]
+        d = ((pts[:, None, :] - seg[None, :, :]) ** 2).sum(-1)
+        j = d.argmin(1)
+        m = d[np.arange(len(pts)), j]
+        better = m < out
+        out[better] = m[better]
+        S[better] = (i + j[better])
+    return np.sqrt(out).reshape(X.shape), S.reshape(X.shape)
+
+
+def _rail_cells(tr):
+    """Клетки рельсов по пути (4-связно) по порядку."""
+    cells = []
+    s = 0.0
+    while s <= tr.length:
+        p = tr.pos(s)
+        c = (math.floor(p.x), math.floor(p.y))
+        if not cells or cells[-1] != c:
+            if cells:
+                px, py = cells[-1]
+                if abs(c[0] - px) + abs(c[1] - py) == 2:      # диагональ — ступенька
+                    mid = (c[0], py) if abs(p.x - (c[0] + 0.5)) < abs(p.y - (c[1] + 0.5)) \
+                        else (px, c[1])
+                    cells.append(mid)
+            cells.append(c)
+        s += 0.05
+    return cells
+
+
+# rail_corner.png как в файле соединяет −Y и +X; каждый поворот UV — на 90° по часовой
+_CORNER = {frozenset(((0, -1), (1, 0))): 0, frozenset(((0, -1), (-1, 0))): 1,
+           frozenset(((-1, 0), (0, 1))): 2, frozenset(((0, 1), (1, 0))): 3}
+
+
+def _rail_types(cells):
+    out = {}
+    for i, c in enumerate(cells):
+        nb = []
+        if i > 0:
+            nb.append((cells[i - 1][0] - c[0], cells[i - 1][1] - c[1]))
+        if i + 1 < len(cells):
+            nb.append((cells[i + 1][0] - c[0], cells[i + 1][1] - c[1]))
+        if len(nb) == 1:
+            nb.append((-nb[0][0], -nb[0][1]))
+        a, b = nb
+        if a[0] == -b[0] and a[1] == -b[1]:
+            out[c] = ("rail", "y" if a[0] == 0 else "x")
+        else:
+            out[c] = ("rail_corner", _CORNER.get(frozenset((a, b)), 0))
+    return out
+
+
+def _wall_block(x, y, z, rng, seed):
+    n1 = terrain.value_noise(x * 1.0 + z * 0.7, y * 1.0 - z * 0.4, seed, 5.0)
+    n2 = terrain.value_noise(x * 0.8 - z * 0.5, y * 1.1 + z * 0.9, seed + 5, 4.0)
+    r = rng.random()
+    if r < 0.035:
+        return "coal_ore"
+    if r < 0.05:
+        return "iron_ore"
+    if r < 0.058:
+        return "copper_ore"
+    if n1 > 0.72:
+        return "andesite"
+    if n2 > 0.74:
+        return "gravel" if z >= 1 else "dirt"
+    if n2 < 0.2:
+        return "tuff"
+    if r > 0.93:
+        return "cobblestone"
+    return "stone"
+
+
+def build_blocks(*, seed=7, gravel_drop=False):
+    """World тоннеля. Возвращает (w, info): info — опоры, фонари, клетки
+    рельсов, «золотые» рельсы и клетки гравия над столбами (для обвала)."""
+    tr = track()
+    rng = random.Random(seed)
+    P, step = _path_xy(tr)
+    x0, x1, y0, y1 = -12, int(EXIT_X) + 8, -14, int(TURN_Y) + 12
+    xs, ys = range(x0, x1 + 1), range(y0, y1 + 1)
+    D, Si = _dist_field(P, xs, ys)
+    air = set()
+    for j, y in enumerate(ys):
+        for i, x in enumerate(xs):
+            if D[j, i] <= HALF:
+                for z in range(0, TOP):
+                    air.add((x, y, z))
+    sx, sy, sz = STATION["x"], STATION["y"], STATION["z"]
+    for x in range(sx[0], sx[1] + 1):
+        for y in range(sy[0], sy[1] + 1):
+            for z in range(sz[0], sz[1] + 1):
+                air.add((x, y, z))
+    # люк в потолке станции
+    for y in range(HATCH_Y[0], HATCH_Y[1] + 1):
+        for z in range(sz[1] + 1, sz[1] + 1 + HATCH_H):
+            air.add((0, y, z))
+    w = blocks.World()
+    for (x, y, z) in air:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    q = (x + dx, y + dy, z + dz)
+                    if q not in air and q not in w.blocks:
+                        w.set(q, _wall_block(*q, rng, seed))
+    # пол: под рельсами камень/булыжник (без руды и гравия)
+    for (x, y, z) in list(air):
+        if z == 0 and (x, y, -1) in w.blocks:
+            w.set((x, y, -1), "stone" if rng.random() < 0.7 else "cobblestone")
+    # люк: обрамление досками, сверху — открытая крышка (prop) ставит шот
+    for y in range(HATCH_Y[0] - 1, HATCH_Y[1] + 2):
+        for x in (-1, 1):
+            if (x, y, sz[1] + 1) in w.blocks:
+                w.set((x, y, sz[1] + 1), "oak_planks")
+    info = dict(track=tr, supports=[], lanterns=[], posts=[], gravel=[], powered=[])
+    # станция: четыре фонаря под потолком по углам
+    for x, y in ((-3, -7), (3, -7), (-3, 2), (3, 2)):
+        w.set((x, y, sz[1]), "lantern", "hang")
+        info["lanterns"].append((x, y, sz[1]))
+    # рельсы
+    cells = _rail_cells(tr)
+    types = _rail_types(cells)
+    for c in cells:
+        name, meta = types[c]
+        if POWERED[0] <= c[1] <= POWERED[1] and name == "rail" and c[0] == 0:
+            info["powered"].append((c, meta))
+            continue
+        w.set((c[0], c[1], 0), name, meta)
+    info["rails"] = cells
+    # опоры: брёвна в стенах на уровне 0…3 и балка досок в потолке
+    s = 14.0
+    k = 0
+    while s < tr.length - 4:
+        p, t = tr.pos(s), tr.tangent(s)
+        n = Vector((-t.y, t.x, 0.0))
+        y = p.y
+        in_station = STATION["y"][0] - 1 <= y <= STATION["y"][1] + 1 and p.x < 3
+        if not in_station:
+            for lat in (-3, 3):
+                q = p + n * lat
+                cx, cy = math.floor(q.x), math.floor(q.y)
+                for z in range(0, TOP):
+                    if (cx, cy, z) in w.blocks:
+                        w.set((cx, cy, z), "oak_log")
+            for lat in range(-3, 4):
+                q = p + n * lat
+                cx, cy = math.floor(q.x), math.floor(q.y)
+                if (cx, cy, TOP) in w.blocks:
+                    w.set((cx, cy, TOP), "oak_planks")
+            info["supports"].append((s, (p.x, p.y)))
+            dark = DARK[0] <= y <= DARK[1] and p.x < 3 or (p.x > 3 and p.x < 14)
+            if not dark and not (GRAVEL[0] <= y <= GRAVEL[1]):
+                q = p + n * -2
+                cell = (math.floor(q.x), math.floor(q.y), TOP - 1)
+                if cell in air:
+                    w.set(cell, "lantern", "hang")
+                    info["lanterns"].append(cell)
+            k += 1
+        s += SUPPORT_EVERY
+    # гравий: потолок и над ним ещё два слоя; под ним — свободные столбы слева
+    for y in range(GRAVEL[0], GRAVEL[1] + 1):
+        for x in range(-3, 4):
+            for z in (TOP, TOP + 1, TOP + 2):
+                w.set((x, y, z), "gravel")
+                if gravel_drop and z == TOP and -2 <= x <= 2:
+                    info["gravel"].append((x, y, z))
+        if y % 4 == 2:
+            for z in range(0, TOP - 1):
+                w.set((-2, y, z), "oak_fence")
+            info["posts"].append((-2, y))
+            for x in range(-2, 3):
+                w.set((x, y, TOP - 1), "oak_planks")
+    # паутина в тёмной части (в верхних углах)
+    for y in range(DARK[0], int(TURN_Y) - 3):
+        if rng.random() < 0.18:
+            x = rng.choice((-2, 2))
+            if (x, y, TOP - 1) in air and w.get((x, y, TOP - 1)) is None:
+                w.set((x, y, TOP - 1), "cobweb")
+    info["air"] = air
+    return w, info
+
+
+def tunnel(F0, F1, *, seed=7, gravel_drop=False, station=True, exposure=0.0,
+           dust=True, ambient=0.5, lantern_power=320.0):
+    """Мир тоннеля + рендер + свет. Возвращает dict(ob, track, info, ...)."""
+    sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
+    wd = look.world("night", fog_density=0, clouds=False)
+    # под землёй неба нет: слабый тёплый «воздух шахты» вместо него (заполняющий)
+    nt = wd.node_tree
+    bg = next(n for n in nt.nodes if n.type == "BACKGROUND")
+    for ln in list(bg.inputs["Color"].links):
+        nt.links.remove(ln)
+    bg.inputs["Color"].default_value = (0.055, 0.045, 0.04, 1.0)
+    bg.inputs["Strength"].default_value = ambient
+    w, info = build_blocks(seed=seed, gravel_drop=gravel_drop)
+    ob = w.build("Tunnel", frames=(F0, F1), sway=False, lights=True)
+    # фонари шахты: тёплые, мягкие
+    for o in bpy.data.objects:
+        if o.type == "LIGHT" and o.parent is ob:
+            o.data.energy = lantern_power
+            o.data.shadow_soft_size = 0.25
+            o.data.cutoff_distance = 18.0
+    out = dict(ob=ob, world=w, track=info["track"], info=info)
+    # «золотые» рельсы станции: выкл. и вкл. (переключает шот)
+    cells_off = [((c[0], c[1], 0), "powered_rail", m) for c, m in info["powered"]]
+    cells_on = [((c[0], c[1], 0), "powered_rail_on", m) for c, m in info["powered"]]
+    out["powered_off"] = S5.prop_world("PoweredOff", cells_off, (0, 0, 0), frames=(F0, F1))
+    out["powered_on"] = S5.prop_world("PoweredOn", cells_on, (0, 0, 0), frames=(F0, F1))
+    if dust:
+        d = look.dust("TunnelDust", (-6, -12, 0), (6, 5, 12), density=0.045,
+                      color=(1.0, 0.85, 0.7))
+        d["aura"] = 1          # camcheck (Workbench) его не рисует
+    look.compositor(grade="neutral", bloom=0.75, vignette=0.45, threshold=0.8)
+    sc.view_settings.exposure = 1.0 + exposure
+    return out
+
+
+def powered_switch(T, frame):
+    """С кадра frame «золотые» рельсы горят (искры редстоуна)."""
+    S5.key_visible(T["powered_off"], frame, False)
+    S5.key_visible(T["powered_on"], frame, True)
+    sfx.at(frame, "random/click", pos=(0.5, -1.5, 0.2), vol=0.8, pitch=0.8)
+
+
+# ------------------------------------------------------------------ вагонетки
+def carts(F0, F1, *, speeds, s0=CART1_S0, seed=70, lantern=True):
+    """Две сцепленные вагонетки: Cart1 (впереди) и Cart2. → (c1, c2, s_of)."""
+    tr = track()
+    c1 = minecart.build("Cart1")
+    c2 = minecart.build("Cart2")
+    s_of = minecart.ride(c1, tr, F0, F1, s0=s0, speeds=speeds, seed=seed)
+    minecart.ride(c2, tr, F0, F1, s_of=lambda f: s_of(f) - CART_GAP, seed=seed + 1)
+    if lantern:
+        cart_lantern(c1)
+    return c1, c2, s_of
+
+
+def cart_lantern(cart, *, power=55.0):
+    """Фонарь на переднем борту (крюк): свет на седоков, едет с вагонеткой."""
+    lan = props3d.lantern(f"{cart.name}_Lantern", light=False)
+    lan.parent = cart
+    lan.location = (0.42, 0.62, minecart.WALL_TOP + 0.36)
+    li = look.point(f"{cart.name}_LanternLight", (0, 0, 0), color=(1.0, 0.66, 0.35),
+                    power=power, radius=0.12)
+    li.parent = cart
+    li.location = (0.42, 0.62, minecart.WALL_TOP + 0.12)
+    li.data.shadow_soft_size = 0.12
+    return lan, li
+
+
+def cart_sound(cart, f0, f1, s_of, *, vol=0.9):
+    """Грохот колёс кусками по 2 с; громкость — от скорости."""
+    f = f0
+    while f < f1:
+        v = abs(s_of(f + 1) - s_of(f)) * 24
+        if v > 0.8:
+            sfx.at(f, "minecart/base", obj=cart, vol=vol * min(1.0, v / 7.0),
+                   pitch=0.85 + 0.03 * min(v, 9), var=0.0, dur=2.1)
+        f += 48
+
+
+def seat(a, cart):
+    minecart.seat(a, cart)
+
+
+# ------------------------------------------------------------------ герои
+def dex(*, frame=1, loc=(0, 0, 0), turn=0.0):
+    """1DEX1: топор за спиной, готов выхватить (S5.draw_axe)."""
+    a = S5.dex(axe_in_hand=True, frame=frame, loc=loc, turn=turn)
+    a.axe_hand = a.weapon
+    a.axe_back = items.build("diamond_axe", obj_name="Axe_back")
+    items.on_back(a.ch, a.axe_back, "axe")
+    return a
+
+
+def axe_hidden_until(a, frame):
+    """Топор в руке спрятан до frame (его выхватят draw_axe(frame − 5))."""
+    S5.key_visible(a.axe_hand, frame, True)
+
+
+def axe_in_hand_from_start(a, f0):
+    S5.key_visible(a.axe_back, f0, False)
+
+
+# яйцо под левой рукой у бедра (правая свободна — топор)
+EGG_LEFT = {"arm_up.L": (-22, 0, 16), "arm_lo.L": (-62, 0, 0)}
+EGG_AT_LEFT = (0.27, -0.13, 0.60)
+
+
+EGG_ARM = (0.0, -0.40, 0.80)
+
+
+def held_egg(a, frame=1, *, loc=EGG_ARM, light=True, power=40.0):
+    """Яйцо у груди a (кость chest) с фиолетовым светом над ним. → (egg, light)."""
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    egg = props3d.dragon_egg("Egg_held", (0, 0, 0), scale=S6.EGG_SCALE)
+    items.attach(egg, a.rig, "chest", loc, (0.0, 0.0, 0.0))
+    egg["grip_free"] = 0
+    egg["att_loc"] = list(loc)
+    egg["att_base"] = list(egg.location)
+    li = None
+    if light:
+        li = look.point("EggLight", (0, 0, 0), color=(0.62, 0.22, 1.0), power=power,
+                        radius=0.15)
+        S6.light_to_held(li, egg, frame, up=0.35)
+    return egg, li
+
+
+def egg_move(egg, a, keys, *, easing="EASE_IN_OUT"):
+    """Переложить яйцо: keys = [(кадр, loc)] — loc в осях персонажа в покое,
+    как у held_egg (EGG_ARM у груди, EGG_AT_LEFT под левой рукой)."""
+    from mathutils import Vector
+    bone = a.rig.data.bones["chest"]
+    R = (bone.matrix_local.to_3x3() @ egg.matrix_parent_inverse.to_3x3()).inverted()
+    base, at = Vector(egg["att_base"]), Vector(egg["att_loc"])
+    for f, loc in keys:
+        egg.location = base + R @ (Vector(loc) - at)
+        egg.keyframe_insert("location", frame=f)
+    from mcfilm import tex
+    for fc in tex._fcurves(egg):
+        if fc.data_path == "location":
+            for kp in fc.keyframe_points:
+                kp.interpolation = "BEZIER"
+                kp.easing = easing
