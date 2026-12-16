@@ -348,8 +348,24 @@ def _settle(frames=None, *, log=True):
                       f"(было до {d['worst0'] * 100:.1f} см)"
                       + (f"; кисть общая с {', '.join(n for n in names if n != name)}"
                          if len(names) > 1 else "")
-                      + (f"; не убрать: {len(bad)} кадр.{why}" if bad else ""), flush=True)
+                      + (f"; не убрать: {len(bad)} кадр.{why} [{_ranges(bad)}]" if bad else ""),
+                      flush=True)
     return report
+
+
+def _ranges(fr):
+    """[3,4,5,9] → '3–5,9' (для лога)."""
+    out, run = [], []
+    for f in sorted(fr):
+        if run and f == run[-1] + 1:
+            run.append(f)
+            continue
+        if run:
+            out.append(f"{run[0]}–{run[-1]}" if len(run) > 1 else str(run[0]))
+        run = [f]
+    if run:
+        out.append(f"{run[0]}–{run[-1]}" if len(run) > 1 else str(run[0]))
+    return ",".join(out)
 
 
 def _apply_roll(ob, frames, roll):

@@ -543,11 +543,24 @@ def mob_die(a, frame, *, side=1, poof=True, camera=None):
         hide_from(a, frame + 21)
 
 
+def _hidden_at(o, frame):
+    """Скрыт ли объект в кадре frame (по его ключам hide_render)."""
+    from mcfilm import tex
+    for fc in tex.fcurves(o):
+        if fc.data_path == "hide_render":
+            return fc.evaluate(frame) > 0.5
+    return bool(o.hide_render)
+
+
 def hide_from(a, frame):
-    """Персонаж и всё, что на нём, исчезает с кадра frame."""
+    """Персонаж и всё, что на нём, исчезает с кадра frame. Что уже было
+    скрыто (топор, оставшийся в траве), не трогаем — и show_from его не покажет."""
     rig = a.rig
     obs = [rig] + [o for o in bpy.data.objects if o.parent is rig]
     for o in obs:
+        if o is not rig and _hidden_at(o, frame):
+            o["_kept_hidden"] = True
+            continue
         for fr, hid in ((frame - 1, False), (frame, True)):
             o.hide_render = hid
             o.keyframe_insert("hide_render", frame=fr)
@@ -559,6 +572,8 @@ def show_from(a, frame):
     rig = a.rig
     obs = [rig] + [o for o in bpy.data.objects if o.parent is rig]
     for o in obs:
+        if o is not rig and o.get("_kept_hidden"):
+            continue
         for fr, hid in ((frame - 1, True), (frame, False)):
             o.hide_render = hid
             o.keyframe_insert("hide_render", frame=fr)

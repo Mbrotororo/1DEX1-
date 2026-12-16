@@ -48,6 +48,18 @@ def frames_of(shot, q):
     return out
 
 
+def memory_frame(src, dst, t_in, t_out):
+    """Вспышка памяти: почти без цвета, светлее, белая вспышка на краях."""
+    from PIL import Image
+    x = np.asarray(Image.open(src).convert("RGB")).astype(np.float32) / 255.0
+    g = x @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    x = x * 0.12 + g[..., None] * 0.88
+    x = 0.5 + (x - 0.5) * 0.85 + 0.05
+    w = max(0.0, 0.9 * (1 - t_in / 0.3)) + max(0.0, 0.85 * (1 - t_out / 0.25))
+    x = np.clip(x + w, 0.0, 1.0)
+    Image.fromarray((x * 255).astype(np.uint8)).save(dst)
+
+
 def sfx_bus(edl, fps, out):
     """Звуки всех шотов в одну дорожку по монтажу. None — если звуков нет."""
     sr = 48000
@@ -57,7 +69,7 @@ def sfx_bus(edl, fps, out):
         n = round((b - a + 1) / fps * sr)
         js = os.path.join(RENDERS, s["shot"], "sfx.json")
         wv = os.path.join(RENDERS, s["shot"], "sfx.wav")
-        if os.path.exists(wv) and os.path.exists(js):
+        if os.path.exists(wv) and os.path.exists(js) and not s.get("mute"):
             f0 = json.load(open(js))["f0"]
             with wave.open(wv) as w:
                 x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").reshape(-1, 2)
@@ -94,13 +106,18 @@ def main(edl_path, q="preview"):
         b = s.get("out", max(fr))
         s["_in"], s["_out"] = a, b
         last = None
+        mem = s.get("look") == "memory"
         for f in range(a, b + 1):
             src = fr.get(f) or last
             if src is None:
                 src = fr[min(k for k in fr if k >= f)]
             last = src
             n += 1
-            os.symlink(src, os.path.join(tmp, f"{n:06d}.png"))
+            dst = os.path.join(tmp, f"{n:06d}.png")
+            if mem:
+                memory_frame(src, dst, (f - a) / fps, (b - f) / fps)
+            else:
+                os.symlink(src, dst)
     dur = n / fps
     out = os.path.join(RENDERS, f"{name}_{q}.mp4")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps),

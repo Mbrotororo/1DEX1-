@@ -1,0 +1,150 @@
+"""s9_110 · В траве (9 с = 216 кадров). Фаза 3 «Дно».
+
+A (1–75): у самой травы, за головой 1DEX1: он лежит на спине (скин —
+   3-й уровень: порвано, кровь, грязь), тяжело дышит, медленно моргает. За
+   кратером Херобрин трогается с места и идёт в обход.
+B (76–150): низко сбоку: Херобрин идёт вдоль кратера, меч опущен; вспышка
+   молнии — по лезвию пробегает блик.
+C (151–216): глазами 1DEX1, снизу: Херобрин подходит к его ногам и
+   нависает. 1DEX1 перед этим косит глаза вправо — там, в траве, его топор.
+"""
+
+import math
+
+from mathutils import Vector
+
+from mcfilm import anim, character, fight, look, sfx, weather
+from mcfilm import villains as V
+from shots import s5_common as S5
+from shots import s7_common as S7
+from shots import s9_common as S9
+
+F0, F1 = 1, 216
+CUT_B, CUT_C = 76, 151
+T_WALK = 8
+T_GLINT = 112
+T_TO_AXE = 128               # косит на топор
+WIDE = S9.WIDE
+
+
+def build():
+    env, cams, view = S9.setup(F0, F1, "ABC", [F0, CUT_B, CUT_C], seed=110000, crater=True,
+                               thunder=(T_GLINT,), rain=0.6)
+    cr = Vector(S9.CRATER)
+    rim = Vector(S9.RIM)
+    lie = Vector(S9.LIE_REST)
+    tdir = Vector(S9.LIE_DIR)
+    face = -tdir
+    right = Vector((face.y, -face.x, 0.0))               # правая рука 1DEX1 (там топор)
+    head_p = lie + tdir * 1.75                           # макушка
+
+    # ================= топор в траве =================
+    S9.ground_axe("AxeGround")
+
+    # ================= 1DEX1 лежит =================
+    p_bed = Vector((lie.x, lie.y, lie.z + 0.14))
+    a = S7.dex(frame=F0, loc=tuple(p_bed), turn=S9.LIE_TURN)
+    S7.axe_in_hand_from_start(a, F0)
+    S5.key_visible(a.axe_hand, F0, False)
+    a.free(F0, F1)
+    a.place(F0, tuple(p_bed), turn=S9.LIE_TURN)
+    a.tilt(F0, -90.0, 0.0)
+    SPLAT = fight._add(anim.POSES["stand"], {
+        "head": (-10, 0, 0), "arm_up.R": (-20, 0, 70), "arm_lo.R": (-10, 0, 0),
+        "arm_up.L": (-24, 0, -64), "arm_lo.L": (-16, 0, 0),
+        "leg_up.R": (-14, 0, -14), "leg_lo.R": (10, 0, 0),
+        "leg_up.L": (-6, 0, 18), "leg_lo.L": (6, 0, 0)})
+    LIE = fight._add(SPLAT, {"head": (4, -20, 0), "arm_up.R": (10, 0, -48),
+                             "arm_up.L": (8, 0, 10), "leg_up.R": (-20, 0, 0),
+                             "leg_lo.R": (30, 0, 0)})
+    a.pose(F0, fight._add(LIE, {"head": (6, 18, 0)}))
+    a.pose(40, fight._add(LIE, {"head": (0, 10, 0), "chest": (2, 0, 0)}), easing="EASE_IN_OUT")
+    a.pose(96, fight._add(LIE, {"head": (-4, 0, 0)}), easing="EASE_IN_OUT")
+    # косит вправо — топор в траве; голова чуть следом
+    a.pose(T_TO_AXE + 8, fight._add(LIE, {"head": (-2, -34, 0),
+                                          "arm_up.R": (-6, 0, -8)}), easing="EASE_IN_OUT")
+    a.pose(T_TO_AXE + 34, fight._add(LIE, {"head": (-2, -38, 0)}), easing="EASE_IN_OUT")
+    # шаги у ног — глаза обратно на Херобрина, голова чуть приподнята
+    a.pose(184, fight._add(LIE, {"head": (22, -6, 0), "chest": (4, 0, 0)}), easing="EASE_IN_OUT")
+    a.pose(F1, fight._add(LIE, {"head": (24, -4, 0), "chest": (5, 0, 0)}), easing="EASE_IN_OUT")
+    for f, side in ((T_TO_AXE, -1), (T_TO_AXE + 30, -1), (176, 0)):
+        a.look(f, side)
+    # медленно моргает: веки тяжёлые
+    for f, lids in ((F0, 0.6), (20, 1.0), (26, 0.55), (70, 1.0), (78, 0.6), (120, 1.0),
+                    (126, 0.45), (176, 0.4), (200, 1.0), (206, 0.5)):
+        a.face(f, brows="sad", mouth=0.25, lids=lids)
+    a.life(F0, F1, seed=110010, amount=0.35, blinks=False, gaze=False)
+    character.damage("1DEX1", [(F0, 3)], seed=95012)
+
+    # ================= Херобрин: в обход кратера =================
+    R = S9.CR_R2 + 0.45
+    p_stand = Vector(S9.HB_STAND)
+
+    def ang(p):
+        return math.atan2(p.y - cr.y, p.x - cr.x)
+    a0, a1 = ang(rim), ang(p_stand)
+    da = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+    # дуга не должна проходить мимо его ног (угол тела): иначе — в обход с другой стороны
+    ab = (ang(lie) - a0 + math.pi) % (2 * math.pi) - math.pi
+    if (0.0 < ab < da) or (da < ab < 0.0):
+        da -= math.copysign(2 * math.pi, da)
+    pts = [tuple(rim)]
+    n = 10
+    for k in range(1, n):
+        t = k / n
+        aa = a0 + da * t
+        rr = R + (p_stand - cr).xy.length * 0.0
+        pts.append(tuple(S9.ground(cr + Vector((math.cos(aa), math.sin(aa), 0.0)) * rr)))
+    pts.append(tuple(p_stand))
+    hb = S5.villain("herobrine", frame=F0, loc=tuple(rim), turn=S9.heading(rim, cr))
+    hb.place(F0, tuple(rim), turn=S9.heading(rim, Vector(S9.throat_hold()) + tdir * 3.0))
+    HB_LOW = fight._add(anim.POSES["stand"], {**WIDE, "arm_up.R": (-14, 0, -24),
+                                              "arm_lo.R": (-20, 0, 0), "chest": (6, 0, 0),
+                                              "head": (-4, 0, 0)})
+    hb.pose(F0, fight._add(HB_LOW, {"head": (2, 6, 0)}))
+    f_arr = hb.walk(T_WALK, pts, speed=1.3, hold_item=True)
+    t_end = S9.HB_STAND_TURN
+    hb.place(f_arr + 6, tuple(p_stand), turn=t_end)
+    # нависает: смотрит вниз
+    LOOM = fight._add(HB_LOW, {"head": (34, 0, 0), "chest": (10, 0, 0),
+                               "arm_up.R": (-20, 0, -26)})
+    hb.pose(f_arr + 8, LOOM, easing="EASE_IN_OUT")
+    hb.pose(F1, fight._add(LOOM, {"head": (38, -4, 0)}), easing="EASE_IN_OUT")
+    hb.rig["grip_pref_R"] = [float(F0), 0.0]
+    hb.face(F0, brows="angry", lids=0.3, mouth=0.0)
+    V.eyes_glow(hb.ch, F0, strength=40.0, start=40.0, dur=1)
+    V.eyes_glow(hb.ch, f_arr + 8, strength=56.0, start=40.0, dur=8)
+    hb.life(F0, F1, seed=110012, amount=0.05, blinks=False, gaze=False)
+
+    hb.finish()
+    a.finish(ground=False)
+    S9.glint(hb.weapon, T_GLINT + 1, dur=10)
+    weather.flash_sky(T_GLINT, strength=3.0)
+    print(f"S9_110 Херобрин дошёл к кадру {f_arr} (путь {len(pts)} точек, дуга "
+          f"{math.degrees(da):.0f}°), стоит в {tuple(round(v, 2) for v in p_stand)}")
+
+    # ================= камеры =================
+    # A: у травы за головой 1DEX1: его лицо в профиль на переднем плане, кратер и
+    # Херобрин — за ним
+    cA = S9.ground(head_p + tdir * 0.7 - right * 0.55) + Vector((0, 0, 0.28))
+    look.camera_move(cams["A"], [
+        (F0, tuple(cA), tuple(rim + Vector((0, 0, 0.6))), 30),
+        (CUT_B - 1, tuple(cA + right * 0.05), tuple(rim.lerp(p_stand, 0.2) + Vector((0, 0, 0.6))),
+         32),
+    ], shake=0.006, seed=110040, ease="AUTO")
+    # B: низко, сбоку от его пути — ведёт его
+    keysB = []
+    for f in list(range(CUT_B, CUT_C, 6)) + [CUT_C - 1]:
+        p = Vector(S9.root(hb, f))
+        out = (p - cr).xy.to_3d().normalized()
+        c = S9.ground(p + out * 3.2 + Vector((-out.y, out.x, 0.0)) * 0.8) + Vector((0, 0, 0.35))
+        keysB.append((f, tuple(c), tuple(p + Vector((0, 0, 1.0))), 26))
+    look.camera_move(cams["B"], keysB, shake=0.01, seed=110041, ease="AUTO")
+    # C: его глазами — снизу, от головы вдоль тела к ногам
+    cC = S9.ground(head_p - tdir * 0.25 + right * 0.15) + Vector((0, 0, 0.32))
+    look.camera_move(cams["C"], [
+        (CUT_C, tuple(cC), tuple(Vector(S9.root(hb, CUT_C)) + Vector((0, 0, 1.1))), 24),
+        (F1, tuple(cC + Vector((0, 0, 0.02))), tuple(p_stand + Vector((0, 0, 1.45))), 24),
+    ], shake=0.006, seed=110042, ease="AUTO")
+    _ = env, sfx
+    return dict(frames=(F0, F1))

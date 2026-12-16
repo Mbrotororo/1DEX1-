@@ -226,11 +226,81 @@ CRATER = ground(HB80 + AXIS * 2.0 - SIDE * 3.5)
 CR_R1, CR_R2 = 1.6, 2.7          # до R1 — на 2 блока вглубь, до R2 — на 1
 
 
+# s9_090: Херобрин на краю кратера (с той стороны, где стоял)
+RIM = None                       # задаётся ниже, после crater_hmod (нужна земля без кратера)
+# s9_050: где лёг выбитый топор 1DEX1 (печатает s9_050: «топор лёг в»)
+AXE_REST = Vector((-44.1387, -92.9443, 18.0377))
+AXE_YAW = 0.0
+AXE_MW = (0.1269, -0.9919, 0.0006, -44.1387, -0.9919, -0.1269, -0.0005, -92.9443,
+          -0.0005, 0.0006, 1.0, 18.0377, 0.0, 0.0, 0.0, 1.0)   # s9_050: «AXE_MW = …»
+
+
+def ground_axe(name="AxeGround"):
+    """Топор 1DEX1 лежит в траве, где упал в s9_050 (тот же поворот)."""
+    from mathutils import Matrix
+    from mcfilm import items
+    ob = items.build("diamond_axe", obj_name=name)
+    if AXE_MW is not None:
+        ob.matrix_world = Matrix([AXE_MW[i * 4:(i + 1) * 4] for i in range(4)])
+    else:
+        ob.matrix_world = Matrix.Translation(AXE_REST) @ Matrix.Rotation(AXE_YAW, 4, "Z")
+    return ob
+
+
 def crater_hmod(X, Y, H):
     """world.HMOD: вырыть кратер в рельефе (клетки по центрам)."""
     import numpy as np
     d = np.hypot(X + 0.5 - CRATER.x, Y + 0.5 - CRATER.y)
     return H - np.where(d < CR_R1, 2.0, np.where(d < CR_R2, 1.0, 0.0))
+
+
+_TO_HB = (HB80 - CRATER).xy.to_3d().normalized()
+RIM = ground(CRATER + _TO_HB * (CR_R2 + 0.45))
+
+
+def lie_spot(p_from):
+    """s9_100: куда Херобрин бросил 1DEX1 — на спину, ногами к нему, топор
+    справа, чуть дальше руки (s9_130: дотянуться, проведя рукой по траве).
+    → (ноги в момент удара о землю, ноги в покое, куда летел).
+
+    Плечо (ось руки) у 1DEX1 — 1,26 м от ног и 0,29 м вбок, до рукояти в
+    кулаке 0,5 м: рукоять (начало координат топора) — в 0,42 м от плеча,
+    рука отведена на 65° от тела."""
+    tdir = (AXE_REST - p_from).xy.to_3d().normalized()
+    for _ in range(3):
+        face = -tdir
+        right = Vector((face.y, -face.x, 0.0))
+        rest = ground(AXE_REST - right * 0.674 - tdir * 1.082)
+        tdir = (rest - p_from).xy.to_3d().normalized()
+
+    def body_z(p):
+        # лежит плашмя: высота — по самой высокой клетке под телом (ноги могут
+        # свисать над краем кратера, но тело не уходит в ступеньку)
+        return max(gz(*(p + tdir * k).xy) for k in (0.05, 0.6, 1.2, 1.75))
+    rest = Vector((rest.x, rest.y, body_z(rest)))
+    land = rest - tdir * 0.7
+    land = Vector((land.x, land.y, body_z(land)))
+    return land, rest, tdir
+
+
+def throat_hold():
+    """s9_100: где 1DEX1 висит, схваченный за горло (ноги)."""
+    fwd = (CRATER - RIM).xy.to_3d().normalized()
+    left = Vector((-fwd.y, fwd.x, 0.0))
+    # горло (0,04 над шеей) должно быть в длине руки (0,5 м) от его левого плеча
+    p = RIM + fwd * 0.5 + left * 0.33
+    p.z = RIM.z + 0.08
+    return p
+
+
+LIE_LAND, LIE_REST, LIE_DIR = lie_spot(throat_hold())
+# 1DEX1 лежит: ноги в LIE_REST, смотрит (лицом вверх) «на» Херобрина: голова — по LIE_DIR
+LIE_TURN = heading(LIE_REST, LIE_REST - LIE_DIR)
+LIE_RIGHT = Vector((-LIE_DIR.y, LIE_DIR.x, 0.0))   # правая рука лежащего 1DEX1 (там топор)
+# s9_110–s9_140: Херобрин стоит над ним справа, у колен (лезвие топора — у бедра,
+# в 0,5 м от него), лицом к груди
+HB_STAND = ground(LIE_REST + LIE_DIR * 0.1 + LIE_RIGHT * 1.15)
+HB_STAND_TURN = heading(HB_STAND, LIE_REST + LIE_DIR * 1.0)
 
 
 def crater_cells():
@@ -328,3 +398,43 @@ def dutch(cam, tgt, angle, view_dir):
     con.use_target_z = True
     tgt.rotation_mode = "QUATERNION"
     tgt.rotation_quaternion = Quaternion(Vector(view_dir).normalized(), math.radians(angle))
+
+
+def glint(weapon, frame, *, dur=9, strength=60.0, name="Glint"):
+    """Блик бежит по лезвию от гарды к острию (frame … frame+dur)."""
+    import bpy
+    bb = [Vector(c) for c in weapon.bound_box]
+    lo = Vector((min(c.x for c in bb), min(c.y for c in bb), min(c.z for c in bb)))
+    hi = Vector((max(c.x for c in bb), max(c.y for c in bb), max(c.z for c in bb)))
+    me = bpy.data.meshes.new(f"{name}_mesh")
+    import bmesh
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    mat = bpy.data.materials.new(f"{name}_mat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (1.0, 0.95, 0.9, 1.0)
+    em.inputs["Strength"].default_value = strength
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(em.outputs[0], out.inputs[0])
+    me.materials.append(mat)
+    ob.parent = weapon
+    ob.matrix_parent_inverse.identity()
+    sc_w = weapon.matrix_world.to_scale()
+    r = 0.035 / max(1e-6, abs(sc_w.x))
+    for k, (u, s) in enumerate(((0.35, 0.0), (0.45, 1.0), (0.8, 1.3), (0.95, 0.0))):
+        f = frame + round(dur * k / 3)
+        p = lo.lerp(hi, u)
+        ob.location = (p.x, p.y, hi.z + 0.01 / max(1e-6, abs(sc_w.z)))
+        ob.scale = (r * s, r * s, r * s)
+        ob.keyframe_insert("location", frame=f)
+        ob.keyframe_insert("scale", frame=f)
+    ob.visible_shadow = False
+    return ob

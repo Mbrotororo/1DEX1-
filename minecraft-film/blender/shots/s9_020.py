@@ -104,9 +104,9 @@ def build():
     a.pose(F0, fight._add(RAISE, {"head": (-4, -2, 0), "chest": (4, 0, 0)}))
     a.pose(8, fight._add(RAISE, {"head": (28, 0, 0), "chest": (6, 0, 0)}), easing="EASE_IN_OUT")
     CROUCH = fight._add(anim.POSES["crouch"], {
-        "chest": (36, 10, 0), "head": (6, 0, 0),
+        "chest": (50, 10, 0), "head": (-6, 0, 0),
         "arm_up.R": (-20, 0, -26), "arm_lo.R": (-44, 0, 0),
-        "arm_up.L": (-60, 0, 10), "arm_lo.L": (-10, 0, 0), "drop": 0.2})
+        "arm_up.L": (-50, 0, 10), "arm_lo.L": (-10, 0, 0), "drop": 0.45})
     a.pose(T_CROUCH[1], CROUCH, easing="EASE_IN_OUT")
     a.pose(T_SET[1], fight._add(CROUCH, {"chest": (-10, 0, 0), "drop": -0.1}),
            easing="EASE_IN_OUT")
@@ -118,6 +118,11 @@ def build():
     a.pose(84, fight._add(STANCE, {"chest": (2, 0, 0), "head": (-6, 0, 0)}), easing="EASE_IN_OUT")
     a.pose(T_SW, fight._add(STANCE, {"chest": (4, 0, 0), "head": (-6, 0, 0)}),
            easing="EASE_IN_OUT")
+    # хват по ходу: держит обух вверх, в ударе топор продолжает руку (лезвием вниз)
+    a.rig["grip_pref_R"] = [float(F0), 30.0, float(T_CROUCH[0]), 0.0,
+                            float(T_SW - 1), 0.0, float(T_SW + 6), 60.0, float(T_SW + 9), 100.0,
+                            float(T_SW + 12), 105.0, float(T_SW + 26), 60.0, float(T_SW + 40), 0.0,
+                            float(T_POINT[0]), 0.0, float(T_POINT[1]), 40.0]
     sw_end = a.swing(T_SW, "chop", base=STANCE)
     # чурбан низкий: удар уходит ниже обычного — присел, корпус вперёд
     LOW = fight._add(STANCE, {"chest": (34, 0, 0), "arm_up.R": (-36, 0, 18),
@@ -137,8 +142,6 @@ def build():
                                    "chest": (0, 10, 0), "head": (-6, -6, 0)})
     a.pose(T_POINT[1], POINTAXE, easing="EASE_IN_OUT")
     a.pose(F1, fight._add(POINTAXE, {"arm_up.R": (-2, 0, 0)}), easing="EASE_IN_OUT")
-    a.rig["grip_pref_R"] = [float(F0), 30.0, float(T_CROUCH[0]), 0.0,
-                            float(T_POINT[0]), 0.0, float(T_POINT[1]), 40.0]
     a.face(F0, brows="angry", mouth=0.05, lids=0.1)
     a.face(8, brows="angry", mouth=0.0, lids=0.4)
     a.face(T_UP[1], brows="angry", mouth=0.0, lids=0.1)
@@ -147,9 +150,12 @@ def build():
     a.life(F0, F1, seed=92021, amount=0.1, gaze=False)
     # пока поднимает — подшагивает вправо-вперёд за концом чурбана (иначе рука
     # не дотянется: верх вставшего чурбана уходит на 0,7 м вправо)
-    p_lift = S9.ground(S9.pt(dx0, along=-0.3, side=0.5))
-    a.place(T_GRAB - 2, tuple(dx0))
+    p_grab = S9.ground(S9.pt(dx0, along=-0.28, side=-0.08))
+    p_lift = S9.ground(S9.pt(dx0, along=-0.05, side=0.45))
+    a.place(T_CROUCH[0], tuple(dx0))
+    a.place(T_GRAB - 2, tuple(p_grab))
     a.place(T_SET[1], tuple(p_lift))
+    sfx.mark(a.rig, T_CROUCH[0] + 8, "step")
     sfx.mark(a.rig, T_SET[0] + 6, "step")
     # шаг: место у кадра удара — пока черновое, ниже подгоняется по лезвию
     p_step = S9.ground(S9.pt(dx0, along=0.1, side=0.6))
@@ -184,6 +190,15 @@ def build():
         a.place(f, tuple(p2))
     for fc in a._fc.values():
         fc.update()
+    # кисть ведём так, чтобы лезвие пришло в верх чурбана и вошло в него
+    goals = {t_cut - 1: top + 0.14, t_cut: top - 0.02, t_cut + 1: top - 0.07}
+    for _it in range(4):
+        want = {}
+        for f, gzv in goals.items():
+            e_f = edge(f)
+            h_f = fight.hand_point(a, "R", f)
+            want[f] = h_f + (Vector((c_up.x, c_up.y, gzv)) - e_f)
+        fight.reach(a, "R", sorted(want), lambda f: want[f], ease_in=3)
     e2 = edge(t_cut)
     print(f"S9_020 раскол на {t_cut}: лезвие {e2.z - top:+.3f} м от верха, "
           f"мимо центра {(e2 - c_up).xy.length:.3f} м; шаг на {shift.length:.2f} м")

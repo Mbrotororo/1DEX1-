@@ -9,6 +9,9 @@
 анимации 24/с, "at"/"from"/"until" музыки в секундах) от частоты не зависит:
 длительность фильма та же, кадров в секунду больше.
 
+Шот в листе может нести "look": "memory" (вспышка памяти: обесцвечен, белые
+вспышки на краях) и "mute": true (без своих звуков).
+
 Звук: музыка декодируется встроенным в Blender audaspace (mp3), звуки шотов —
 renders/<шот>/sfx.wav (blender/export_sfx.py). Всё сводится в numpy, сверху
 мягкий ограничитель (не хрипит на пиках), и ложится одной дорожкой.
@@ -105,6 +108,25 @@ def limiter(x, limit=LIMIT, block=240, release_s=0.25):
     return np.clip(y[:n], -0.999, 0.999)
 
 
+def memory_look(sed, st, name, g0, n, fps):
+    """Вспышка памяти: почти без цвета, светлее и мягче, белая вспышка на входе
+    и на выходе (монтажный лист: "look": "memory")."""
+    st.color_saturation = 0.12
+    st.color_multiply = 1.06
+    m = st.modifiers.new("memory_bc", type="BRIGHT_CONTRAST")
+    m.bright = 0.05
+    m.contrast = -0.15
+    fl = sed.strips.new_effect(f"{name}_flash", type="COLOR", channel=3, frame_start=g0 + 1,
+                               length=n)
+    fl.color = (1.0, 1.0, 1.0)
+    fl.blend_type = "ADD"
+    k_in = max(2, int(round(0.3 * fps)))
+    k_out = max(2, int(round(0.25 * fps)))
+    for f, v in ((g0 + 1, 0.9), (g0 + 1 + k_in, 0.0), (g0 + n - k_out, 0.0), (g0 + n, 0.85)):
+        fl.blend_alpha = v
+        fl.keyframe_insert("blend_alpha", frame=f)
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     edl_path, qdir = argv[0], argv[1]
@@ -136,7 +158,8 @@ def main():
         a = s.get("in", rng.get("f0", math.ceil(min(fr) / r)))
         b = s.get("out", rng.get("f1", math.floor(max(fr) / r)))
         dur = (b - a + 1) / anim_fps
-        shots.append(dict(shot=s["shot"], dir=d, fr=fr, a=a, b=b, r=r, t0=t, dur=dur))
+        shots.append(dict(shot=s["shot"], dir=d, fr=fr, a=a, b=b, r=r, t0=t, dur=dur,
+                          look=s.get("look"), mute=bool(s.get("mute", False))))
         t += dur
     total = t
     n_frames = int(round(total * fps))
@@ -171,6 +194,8 @@ def main():
             st.colorspace_settings.name = "sRGB"
         except TypeError:
             pass
+        if sh["look"] == "memory":
+            memory_look(sed, st, sh["shot"], g0, len(names), fps)
         if first_img is None:
             first_img = os.path.join(sh["dir"], names[0])
 
@@ -187,6 +212,8 @@ def main():
     for sh in shots:
         js = os.path.join(RENDERS, sh["shot"], "sfx.json")
         wv = os.path.join(RENDERS, sh["shot"], "sfx.wav")
+        if sh["mute"]:
+            continue
         if not (os.path.exists(js) and os.path.exists(wv)):
             print(f"  нет звуков шота {sh['shot']}")
             continue

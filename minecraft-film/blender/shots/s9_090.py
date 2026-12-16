@@ -47,6 +47,7 @@ CUT_C = T_IMP + 46
 def build():
     env, cams, view = S9.setup(F0, F1, "ABC", [F0, CUT_B, CUT_C], seed=99000, thunder=(140,),
                                crater=True)
+    S9.ground_axe("AxeGround")              # топор лежит, где упал (s9_050)
     cr = Vector(S9.CRATER)
     hb0 = Vector(S9.HB80)
     to_hb = (hb0 - cr).xy.to_3d().normalized()
@@ -168,6 +169,8 @@ def build():
 
     # ================= кратер: блоки разлетаются =================
     rnd = random.Random(99020)
+    off_b = -perp * 9.5 - to_hb * 1.8
+    to_camB = off_b.normalized()
     cells = S9.crater_cells()
     n_snd = 0
     for i, (x, y, z, top) in enumerate(cells):
@@ -181,6 +184,11 @@ def build():
         if d.dot(to_hb) > 0.45:
             s = 1.0 if d.dot(perp) >= 0 else -1.0
             d = (d - to_hb * 0.9 + perp * s * 0.9).normalized()
+        # и не в объектив камеры B
+        if d.dot(to_camB) > 0.55:
+            side_b = Vector((-to_camB.y, to_camB.x, 0.0))
+            s = 1.0 if d.dot(side_b) >= 0 else -1.0
+            d = (d - to_camB * 0.9 + side_b * s * 1.0).normalized()
         deep = not top
         sp = rnd.uniform(3.2, 5.5) * (1.15 - 0.25 * min(r, 2.7) / 2.7)
         up = rnd.uniform(5.0, 8.5) * (1.1 if not deep else 0.85)
@@ -214,17 +222,21 @@ def build():
         (F0, tuple(cA), tuple(cr + Vector((0, 0, 9.5))), 16),
         (CUT_B - 1, tuple(cA + Vector((0, 0, 0.1))), tuple(cr + Vector((0, 0, 7.0))), 17),
     ], shake=0.015, seed=99040, ease="AUTO")
-    cB = S9.ground(cr - perp * 7.5 - to_hb * 1.5) + Vector((0, 0, 1.4))
+    cB = S9.ground(cr + off_b) + Vector((0, 0, 2.0))
     look.camera_move(cams["B"], [
-        (CUT_B, tuple(cB), tuple(cr + Vector((0, 0, 0.9))), 26),
-        (CUT_C - 1, tuple(cB + (cr - cB).normalized() * 0.6), tuple(cr + Vector((0, 0, 0.4))), 28),
+        (CUT_B, tuple(cB), tuple(cr + Vector((0, 0, 1.2))), 24),
+        (CUT_C - 1, tuple(cB + (cr - cB).normalized() * 0.6), tuple(cr + Vector((0, 0, 0.5))), 26),
     ], shake=0.015, seed=99041, ease="AUTO")
     S5.jolt(cams["B"], T_IMP, amp=0.22, dur=20, seed=99042)
-    cC = cr - to_hb * 3.4 + perp * 1.0 + Vector((0, 0, 4.0))
+    # C: с края кратера напротив Херобрина, сверху вниз: 1DEX1 на дне, потом
+    # над краем появляется Херобрин
+    cC = S9.ground(cr - to_hb * 3.0 + perp * 0.7) + Vector((0, 0, 2.5))
     look.camera_move(cams["C"], [
-        (CUT_C, tuple(cC), tuple(floor_c + Vector((0, 0, 0.3)) + to_hb * 0.2), 26),
-        (F1, tuple(cC + (floor_c - cC).normalized() * 0.5),
-         tuple(floor_c + Vector((0, 0, 0.5)) + to_hb * 0.6), 26),
+        (CUT_C, tuple(cC), tuple(floor_c + Vector((0, 0, 0.3)) + to_hb * 0.3), 32),
+        (CUT_C + 30, tuple(cC + Vector((0, 0, -0.1))),
+         tuple(floor_c + Vector((0, 0, 0.35)) + to_hb * 0.4), 32),
+        (F1, tuple(cC + Vector((0, 0, -0.25)) + to_hb * 0.2),
+         tuple(floor_c.lerp(rim + Vector((0, 0, 1.4)), 0.45)), 30),
     ], shake=0.01, seed=99043, ease="AUTO")
     _ = env
     return dict(frames=(F0, F1))

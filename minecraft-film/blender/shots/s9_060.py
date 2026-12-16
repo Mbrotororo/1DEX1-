@@ -32,6 +32,7 @@ WIDE = S9.WIDE
 
 def build():
     env, cams, view = S9.setup(F0, F1, "ABC", [F0, CUT_B, CUT_C], seed=96000, thunder=(100,))
+    S9.ground_axe("AxeGround")              # топор лежит, где упал (s9_050)
     AX, SD = S9.AXIS, S9.SIDE
     pd, ph = S9.P50_DEX, S9.P50_HB
     t_d = S9.heading(pd, ph)
@@ -115,13 +116,21 @@ def build():
     # рукоять снизу: меч низко у бедра — и вверх, навершием в подбородок
     UP0 = fight._add(HB_LOW, {"arm_up.R": (24, 0, -10), "arm_lo.R": (-50, 0, 0),
                               "chest": (20, 10, 0), "drop": 0.8})
-    UP1 = fight._add(HB_LOW, {"arm_up.R": (-150, 0, 10), "arm_lo.R": (-60, 0, 0),
-                              "chest": (-14, -10, 0), "head": (-10, 0, 0),
+    # клинок назад вдоль предплечья, вперёд — навершие: снизу в подбородок,
+    # рука до уровня плеча (не над головой — иначе клинок через свою голову)
+    UP1 = fight._add(HB_LOW, {"arm_up.R": (-104, 0, 4), "arm_lo.R": (-34, 0, 0),
+                              "chest": (-10, -14, 0), "head": (-6, 0, 0),
                               "leg_up.L": (-20, 0, 0), "drop": -0.2})
     hb.pose(T_UPPER - 5, UP0, easing="EASE_IN_OUT")
     hb.pose(T_UPPER + 1, UP1, easing="EASE_IN")
     hb.pose(T_UPPER + 8, fight._add(UP1, {"head": (-30, 0, 0)}), easing="EASE_OUT")
-    hb.rig["grip_pref_R"] = [float(F0), 0.0, float(T_UPPER - 5), -60.0, float(T_UPPER + 4), 0.0]
+    hb.rig["grip_pref_R"] = [float(F0), 0.0, float(T_UPPER - 14), 0.0, float(T_UPPER - 7), -130.0,
+                             float(T_UPPER + 8), -130.0, float(T_UPPER + 18), 0.0]
+    # в удар — полшага вплотную (навершие достаёт до подбородка)
+    p_in = S9.ground(Vector(hb._loc) - AX * 0.2)
+    hb.place(T_UPPER - 5, tuple(hb._loc))
+    hb.place(T_UPPER + 1, tuple(p_in))
+    hb._loc = tuple(p_in)
     # шаг вбок — в воронку
     p_hb = Vector(hb._loc)
     p_side = S9.ground(p_hb - SD * 1.4)

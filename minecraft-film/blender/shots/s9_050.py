@@ -106,15 +106,16 @@ def build():
     a.rig["grip_pref_R"] = [float(F0), 0.0]
 
     # ---- вырвал топор: Херобрин левой рукой за запястье ----
+    # до запястья с 2 м не дотянуться: выпад вплотную (0,72 м между ногами —
+    # иначе плечо дальше длины руки), после броска — шаг назад
+    p_far = Vector(adv[-1])
+    hb._loc = tuple(p_far)
+    hb.place(F_GRAB - 9, tuple(p_far))
     fight.disarm_poses(hb, a, F_GRAB, F_TAKE, side_a="L", side_b="R", base_a=HB_ST,
-                       base_b=GUARD)
+                       base_b=GUARD, close=0.72)
+    p_grab = Vector(hb._loc)
     fight.throw_poses(hb, F_THROW, side="L", base=HB_ST, up=10.0)
     hb.pose(F_THROW + 14, HB_ST, easing="EASE_IN_OUT")
-    # до запястья с 2 м не дотянуться: выпад вплотную, после броска — шаг назад
-    p_far = Vector(adv[-1])
-    p_grab = S9.ground(p_far - AX * 0.9)
-    hb.place(F_GRAB - 9, tuple(p_far))
-    hb.place(F_GRAB - 2, tuple(p_grab))
     hb.place(F_THROW + 6, tuple(p_grab))
     hb.place(T_JUMP - 3, tuple(p_far))
     hb._loc = tuple(p_far)
@@ -209,6 +210,8 @@ def build():
         sc.frame_set(F1)
         r = flying.matrix_world.translation
         print(f"S9_050 топор лёг в ({r.x:.2f}, {r.y:.2f}, {r.z:.2f})")
+        m = flying.matrix_world
+        print("S9_050 AXE_MW = " + repr(tuple(round(m[i][j], 4) for i in range(4) for j in range(4))))
     S9.splash("KickLand", p_air, T_KICK + 10, count=20, seed=95020, view=view)
     S9.splash("Slide", p_sl, f_r + 6, count=24, seed=95021, view=view)
     print(f"S9_050 1DEX1 на колене в ({p_sl.x:.2f}, {p_sl.y:.2f}), Херобрин в "

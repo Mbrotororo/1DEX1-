@@ -33,6 +33,7 @@ WIDE = S9.WIDE
 
 def build():
     env, cams, view = S9.setup(F0, F1, "ABC", [F0, CUT_B, CUT_C], seed=98000, thunder=(150,))
+    S9.ground_axe("AxeGround")              # топор лежит, где упал (s9_050)
     AX, SD = S9.AXIS, S9.SIDE
     sky = Vector(S9.SKY)
     # откуда продолжаем s9_070: 1DEX1 отброшен назад, Херобрин чуть дальше и выше
@@ -220,8 +221,10 @@ def build():
     S5.jolt(cams["A"], T_KICK, amp=0.12, dur=12, seed=98041)
     # B: сверху, чуть сбоку — падает от нас прямо в воронку
     cB0 = pd0 + SD * 1.6 + AX * 0.2 + Vector((0, 0, 2.0))
-    cB1 = gp + SD * 1.3 + AX * 0.5 + Vector((0, 0, 5.4))
-    cB2 = gp + SD * 1.8 + AX * 0.9 + Vector((0, 0, 4.6))
+    # Херобрин спускается почти вертикально над gp + AX*2 — камера уходит на −AX,
+    # чтобы он не пролетал впритык к объективу
+    cB1 = gp + SD * 1.2 - AX * 0.8 + Vector((0, 0, 5.4))
+    cB2 = gp + SD * 1.6 - AX * 1.7 + Vector((0, 0, 4.2))
     look.camera_move(cams["B"], [
         (CUT_B, tuple(cB0), tuple(gp + Vector((0, 0, 0.6))), 30),
         (t_in, tuple(cB1), tuple(gp), 26),
@@ -233,8 +236,7 @@ def build():
     look.camera_move(cams["C"], [
         (CUT_C, tuple(cC), tuple(hb_land + Vector((0, 0, 1.0))), 20),
         (T_UP, tuple(cC + Vector((0, 0, 0.05))), tuple(hb_land + Vector((0, 0, 1.15))), 22),
-        (F1, tuple(cC + (hb_land - cC).normalized() * 0.3 + Vector((0, 0, 0.1))),
-         tuple(hb_land + Vector((0, 0, 1.35))), 26),
+        (F1, tuple(cC + Vector((0, 0, 0.08))), tuple(hb_land + Vector((0, 0, 1.35))), 23),
     ], shake=0.01, seed=98044, ease="AUTO")
     print(f"S9_080 воронка в траве {tuple(round(v, 2) for v in gp)}; 1DEX1 проваливается "
           f"в кадр {t_in}; Херобрин сел в {tuple(round(v, 2) for v in hb_land)}")
