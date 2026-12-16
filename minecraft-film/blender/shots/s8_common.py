@@ -269,3 +269,24 @@ def toss(a, f0, f1, p0, p1, *, height=1.5, spin=360.0):
         a.key(path, 0, f1 + 1, 0.0, "CONSTANT", "cog")
     a._free.append((f0 + 1, f1 - 1))
     a._loc = tuple(p1)
+
+
+def young_spot(L):
+    """Где стоит выросший дракон на уступе (как в s8_030): → (DO, D_TURN, dat),
+    dat(ahead, right, z) — точка в его осях (z от пола уступа)."""
+    d_turn = L.turn + 8.0
+    fx, fy = math.sin(math.radians(d_turn)), -math.cos(math.radians(d_turn))
+    rx, ry = fy, -fx
+    DO = (L.egg[0] - fx * 3.4, L.egg[1] - fy * 3.4)
+
+    def dat(ahead, right, z=0.0):
+        return (DO[0] + fx * ahead + rx * right, DO[1] + fy * ahead + ry * right, L.FL + z)
+    return DO, d_turn, dat
+
+
+# конец s8_030: дракон стоит, смотрит на замок
+YOUNG_END = dict(neck_base=-33, neck=-5, head=(18, 2), wings="fold_lie", legs="crouch",
+                 tail_curl=60, tail_lift=-4)
+RIDE = {"leg_up.R": (70, 0, 0), "leg_lo.R": (20, 0, 0), "chest": (14, 0, 0), "head": (-6, 0, 0),
+        "arm_up.R": (-34, 0, 8), "arm_lo.R": (-20, 0, 0),
+        "arm_up.L": (-34, 0, -8), "arm_lo.L": (-20, 0, 0)}
