@@ -122,6 +122,8 @@ def build():
     a.place(T_KICK - 6, tuple(p_kick0), turn=t_d)
     a.pose(T_KICK - 6, STANCE, easing="EASE_IN_OUT")
     a.pose(T_KICK - 3, CHAMBER, easing="EASE_OUT")
+    a.place(T_KICK - 4, tuple(p_kick0), turn=t_d)       # ключи подшага (см. d_kick)
+    a.place(T_KICK, tuple(p_kick0), turn=t_d)
     a.pose(T_KICK, KICK, easing="EASE_IN")
     a.pose(T_KICK + 3, KICK, easing="EASE_OUT")
     a.pose(T_KICK + 7, CHAMBER, easing="EASE_IN_OUT")
@@ -199,11 +201,17 @@ def build():
     foot = toe()
     dk = Vector(((C - foot).x, (C - foot).y, 0.0))
 
+    back = Vector((k.x, k.y, 0.0)) * 0.3       # подходит на 30 см дальше и подшагивает с ударом
+
     def d_kick(f):
         if f <= T_GO:
             return Vector()
         if f <= T_KICK - 6:
-            return dk * P.smooth((f - T_GO) / (T_KICK - 6 - T_GO))
+            return (dk - back) * P.smooth((f - T_GO) / (T_KICK - 6 - T_GO))
+        if f <= T_KICK - 4:
+            return dk - back
+        if f <= T_KICK:
+            return dk - back * (1.0 - P.smooth((f - (T_KICK - 4)) / 4.0))
         if f < T_RUN:
             return dk
         return Vector()                        # разбег — от новой точки (ключи с T_RUN)
