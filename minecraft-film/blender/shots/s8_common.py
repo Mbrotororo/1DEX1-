@@ -138,6 +138,75 @@ def egg_cup(name, *, scale=0.62, seed=0, collection=None):
     return ob
 
 
-def baby(name="BabyDragon", *, loc=(0, 0, 0), turn=0.0, scale=0.055, eye_glow=0.0):
+def baby(name="BabyDragon", *, loc=(0, 0, 0), turn=0.0, scale=0.055, eye_glow=0.0,
+         head=1.5, taper=0.9):
+    """Дракончик: пропорции малыша — шея короче и тоньше к голове (taper на
+    звено), голова крупнее (head). Масштаб костей наследуется по цепочке."""
     d = dragon.build(name, location=loc, facing=turn, scale=scale, eye_glow=eye_glow)
+    pb = d.rig.pose.bones
+    cum = 1.0
+    for i in range(1, NN):
+        pb[f"neck{i}"].scale = (taper,) * 3
+        cum *= taper
+    pb["head"].scale = (head / cum,) * 3
     return d
+
+
+# ------------------------------------------------------------------ уступ (сцена 8)
+class Ledge:
+    """Где кто на скале в начале сцены 8 (s8_010–s8_030): 1DEX1 на коленях,
+    перед ним скорлупа с дракончиком, Хранительница позади-слева."""
+
+    def __init__(self):
+        from shots.s7_080 import DEX, TO_CASTLE
+        from shots import s7_out as SO
+        self.turn = TO_CASTLE
+        self.fx = math.sin(math.radians(TO_CASTLE))
+        self.fy = -math.cos(math.radians(TO_CASTLE))
+        self.rx, self.ry = self.fy, -self.fx          # вправо от него
+        self.FL = SO.FLOOR
+        self.pos = (DEX[0] + self.fx * 0.2, DEX[1] + self.fy * 0.2)
+        self.egg = self.at(0.8, 0.0)
+        self.keeper = self.at(-0.75, -0.85)
+
+    def at(self, ahead, right, base=None):
+        b = base or self.pos
+        return (b[0] + self.fx * ahead + self.rx * right, b[1] + self.fy * ahead + self.ry * right)
+
+    def heading(self, p, q):
+        return math.degrees(math.atan2(q[0] - p[0], -(q[1] - p[1])))
+
+
+BABY_SCALE = 0.09
+BABY_Z = 0.19
+BABY_PITCH = -28.0
+BABY_ST = dict(wings="fold", legs="sit", tail_curl=330, tail_lift=30)
+BABY_UP = dict(BABY_ST, neck_base=-50, neck=10)
+
+
+def baby_pose(**kw):
+    return dstate(**{**BABY_UP, **kw})
+
+
+def cup_and_baby(L, frame=1, *, egg_scale=0.62, light=60.0, seed=8013):
+    """Скорлупа на камне перед 1DEX1 и дракончик в ней (сидит, смотрит на него).
+    → (cup, baby, light)."""
+    from mcfilm import look, props3d
+    cup = egg_cup("EggCup", scale=egg_scale, seed=seed)
+    cup.location = (L.egg[0], L.egg[1], L.FL)
+    cup.rotation_euler = (0.0, 0.0, math.radians(L.turn))
+    cup.active_material = props3d._egg_material()
+    li = look.point("EggLight", (L.egg[0], L.egg[1], L.FL + 0.55), color=(0.62, 0.22, 1.0),
+                    power=light, radius=0.15)
+    b = baby(scale=BABY_SCALE, turn=L.turn + 180.0,
+             loc=(L.egg[0] - L.fx * 0.03, L.egg[1] - L.fy * 0.03, L.FL + BABY_Z))
+    b.rig.rotation_mode = "XYZ"
+    b.rig.rotation_euler = (math.radians(BABY_PITCH), 0.0, math.radians(L.turn + 180.0))
+    eyes(b, frame, 7.0)
+    return cup, b, li
+
+
+def baby_turn(b, frame, turn, *, pitch=BABY_PITCH):
+    """Ключ курса дракончика (поворачивается в скорлупе)."""
+    b.rig.rotation_euler = (math.radians(pitch), 0.0, math.radians(turn))
+    b.rig.keyframe_insert("rotation_euler", frame=frame)

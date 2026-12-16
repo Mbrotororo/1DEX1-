@@ -4,10 +4,11 @@ A (1–58): 1DEX1 на коленях у края, яйцо перед ним н
    Оно дрожит, светится из трещин — и лопается: верх скорлупы разлетается
    осколками, вспышка. Из скорлупы, ещё с закрытыми глазами, поднимается
    маленькая чёрная голова.
-B (59–176): сбоку, крупно: дракончик открывает фиолетовые глаза, моргает,
+B (59–122): через его плечо: дракончик открывает фиолетовые глаза, моргает,
    оглядывается — и смотрит на 1DEX1. Тот склоняется ближе... Дракончик
-   дважды втягивает воздух и ЧИХАЕТ фиолетовыми искрами прямо ему в лицо.
-   1DEX1 зажмуривается — и смеётся, плечи трясутся.
+   дважды втягивает воздух...
+D (123–176): спереди: ЧИХ фиолетовыми искрами прямо ему в лицо. 1DEX1
+   зажмуривается — и смеётся, плечи трясутся.
 C (177–240): спереди: 1DEX1 протягивает руку — дракончик трётся о неё головой.
 """
 
@@ -19,10 +20,10 @@ from shots import s6_common as S6
 from shots import s7_common as S7
 from shots import s7_out as SO
 from shots import s8_common as S8
-from shots.s7_080 import DEX, K1, TO_CASTLE, keeper_on_ledge
+from shots.s7_080 import DEX, TO_CASTLE, keeper_on_ledge
 
 F0, F1 = 1, 240
-CUT_B, CUT_C = 59, 177
+CUT_B, CUT_D, CUT_C = 59, 123, 177
 FL = SO.FLOOR
 T_BREAK = 34
 T_RISE = 38
@@ -32,22 +33,24 @@ T_SNEEZE = 127
 T_HAND = 176
 T_NUZZLE = 192
 
-EGG_AHEAD = 0.62                     # яйцо перед ним на камне (м)
+EGG_AHEAD = 0.80                     # яйцо перед ним на камне (м)
 BABY_SCALE = 0.09
 BABY_Z = 0.19                        # корень дракончика над камнем
 BABY_PITCH = -28.0                   # сидит, грудью вверх
+# на обоих коленях (к позе "kneel" — правое колено тоже вниз)
+KNEES = {"leg_up.R": (70, 0, 0), "leg_lo.R": (20, 0, 0)}
 # ладони по бокам яйца
 GUARD = {"arm_up.R": (-34, 0, 18), "arm_lo.R": (-26, 0, 0),
          "arm_up.L": (-34, 0, -18), "arm_lo.L": (-26, 0, 0)}
 # правая рука вперёд к дракончику, ладонь вверх
-OFFER = {"arm_up.R": (-48, 0, 8), "arm_lo.R": (-18, -60, 0)}
+OFFER = {"arm_up.R": (-12, 0, 10), "arm_lo.R": (0, 0, 0)}
 
 
 def build():
     O = SO.outside(F0, F1)
     sc = O["scene"]
-    cams = {n: look.camera(f"Cam{n}", lens=35, loc=(0, 0, 0)) for n in "ABC"}
-    cuts = [(F0, cams["A"]), (CUT_B, cams["B"]), (CUT_C, cams["C"])]
+    cams = {n: look.camera(f"Cam{n}", lens=35, loc=(0, 0, 0)) for n in "ABCD"}
+    cuts = [(F0, cams["A"]), (CUT_B, cams["B"]), (CUT_D, cams["D"]), (CUT_C, cams["C"])]
     for f, cam in cuts:
         mk = sc.timeline_markers.new(f"cut_{f}", frame=f)
         mk.camera = cam
@@ -62,6 +65,7 @@ def build():
 
     # ================= 1DEX1: на коленях над яйцом =================
     a = S5.dex(axe_in_hand=False, frame=F0, loc=(POS[0], POS[1], FL), turn=TO_CASTLE)
+    GUARD.update(KNEES)
     base = {**GUARD, "chest": (16, 0, 0), "head": (22, 0, 0)}
     a.pose(F0, "kneel", extra=base)
     a.face(F0, brows="up", mouth=0.0, lids=0.1)
@@ -97,7 +101,7 @@ def build():
         k += 1
     a.face(T_HAND - 12, brows="up", mouth=0.4, lids=0.7)
     # протягивает руку
-    soft = {**base, **OFFER, "chest": (24, 0, 0), "head": (24, -4, 0)}
+    soft = {**base, **OFFER, "chest": (30, 0, 0), "head": (20, -4, 0)}
     a.pose(T_HAND + 6, "kneel", extra=soft, easing="EASE_IN_OUT")
     a.face(T_HAND + 4, brows="up", mouth=0.3, lids=0.2)
     a.blink(T_NUZZLE + 22)
@@ -170,7 +174,7 @@ def build():
         b.rig.keyframe_insert("location", frame=fr)
         b.rig.keyframe_insert("rotation_euler", frame=fr)
     ST = dict(wings="fold", legs="sit", tail_curl=330, tail_lift=30)
-    up = dict(ST, neck_base=-40, neck=-20)
+    up = dict(ST, neck_base=-50, neck=10)
 
     def P(**kw):
         return S8.dstate(**{**up, **kw})
@@ -241,16 +245,18 @@ def build():
                     camera=view, seed=8019, radius=0.14)
 
     # ================= Хранительница смотрит =================
-    kp = keeper_on_ledge(F0, K1, TO_CASTLE)
+    KP = (POS[0] - fx * 0.75 - rx * 0.85, POS[1] - fy * 0.75 - ry * 0.85)
+    k_turn = math.degrees(math.atan2(EG[0] - KP[0], -(EG[1] - KP[1])))
+    kp = keeper_on_ledge(F0, KP, k_turn)
     Sx = S6.STAFF_ACROSS
-    kp.pose(F0, "idle", extra={**Sx, "chest": (10, 0, 0), "head": (26, 30, 0)})
+    kp.pose(F0, "idle", extra={**Sx, "chest": (10, 0, 0), "head": (24, 0, 0)})
     kp.face(T_BREAK + 1, brows="up", mouth=0.2, lids=0.0)
-    kp.pose(T_BREAK + 8, "idle", extra={**Sx, "chest": (2, 0, 0), "head": (16, 28, 0)},
+    kp.pose(T_BREAK + 8, "idle", extra={**Sx, "chest": (2, 0, 0), "head": (14, 0, 0)},
             easing="EASE_OUT")
-    kp.pose(T_EYES + 30, "idle", extra={**Sx, "chest": (10, 6, 0), "head": (26, 32, 0)},
+    kp.pose(T_EYES + 30, "idle", extra={**Sx, "chest": (10, 0, 0), "head": (24, 4, 0)},
             easing="EASE_IN_OUT")
     kp.face(T_SNEEZE + 12, brows="up", mouth=0.3, lids=0.2)
-    kp.pose(F1, "idle", extra={**Sx, "chest": (10, 6, 0), "head": (24, 30, 6)},
+    kp.pose(F1, "idle", extra={**Sx, "chest": (10, 0, 0), "head": (22, 2, 6)},
             easing="EASE_IN_OUT")
     kp.life(F0, F1, seed=8021, amount=0.15, gaze=False)
     kp.finish()
@@ -265,14 +271,20 @@ def build():
         (CUT_B - 1, (E[0] + fx * 2.0 + lx * 0.8, E[1] + fy * 2.0 + ly * 0.8, FL + 0.6),
          (mid[0], mid[1], FL + 0.7), 32),
     ], shake=0.005, seed=8022)
-    # сбоку-спереди: дракончик и его лицо в одном кадре
-    m2 = (mid[0] + fx * 0.1, mid[1] + fy * 0.1)
+    # B: через его правое плечо — мордочка дракончика в скорлупе
     look.camera_move(cams["B"], [
-        (CUT_B, (m2[0] + lx * 1.9 + fx * 0.9, m2[1] + ly * 1.9 + fy * 0.9, FL + 0.7),
-         (m2[0], m2[1], FL + 0.72), 35),
-        (CUT_C - 1, (m2[0] + lx * 1.7 + fx * 0.8, m2[1] + ly * 1.7 + fy * 0.8, FL + 0.7),
-         (m2[0], m2[1], FL + 0.74), 37),
+        (CUT_B, (POS[0] - fx * 0.55 + rx * 1.25, POS[1] - fy * 0.55 + ry * 1.25, FL + 1.7),
+         (E[0], E[1], FL + 0.48), 40),
+        (CUT_D - 1, (POS[0] - fx * 0.45 + rx * 1.15, POS[1] - fy * 0.45 + ry * 1.15, FL + 1.65),
+         (E[0], E[1], FL + 0.5), 46),
     ], shake=0.004, seed=8023)
+    # D: спереди-слева у скорлупы — чих летит ему в лицо, он смеётся
+    look.camera_move(cams["D"], [
+        (CUT_D, (E[0] + fx * 0.75 + lx * 0.85, E[1] + fy * 0.75 + ly * 0.85, FL + 0.7),
+         (POS[0] + fx * 0.3, POS[1] + fy * 0.3, FL + 0.85), 32),
+        (CUT_C - 1, (E[0] + fx * 0.85 + lx * 0.9, E[1] + fy * 0.85 + ly * 0.9, FL + 0.72),
+         (POS[0] + fx * 0.3, POS[1] + fy * 0.3, FL + 0.88), 32),
+    ], shake=0.005, seed=8025)
     look.camera_move(cams["C"], [
         (CUT_C, (E[0] + fx * 1.75 + lx * 0.25, E[1] + fy * 1.75 + ly * 0.25, FL + 0.62),
          (E[0] - fx * 0.2, E[1] - fy * 0.2, FL + 0.72), 35),

@@ -166,7 +166,22 @@ def ground(x, y):
     return float(world.ground(math.floor(x), math.floor(y)) + 1)
 
 
+def _light_stage(F0, F1):
+    """Быстрая проверка поз (MCF_LIGHT=1): без мира — плоский пол на уровне скалы."""
+    import bpy
+    sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new("LightWorld")
+    bpy.ops.mesh.primitive_plane_add(size=80.0, location=(AXIS_X, 120.0, FLOOR))
+    sun = look.sun("blood", elev=KEY_EL, azim=MOON_AZ, power=1.3)
+    tr = minecart.Track([(AXIS_X, TUN_END - 0.5, FLOOR), (AXIS_X, float(EDGE_Y), FLOOR)])
+    return dict(Z=92, world=None, moon=None, sun=sun, scene=sc, track=tr)
+
+
 def outside(F0, F1, *, exposure=1.7, fog=0.001, moon_power=1.3):
+    import os
+    if os.environ.get("MCF_LIGHT"):
+        return _light_stage(F0, F1)
     world.HMOD = hmod
     world.NO_TREES = [(28, 118, 54, 175), on_path]
     O = S5.siege(F0, F1, moon_el=MOON_EL, moon_az=MOON_AZ, extra=_extra, fog=fog,
@@ -273,6 +288,8 @@ def castle_fires(O, F0, F1, *, view=None, seed=7070, big=True, columns=True):
     """Огонь на крышах (уже горит к F0) + тёплый свет + столбы дыма."""
     from mcfilm import arrows
     w, Z = O["world"], O["Z"]
+    if w is None:                         # быстрая проверка без мира
+        return []
     cells, tops = [], []
     for i, (cx, cy) in enumerate(FIRES):
         best = None
