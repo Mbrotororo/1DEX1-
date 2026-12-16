@@ -556,12 +556,14 @@ def path(keys):
     return at
 
 
-def free_carry(free, held, frames, keyspans, rest_m, *, blend=6):
+def free_carry(free, held, frames, keyspans, rest_m, *, blend=6, keep_rot=False):
     """Предмет, который берут откуда-то и кладут обратно (меч со стойки).
     free — свободный объект (без родителя), held — такой же в кулаке
     (items.hold; сам спрятан, служит «где он в руке»). keyspans — [(взял,
     положил)]: вне них free стоит в rest_m, внутри — в кулаке; на краях за
-    blend кадров переезжает (рука уже там, где он лежит). Ключи — каждый кадр."""
+    blend кадров переезжает (рука уже там, где он лежит). keep_rot — предмет не
+    крутится вслед за кистью, а висит как висел (меч клинком вниз): никакого
+    размаха клинком на переходе. Ключи — каждый кадр."""
     from mathutils import Matrix
     sc = bpy.context.scene
     free.parent = None
@@ -579,7 +581,7 @@ def free_carry(free, held, frames, keyspans, rest_m, *, blend=6):
                 w = w * w * (3 - 2 * w)
         l1, q1, _ = held_m[f].decompose()
         loc = loc0.lerp(l1, w)
-        q = q0.slerp(q1, w)
+        q = q0 if keep_rot else q0.slerp(q1, w)
         free.matrix_world = Matrix.LocRotScale(loc, q, s0)
         free.keyframe_insert("location", frame=f)
         free.keyframe_insert("rotation_quaternion", frame=f)

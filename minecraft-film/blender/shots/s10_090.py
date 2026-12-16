@@ -11,8 +11,9 @@
 рука Командора и правая (с топором) у 1DEX1 — со стороны стойки.
 
 A (1–103): профиль с севера — оба и стойка.
-B (104–183): с северо-запада — лицо Командора, меч в протянутой руке.
-C (184–264): с северо-востока — лицо 1DEX1, ладонь Командора на его кулаке.
+B (104–183): с севера-северо-запада — Командор протягивает меч (руки в просвете
+   между ними: стойка с юга загородила бы их).
+C (184–264): с севера-северо-востока — лицо 1DEX1, ладонь на его кулаке.
 """
 
 import math
@@ -234,7 +235,7 @@ def build():
     def cl(p):
         return lambda f: S10.local_pt(c, p, f)
     c_rest = fight.hand_point(c, "L", 64)
-    above = G + Vector((0, 0.06, 0.16))
+    above = G + Vector((0, 0.08, 0.08))           # снять с крюка: чуть вверх и к себе
     offer = (0.26, -0.50, 1.24)
     hang_path = _mpath([
         (64, _const(c_rest)), (T_GRAB - 2, _const(G)), (T_GRAB + 6, _const(G)),
@@ -244,17 +245,18 @@ def build():
         (T_HANG + 18, cl((0.33, -0.1, 0.98))),
     ])
     c_miss = fight.reach(c, "L", list(range(64, T_HANG + 19)), hang_path)
-    S10.free_carry(sword, held, list(range(F0, F1 + 1)), [(T_GRAB, T_HANG + 4)], rest_m, blend=4)
-    sword["grip_skip"] = ["Commander_RIG:arm_lo.L"]
-    g_miss = 0.0
-    for fr in (T_GRAB, T_HANG + 4):
+    g_miss = 0.0                                   # до free_carry: потом held спрятан
+    for fr in (T_GRAB, T_HANG + 4):                # и не пересчитывается
         bpy.context.scene.frame_set(fr)
         g_miss = max(g_miss, (held.matrix_world.translation - G).length)
+    S10.free_carry(sword, held, list(range(F0, F1 + 1)), [(T_GRAB, T_HANG + 4)], rest_m, blend=4,
+                   keep_rot=True)
+    sword["grip_skip"] = ["Commander_RIG:arm_lo.L"]
 
     # 1DEX1 тянется к мечу — и останавливается: Командор смотрит на топор
     def toward(f):
         bpy.context.scene.frame_set(f)
-        hilt = held.matrix_world.translation.copy()
+        hilt = sword.matrix_world.translation.copy()
         return hilt + (Vector((*D, hilt.z)) - hilt).normalized() * 0.3 + Vector((0, 0, -0.04))
     r0 = T_OFFER + 2
     miss = max(miss, fight.reach(d, "L", list(range(r0, T_SEE + 21)), _mpath([
@@ -285,12 +287,12 @@ def build():
         (CUT_B - 1, (10.75, -23.6, Z + 1.75), tuple(mid + Vector((0.1, -0.1, 1.15))), 34),
     ], ease="EASE_IN_OUT", shake=0.004, seed=10093)
     look.camera_move(cams["B"], [
-        (CUT_B, (9.25, -25.55, Z + 1.65), (10.95, -27.2, Z + 1.35), 40),
-        (CUT_C - 1, (9.4, -25.75, Z + 1.6), (11.0, -27.2, Z + 1.35), 44),
+        (CUT_B, (10.15, -24.6, Z + 1.95), (10.85, -27.25, Z + 1.2), 34),
+        (CUT_C - 1, (10.2, -24.75, Z + 1.92), (10.85, -27.25, Z + 1.2), 37),
     ], ease="EASE_IN_OUT", shake=0.004, seed=10094)
     look.camera_move(cams["C"], [
-        (CUT_C, (11.65, -25.35, Z + 1.6), (10.45, -27.0, Z + 1.3), 38),
-        (F1, (11.55, -25.5, Z + 1.55), (10.5, -27.05, Z + 1.25), 42),
+        (CUT_C, (11.15, -24.7, Z + 1.95), (10.6, -27.2, Z + 1.15), 36),
+        (F1, (11.1, -24.85, Z + 1.92), (10.6, -27.2, Z + 1.12), 40),
     ], ease="EASE_IN_OUT", shake=0.004, seed=10095)
     print(f"S10_090 промах кистей 1DEX1 {miss:.3f} м, Командора {c_miss:.3f} м, "
           f"рукоять на крюке {g_miss:.3f} м")
