@@ -85,8 +85,8 @@ def build():
     LOOM = fight._add(HB_LOW, {"head": (38, -4, 0), "chest": (10, 0, 0),
                                "arm_up.R": (-20, 0, -26)})
     RAISE0 = fight._add(HB_LOW, {"head": (30, 0, 0), "chest": (-4, 0, 0),
-                                 "arm_up.R": (-110, 0, -16), "arm_lo.R": (-40, 0, 0),
-                                 "arm_up.L": (-30, 0, 10)})
+                                 "arm_up.R": (-120, 0, -40), "arm_lo.R": (-30, 0, 0),
+                                 "arm_up.L": (-30, 0, 10)})          # меч — за правым плечом
     hb.pose(F0, fight._add(LOOM, {"head": (36, 2, 0), "arm_up.R": (-26, 0, -24)}))
     hb.pose(T_RAISE, fight._add(LOOM, {"head": (34, 0, 0)}), easing="EASE_IN_OUT")
     hb.pose(F1, RAISE0, easing="EASE_IN")
@@ -165,12 +165,13 @@ def build():
     to_body = (Vector((lie.x, lie.y, 0.0)) + tdir.xy.to_3d() * 1.1 - Vector((G.x, G.y, 0.0)))
     to_body = to_body.normalized()
     side = Vector((-to_body.y, to_body.x, 0.0))
-    cA0 = S9.ground(G - to_body * 0.62 + side * 0.18) + Vector((0, 0, 0.14))
-    cA1 = S9.ground(G - to_body * 0.5 + side * 0.14) + Vector((0, 0, 0.16))
+    # (не вплотную: топор, кисть и рука до плеча — в кадре, лицо — за ними)
+    cA0 = S9.ground(G - to_body * 1.05 + side * 0.4) + Vector((0, 0, 0.42))
+    cA1 = S9.ground(G - to_body * 0.9 + side * 0.32) + Vector((0, 0, 0.4))
     look.camera_move(cams["A"], [
-        (F0, tuple(cA0), tuple(G + to_body * 0.25 + Vector((0, 0, 0.08))), 40),
-        (T_GRIP, tuple(cA0.lerp(cA1, 0.6)), tuple(G + to_body * 0.08 + Vector((0, 0, 0.08))), 44),
-        (CUT_B - 1, tuple(cA1), tuple(G + Vector((0, 0, 0.1))), 46),
+        (F0, tuple(cA0), tuple(G + to_body * 0.45 + Vector((0, 0, 0.12))), 32),
+        (T_GRIP, tuple(cA0.lerp(cA1, 0.6)), tuple(G + to_body * 0.3 + Vector((0, 0, 0.1))), 35),
+        (CUT_B - 1, tuple(cA1), tuple(G + to_body * 0.25 + Vector((0, 0, 0.12))), 36),
     ], shake=0.003, seed=130040, ease="AUTO")
     cd = cams["A"].data
     cd.dof.use_dof = True

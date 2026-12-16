@@ -116,11 +116,12 @@ def build():
     # B: у травы, за топором: рукоять в расфокусе, лицо в фокусе
     p_axe = axe.matrix_world.translation.copy()
     to_face = (face_c - p_axe).xy.to_3d().normalized()
-    cB = S9.ground(p_axe - to_face * 0.35) + Vector((0, 0, 0.2))
+    # (выше руки, что лежит между топором и лицом: взгляд идёт поверх плеча)
+    cB = S9.ground(p_axe - to_face * 0.45) + Vector((0, 0, 0.58))
     look.camera_move(cams["B"], [
-        (CUT_B, tuple(cB), tuple(face_c + Vector((0, 0, -0.04))), 55),
+        (CUT_B, tuple(cB), tuple(face_c + Vector((0, 0, -0.02))), 50),
         (F1, tuple(cB + to_face * 0.1 + Vector((0, 0, 0.01))),
-         tuple(face_c + Vector((0, 0, -0.04))), 60),
+         tuple(face_c + Vector((0, 0, -0.02))), 55),
     ], shake=0.003, seed=120041, ease="AUTO")
     for nm, c_p in (("A", cA0), ("B", cB)):
         cd = cams[nm].data

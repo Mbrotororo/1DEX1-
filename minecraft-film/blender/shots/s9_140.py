@@ -199,10 +199,10 @@ def build():
                                               "arm_lo.R": (-20, 0, 0), "chest": (6, 0, 0),
                                               "head": (-4, 0, 0)})
     RAISE0 = fight._add(HB_LOW, {"head": (30, 0, 0), "chest": (-4, 0, 0),
-                                 "arm_up.R": (-110, 0, -16), "arm_lo.R": (-40, 0, 0),
-                                 "arm_up.L": (-30, 0, 10)})
+                                 "arm_up.R": (-120, 0, -40), "arm_lo.R": (-30, 0, 0),
+                                 "arm_up.L": (-30, 0, 10)})          # меч — за правым плечом
     RAISE = fight._add(HB_LOW, {"head": (26, 0, 0), "chest": (-12, 0, 0),
-                                "arm_up.R": (-172, 0, -8), "arm_lo.R": (-30, 0, 0),
+                                "arm_up.R": (-160, 0, -32), "arm_lo.R": (-26, 0, 0),
                                 "arm_up.L": (-40, 0, 20), "arm_lo.L": (-20, 0, 0)})
     hb.pose(F0, RAISE0)
     hb.pose(T_TOP, RAISE, easing="EASE_OUT")

@@ -27,6 +27,17 @@ T_TO_AXE = 128               # косит на топор
 WIDE = S9.WIDE
 
 
+def head_cam(a, f, out=0.42, up=-0.04):
+    """Точка «его глазами»: перед лицом, снаружи головы (лицо — локальная +Z кости head)."""
+    import bpy
+    bpy.context.scene.frame_set(f)
+    hm = a.rig.matrix_world @ a.rig.pose.bones["head"].matrix
+    centre = hm @ Vector((0.0, 0.235, 0.0))
+    facen = (hm.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
+    top = (hm.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
+    return centre + facen * out + top * up
+
+
 def build():
     env, cams, view = S9.setup(F0, F1, "ABC", [F0, CUT_B, CUT_C], seed=110000, crater=True,
                                thunder=(T_GLINT,), rain=0.6)
@@ -126,11 +137,12 @@ def build():
     # ================= камеры =================
     # A: у травы за головой 1DEX1: его лицо в профиль на переднем плане, кратер и
     # Херобрин — за ним
-    cA = S9.ground(head_p + tdir * 0.7 - right * 0.55) + Vector((0, 0, 0.28))
+    # (голова — передний план, но не полкадра: камера в 1,3 м за макушкой)
+    cA = S9.ground(head_p + tdir * 1.25 - right * 0.8) + Vector((0, 0, 0.42))
     look.camera_move(cams["A"], [
-        (F0, tuple(cA), tuple(rim + Vector((0, 0, 0.6))), 30),
+        (F0, tuple(cA), tuple(rim + Vector((0, 0, 0.6))), 34),
         (CUT_B - 1, tuple(cA + right * 0.05), tuple(rim.lerp(p_stand, 0.2) + Vector((0, 0, 0.6))),
-         32),
+         36),
     ], shake=0.006, seed=110040, ease="AUTO")
     # B: низко, сбоку от его пути — ведёт его
     keysB = []
@@ -141,10 +153,14 @@ def build():
         keysB.append((f, tuple(c), tuple(p + Vector((0, 0, 1.0))), 26))
     look.camera_move(cams["B"], keysB, shake=0.01, seed=110041, ease="AUTO")
     # C: его глазами — снизу, от головы вдоль тела к ногам
-    cC = S9.ground(head_p - tdir * 0.25 + right * 0.15) + Vector((0, 0, 0.32))
-    look.camera_move(cams["C"], [
-        (CUT_C, tuple(cC), tuple(Vector(S9.root(hb, CUT_C)) + Vector((0, 0, 1.1))), 24),
-        (F1, tuple(cC + Vector((0, 0, 0.02))), tuple(p_stand + Vector((0, 0, 1.45))), 24),
-    ], shake=0.006, seed=110042, ease="AUTO")
+    # камера — над лицом (не внутри головы!): идёт за головой, когда он её
+    # приподнимает
+    keysC = []
+    for f in list(range(CUT_C, F1, 8)) + [F1]:
+        c = head_cam(a, f)
+        t = Vector(S9.root(hb, f)) + Vector((0, 0, 1.1)) if f < f_arr + 4 else \
+            p_stand + Vector((0, 0, 1.45))
+        keysC.append((f, tuple(c), tuple(t), 24))
+    look.camera_move(cams["C"], keysC, shake=0.006, seed=110042, ease="AUTO")
     _ = env, sfx
     return dict(frames=(F0, F1))
