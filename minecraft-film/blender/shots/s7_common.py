@@ -43,6 +43,7 @@ TURN_R = 7.0
 EXIT_X = 60.5
 ROUTE = [(0.5, -7.5, 0.0), (0.5, TURN_Y, 0.0), (EXIT_X, TURN_Y, 0.0)]
 GRAVEL = (150, 176)            # потолок из гравия, свободные столбы
+CHOP_Y = 174                   # балку этого ряда 1DEX1 подрубает (s7_040)
 DARK = (196, 238)              # без фонарей
 SUPPORT_EVERY = 6.0
 POWERED = (-8, 8)              # «золотые» рельсы станции (y)
@@ -228,18 +229,32 @@ def build_blocks(*, seed=7, gravel_drop=False):
             k += 1
         s += SUPPORT_EVERY
     # гравий: потолок и над ним ещё два слоя; под ним — свободные столбы слева
+    # gravel_drop: гравий над тоннелем (x −2…2) в рядах без балок и над
+    # подрубленной балкой CHOP_Y — не в мире, а в info["gravel"] (его роняет шот);
+    # сама балка CHOP_Y — в info["beam"]
+    info["beam"] = []
     for y in range(GRAVEL[0], GRAVEL[1] + 1):
+        beam_row = y % 4 == 2
+        drop_row = gravel_drop and (not beam_row or y == CHOP_Y)
         for x in range(-3, 4):
             for z in (TOP, TOP + 1, TOP + 2):
-                w.set((x, y, z), "gravel")
-                if gravel_drop and z == TOP and -2 <= x <= 2:
+                if drop_row and -2 <= x <= 2:
                     info["gravel"].append((x, y, z))
-        if y % 4 == 2:
+                else:
+                    w.set((x, y, z), "gravel")
+            w.set((x, y, TOP + 3), "stone")             # над гравием — камень
+        if beam_row:
             for z in range(0, TOP - 1):
                 w.set((-2, y, z), "oak_fence")
             info["posts"].append((-2, y))
+            if y != CHOP_Y and (y - GRAVEL[0]) % 8 == 4:
+                w.set((2, y, TOP - 2), "lantern", "hang")       # фонарь под балкой
+                info["lanterns"].append((2, y, TOP - 2))
             for x in range(-2, 3):
-                w.set((x, y, TOP - 1), "oak_planks")
+                if gravel_drop and y == CHOP_Y:
+                    info["beam"].append((x, y, TOP - 1))
+                else:
+                    w.set((x, y, TOP - 1), "oak_planks")
     # паутина в тёмной части (в верхних углах)
     for y in range(DARK[0], int(TURN_Y) - 3):
         if rng.random() < 0.18:
@@ -360,7 +375,7 @@ EGG_AT_LEFT = (0.27, -0.13, 0.60)
 EGG_ARM = (0.0, -0.40, 0.80)
 
 
-def held_egg(a, frame=1, *, loc=EGG_ARM, light=True, power=40.0):
+def held_egg(a, frame=1, *, loc=EGG_ARM, light=True, power=12.0):
     """Яйцо у груди a (кость chest) с фиолетовым светом над ним. → (egg, light)."""
     sc = bpy.context.scene
     sc.frame_set(frame)
@@ -450,3 +465,134 @@ def surface_turn(fr, f_at, *, deg=-90.0, dur=4):
     for f, a in ((f_at - dur // 2, 0.0), (f_at + dur - dur // 2, math.radians(deg))):
         fr.rotation_euler = (0.0, a, 0.0)
         fr.keyframe_insert("rotation_euler", index=1, frame=f)
+
+
+EGG_IN_CART = (-0.24, 0.3)        # яйцо на дне вагонетки (оси вагонетки x, y)
+EGG_LOW = (0.30, -0.30, 0.30)     # у бедра низко (кладёт / берёт)
+
+
+def egg_put_down(a, egg, light, cart, frame, *, where=EGG_IN_CART, dur=4):
+    """Кладёт яйцо на дно вагонетки: в кадр frame яйцо из рук (кость) прячется,
+    вместо него — яйцо в осях вагонетки, оно опускается на дно за dur кадров.
+    → (egg2, light2)."""
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    bpy.context.view_layer.update()
+    w = egg.matrix_world.copy()
+    egg2 = props3d.dragon_egg(f"{egg.name}_cart", (0, 0, 0), scale=S6.EGG_SCALE)
+    egg2.parent = cart
+    egg2.matrix_parent_inverse.identity()
+    loc_c = cart.matrix_world.inverted() @ w.translation
+    egg2.location = loc_c
+    egg2.rotation_euler = (0.0, 0.0, 0.0)
+    egg2.keyframe_insert("location", frame=frame)
+    egg2.location = (where[0], where[1], minecart.FLOOR_Z)
+    egg2.keyframe_insert("location", frame=frame + dur)
+    S5.key_visible(egg, frame, False)
+    S5.key_visible(egg2, frame, True)
+    li2 = None
+    if light is not None:
+        S5.key_visible(light, frame, False)
+        li2 = look.point(f"{light.name}_cart", (0, 0, 0), color=tuple(light.data.color),
+                         power=light.data.energy, radius=0.15)
+        li2.parent = egg2
+        li2.matrix_parent_inverse.identity()
+        li2.location = (0.0, 0.0, 1.5)
+        S5.key_visible(li2, frame, True)
+    sfx.at(frame + dur, "dig/stone1", obj=cart, vol=0.35, pitch=1.4)
+    return egg2, li2
+
+
+def egg_in_cart(cart, frame=1, *, where=EGG_IN_CART, power=12.0):
+    """Яйцо уже лежит в вагонетке (следующие шоты). → (egg, light)."""
+    egg = props3d.dragon_egg(f"Egg_cart_{cart.name}", (0, 0, 0), scale=S6.EGG_SCALE)
+    egg.parent = cart
+    egg.matrix_parent_inverse.identity()
+    egg.location = (where[0], where[1], minecart.FLOOR_Z)
+    li = look.point(f"EggLight_{cart.name}", (0, 0, 0), color=(0.62, 0.22, 1.0), power=power,
+                    radius=0.15)
+    li.parent = egg
+    li.matrix_parent_inverse.identity()
+    li.location = (0.0, 0.0, 1.5)
+    return egg, li
+
+
+def gravel_collapse(info, f_start, *, y_from=CHOP_Y, speed=11.0, g=16.0, seed=0,
+                    camera=None, frames=(1, 400), dust=True):
+    """Гравий над тоннелем падает рядами (как падающие блоки в игре): от
+    подрубленной балки y_from волна идёт в обе стороны со скоростью speed
+    (м/с); каждый ряд — столб из трёх слоёв, слой z ложится на z − TOP (горка
+    до z = 3). → {y: кадр, когда нижний слой ряда лёг на пол}."""
+    rnd = random.Random(seed)
+    rows = {}
+    for x, y, z in info["gravel"]:
+        rows.setdefault((y, z), []).append(x)
+    landed = {}
+    t_fall = math.sqrt(2 * TOP / g)                 # с высоты TOP до пола
+    n_fall = max(4, round(t_fall * 24))
+    for (y, z), xs in sorted(rows.items()):
+        f0 = f_start + round(abs(y_from - y) / speed * 24) + rnd.choice((0, 0, 1))
+        cells = [((x, 0, 0), "gravel", None) for x in sorted(xs)]
+        ob = S5.prop_world(f"Gravel_{y}_{z}", cells, (0.0, float(y), float(z)), frames=frames)
+        z_land = z - TOP
+        ob.keyframe_insert("location", index=2, frame=f0)
+        for k in range(1, n_fall + 1):
+            t = k / 24.0
+            ob.location.z = max(z_land, z - 0.5 * g * t * t)
+            ob.keyframe_insert("location", index=2, frame=f0 + k)
+        from mcfilm import tex
+        for fc in tex._fcurves(ob):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+        if z == TOP:
+            landed[y] = f0 + n_fall
+    for y, f in sorted(landed.items()):
+        if (y - y_from) % 2 == 0:
+            sfx.at(f, f"step/gravel{1 + (y % 4)}", pos=(0.5, y + 0.5, 0.5), vol=0.9,
+                   pitch=0.8 + 0.1 * (y % 3))
+        if y % 3 == 0:
+            sfx.at(f - 2, f"dig/gravel{1 + (y % 4)}", pos=(0.5, y + 0.5, 1.5), vol=0.7)
+        if dust and camera is not None:
+            particles.burst(f"GravelDust_{y}", (0.5, y + 0.5, 0.3), f, kind="smoke",
+                            count=5, speed=(0.4, 1.4), life=(26, 48), size=(0.7, 1.3),
+                            gravity=-0.25, camera=camera, seed=seed + y, radius=1.4)
+    return landed
+
+
+def beam_break(info, frame, *, seed=0, camera=None, push=(0.0, -2.0, -1.0)):
+    """Подрубленная балка: доски (полублоки) падают с кувырком, щепки."""
+    rnd = random.Random(seed)
+    obs = []
+    for i, (x, y, z) in enumerate(info.get("beam", [])):
+        ob = S5.prop_world(f"BeamPiece_{i}", [((0, 0, 0), "oak_planks", None)],
+                           (x + 0.5, y + 0.5, z + 0.5), frames=(frame - 400, frame + 400))
+        # кубик с центром в своём начале координат
+        for v in ob.data.vertices:
+            v.co.x -= 0.5
+            v.co.y -= 0.5
+            v.co.z -= 0.5
+        sc0 = 1.0
+        ob.keyframe_insert("location", frame=frame)
+        ob.keyframe_insert("rotation_euler", frame=frame)
+        vx = push[0] + rnd.uniform(-1.0, 1.0)
+        vy = push[1] + rnd.uniform(-0.8, 0.8)
+        vz = push[2] + rnd.uniform(-0.5, 0.8)
+        p0 = Vector((x + 0.5, y + 0.5, z + 0.5))
+        spin = Vector((rnd.uniform(-9, 9), rnd.uniform(-9, 9), rnd.uniform(-4, 4)))
+        n = 18
+        for k in range(1, n + 1):
+            t = k / 24.0
+            zz = max(0.5 * sc0, p0.z + vz * t - 0.5 * 16.0 * t * t)
+            ob.location = (p0.x + vx * t, p0.y + vy * t, zz)
+            ob.rotation_euler = tuple(spin * t if zz > 0.5 * sc0 else spin * (k - 1) / 24.0)
+            ob.keyframe_insert("location", frame=frame + k)
+            ob.keyframe_insert("rotation_euler", frame=frame + k)
+        obs.append(ob)
+    if camera is not None and obs:
+        y = info["beam"][0][1]
+        particles.burst("BeamChips", (0.5, y + 0.5, 3.4), frame, kind="chip", count=22,
+                        speed=(1.0, 3.5), life=(10, 22), size=(0.12, 0.06), gravity=-9.0,
+                        camera=camera, seed=seed + 1, radius=0.6)
+    sfx.at(frame, "dig/wood", pos=(0.5, CHOP_Y + 0.5, 3.4), vol=1.0, pitch=0.8)
+    sfx.at(frame + 1, "random/break", pos=(0.5, CHOP_Y + 0.5, 3.4), vol=0.8, pitch=0.7)
+    return obs
