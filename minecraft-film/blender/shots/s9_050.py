@@ -69,7 +69,8 @@ def build():
     a.place(F0, tuple(pd), turn=t_d)
     GUARD = fight._add(anim.POSES["guard"], WIDE)
     a.pose(F0, fight._add(GUARD, {"chest": (6, 0, 0)}))
-    PAR_R = fight._add(GUARD, {"arm_up.R": (-58, 0, -34), "arm_lo.R": (-74, 0, 0),
+    # топор вертикально справа-впереди (кулак у лица заводил лезвие в голову)
+    PAR_R = fight._add(GUARD, {"arm_up.R": (-62, 0, 20), "arm_lo.R": (2, 0, 0),
                                "chest": (6, 16, 0), "head": (-4, -8, 0), "drop": 0.3})
     PAR_HI = fight._add(GUARD, {"arm_up.R": (-150, 0, 34), "arm_lo.R": (-52, 0, 0),
                                 "arm_up.L": (-140, 0, -30), "arm_lo.L": (-60, 0, 0),
@@ -103,6 +104,13 @@ def build():
         back.append(p)
     a._loc = tuple(back[-1])
     a.pose(F_GRAB - 10, fight._add(GUARD, {"chest": (8, 0, 0)}), easing="EASE_IN_OUT")
+    # рывок за запястье: 1DEX1 дёргает на полшага к Херобрину — и он
+    # отшатывается назад, когда топор вырван
+    to_hb = (Vector(adv[-1]) - Vector(back[-1])).xy.to_3d().normalized()
+    a.place(F_GRAB + 1, tuple(back[-1]))
+    a.place(F_TAKE - 1, tuple(S9.ground(Vector(back[-1]) + to_hb * 0.12)))
+    a.place(F_TAKE + 10, tuple(back[-1]))
+    sfx.mark(a.rig, F_TAKE - 3, "step")
     a.rig["grip_pref_R"] = [float(F0), 0.0]
 
     # ---- вырвал топор: Херобрин левой рукой за запястье ----
@@ -111,10 +119,30 @@ def build():
     p_far = Vector(adv[-1])
     hb._loc = tuple(p_far)
     hb.place(F_GRAB - 9, tuple(p_far))
-    fight.disarm_poses(hb, a, F_GRAB, F_TAKE, side_a="L", side_b="R", base_a=HB_ST,
-                       base_b=GUARD, close=0.72)
+    # меч на время хвата — занесён над головой клинком назад (опущенный смотрел
+    # вперёд и входил в 1DEX1; занесённый — угроза, пока левая вырывает топор);
+    # вплотную головы сходились — шаг до 0,9 м (рука дотягивается до
+    # запястья выставленной вперёд руки с топором)
+    HB_ASIDE = fight._add(HB_ST, {"arm_up.R": (-118, 0, 12), "arm_lo.R": (56, 0, 0)})
+    fight.disarm_poses(hb, a, F_GRAB, F_TAKE, side_a="L", side_b="R", base_a=HB_ASIDE,
+                       base_b=fight._add(GUARD, {"chest": (-12, 0, 0), "head": (-6, 0, 0),
+                                                 "arm_up.L": (30, 0, 0),
+                                                 "arm_up.R": (35, 0, 0)}),
+                       close=0.9)
     p_grab = Vector(hb._loc)
-    fight.throw_poses(hb, F_THROW, side="L", base=HB_ST, up=10.0)
+    # «не глядя швыряет в сторону»: рука сбоку внизу — вбок и вверх (замах за
+    # плечо и от груди проносил топор сквозь голову, от бедра — сквозь таз)
+    hb.pose(F_THROW - 7, fight._add(HB_ASIDE, {"arm_up.L": (14, 0, 20), "arm_lo.L": (30, 0, 0),
+                                               "chest": (-2, -14, 0), "head": (0, 10, 0)}),
+            easing="EASE_OUT")
+    hb.pose(F_THROW - 3, fight._add(HB_ASIDE, {"arm_up.L": (24, 0, 40), "arm_lo.L": (40, 0, 0),
+                                               "chest": (-2, -3, 0), "head": (0, 8, 0)}),
+            easing="EASE_IN")
+    hb.pose(F_THROW, fight._add(HB_ASIDE, {"arm_up.L": (24, 0, 80), "arm_lo.L": (40, 0, 0),
+                                           "chest": (0, 7, 0), "head": (0, 6, 0)}),
+            easing="EASE_IN")
+    hb.pose(F_THROW + 8, HB_ASIDE, easing="EASE_IN_OUT")
+    sfx.at(F_THROW - 2, "entity/player/attack/sweep", obj=hb.rig, vol=0.5, pitch=0.9)
     hb.pose(F_THROW + 14, HB_ST, easing="EASE_IN_OUT")
     hb.place(F_THROW + 6, tuple(p_grab))
     hb.place(T_JUMP - 3, tuple(p_far))
@@ -200,12 +228,48 @@ def build():
 
     hb.finish()
     a.finish()
+    # тела не входят друг в друга (check_bodies): Херобрин в хвате — дальше
+    import bpy
+    from mcfilm import hitbox
+    from shots import s9_186 as P186
+    sc = bpy.context.scene
+    P186._BODIES["bl"] = hitbox.boxes(hitbox.bodies())
+    every = tuple(hb.rig.pose.bones.keys())
+
+    def worst(f0, f1):
+        o = 0.0
+        for f in range(f0, f1 + 1):
+            sc.frame_set(f)
+            o = max(o, P186.depth(hb, every, a))
+        return o
+
+    # вырвал — и сразу на шаг назад (замах наотмашь проносил руку с топором
+    # сквозь 1DEX1); до рывка не двигаем — иначе рука не достаёт запястья
+    away_d = (Vector(p_grab) - Vector(back[-1])).xy.to_3d().normalized()
+    away = 0.25
+    P186.shift_from(hb, away_d * away, F_TAKE, F_TAKE + 4, back=(F_THROW + 10, T_JUMP - 4))
+    for _ in range(8):
+        o = worst(F_TAKE + 1, F_THROW + 10)
+        if o <= 0.008:
+            break
+        P186.shift_from(hb, away_d * (o + 0.01), F_TAKE, F_TAKE + 4,
+                        back=(F_THROW + 10, T_JUMP - 4))
+        away += o + 0.01
+    o_grab = worst(F_GRAB - 8, F_TAKE)
+    print(f"S9_050 Херобрин после рывка — назад на {away:.3f} м (вход {o:.3f}), "
+          f"в хвате вход {o_grab:.3f}")
+    # кувырки назад — по траве, а не сквозь неё (на полуобороте голова внизу)
+    r_up = a.lift_contact(T_KICK + 10, f_r, snap=True)
+    # прыжок Херобрина: присед на толчке и приземлении — ноги на траве
+    hb.lift_contact(T_JUMP, T_KICK + 6, smooth=0)
+    print(f"S9_050 кувырки назад по траве: поправка до {r_up * 100:.1f} см")
 
     # ---- топор: из руки Херобрина в его левую, выброшен в сторону ----
     twin, flying = fight.disarm(hb, a, a.axe_hand, F_GRAB, F_TAKE, side_a="L", side_b="R",
                                 throw=(F_THROW, tuple(-SD * 1.0 - AX * 0.25 + Vector((0, 0, 0.35))),
-                                       6.5), seed=95013)
+                                       6.5), seed=95013, clear=0.30)
     if flying is not None:
+        flying["grip_skip"] = [f"{hb.rig.name}:arm_lo.L"]     # вылетает из его кулака
         sc = __import__("bpy").context.scene
         sc.frame_set(F1)
         r = flying.matrix_world.translation

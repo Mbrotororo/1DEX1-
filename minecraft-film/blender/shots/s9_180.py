@@ -217,6 +217,13 @@ def build():
 
     hb.finish()
     a.finish()
+    # кувырки по доскам: тело катится по ним, а не сквозь (на плечах таз
+    # выше — голова и плечи на досках)
+    up_h = max(hb.lift_contact(T_OUT, T_LAND - 1, smooth=0),
+               hb.lift_contact(T_LAND, T_KNEEL + 2, snap=True))
+    up_a = max(a.lift_contact(T_DX, T_TD - 1, smooth=0),
+               a.lift_contact(T_TD, T_UP + 2, snap=True))
+    print(f"S9_180 кувырки по доскам: Херобрин выше до {up_h:.2f} м, 1DEX1 до {up_a:.2f} м")
 
     # ================= воронки =================
     S5.portal("HbExitP", tuple(E + NORTH * -0.2), 180.0, T_OPEN, f_close=T_OUT + 12,

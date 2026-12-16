@@ -17,6 +17,7 @@ from mcfilm import anim, fight, look, particles, sfx
 from mcfilm import villains as V
 from shots import s5_common as S5
 from shots import s7_common as S7
+from shots import s9_186 as P186
 from shots import s9_common as S9
 
 F0, F1 = 1, 144
@@ -54,22 +55,28 @@ def build():
     a.place(T_SLASH - 2, turn=t_dx)
     a.place(T_CLASH, turn=t_back)
     a.swing(T_SLASH, "slash", base=GUARD, speed=1.2)
-    BIND = fight._add(GUARD, {"arm_up.R": (-78, 0, 6), "arm_lo.R": (-48, 0, 0),
+    # сцепка: правая вперёд на высоте плеча, топор продолжает руку (хват
+    # grip_pref_R ниже) и давит в вертикальный клинок Херобрина
+    BIND = fight._add(GUARD, {"arm_up.R": (-86, 0, 10), "arm_lo.R": (-22, 0, 0),
                               "arm_up.L": (-70, 0, -24), "arm_lo.L": (-50, 0, 0),
                               "chest": (16, -6, 0), "head": (-14, 0, 0),
                               "leg_up.L": (-26, 0, 0), "leg_lo.L": (20, 0, 0),
                               "leg_up.R": (24, 0, 0), "leg_lo.R": (10, 0, 0)})
     a.pose(T_CLASH + 2, BIND, easing="EASE_OUT")
+    # давят друг на друга: покачивание вокруг сцепки (_add прибавляет к BIND —
+    # раньше тут стояли целые углы, и корпус уходил вперёд на 34°, кисть с
+    # топором — к лицу)
     for k, f in enumerate(range(T_CLASH + 10, T_SPLIT - 4, 8)):
-        a.pose(f, fight._add(BIND, {"chest": (18 + 2 * (k % 2), -6, 0),
-                                    "arm_lo.R": (-44 - 4 * (k % 2), 0, 0)}), easing="EASE_IN_OUT")
+        a.pose(f, fight._add(BIND, {"chest": (2 * (k % 2), 0, 0),
+                                    "arm_lo.R": (4 - 4 * (k % 2), 0, 0)}), easing="EASE_IN_OUT")
     a.pose(T_SPLIT, fight._add(GUARD, {"chest": (-6, 0, 0), "head": (-6, 0, 0)}), easing="EASE_OUT")
     a.place(T_SPLIT - 1, tuple(p_r))
     p_end = S9.P40_DEX                        # отскок назад (от Херобрина, к −AXIS)
     a.place(T_SPLIT + 8, tuple(p_end))
     a.pose(F1, fight._add(GUARD, {"chest": (6, 0, 0)}), easing="EASE_IN_OUT")
     sfx.mark(a.rig, T_SPLIT + 4, "step")
-    a.rig["grip_pref_R"] = [float(F0), 0.0]
+    a.rig["grip_pref_R"] = [float(F0), 0.0, float(T_CLASH), 0.0, float(T_CLASH + 4), 95.0,
+                            float(T_SPLIT - 2), 95.0, float(T_SPLIT + 4), 0.0]
     a.face(f_r, brows="angry", mouth=0.3, lids=0.1)
     a.face(T_CLASH + 4, brows="angry", mouth=0.6, lids=0.4)
     a.face(T_SPLIT + 6, brows="angry", mouth=0.1, lids=0.1)
@@ -96,7 +103,7 @@ def build():
     hb.tilt(T_OUT, 62.0, 0.0)
     hb.tilt(T_HB_LAND - 6, 50.0, 0.0)
     hb.tilt(T_HB_LAND, 0.0, 0.0)
-    hb.free(T_OUT, T_HB_LAND)
+    hb.free(T_OUT, T_HB_LAND - 1)           # кадр посадки — уже на опоре
     HB_LANDP = fight._add(anim.POSES["crouch"], {"chest": (20, 0, 0), "head": (-14, 0, 0),
                                                  "arm_up.R": (-40, 0, -30), "arm_lo.R": (-40, 0, 0),
                                                  "arm_up.L": (-30, 0, 30), "drop": 0.4})
@@ -114,7 +121,7 @@ def build():
         "leg_up.L": (-22, 0, 0), "leg_lo.L": (18, 0, 0)})
     hb.pose(T_CLASH - 2, HB_BLOCK, easing="EASE_OUT")
     for k, f in enumerate(range(T_CLASH + 6, T_SPLIT - 4, 8)):
-        hb.pose(f, fight._add(HB_BLOCK, {"chest": (16 + 2 * ((k + 1) % 2), 8, 0)}),
+        hb.pose(f, fight._add(HB_BLOCK, {"chest": (2 * ((k + 1) % 2), 0, 0)}),
                 easing="EASE_IN_OUT")
     hb.pose(T_SPLIT, fight._add(HB_BLOCK, {"chest": (-4, 0, 0), "arm_up.L": (30, 0, 0)}),
             easing="EASE_OUT")
@@ -139,12 +146,52 @@ def build():
     hb.finish()
     a.finish()
 
+    # тела не входят друг в друга (check_bodies): в полёте над кувырком
+    # Херобрин выше, в сцепке — дальше по оси (оружие всё ещё скрещено)
+    import bpy
+    from mcfilm import hitbox
+    sc = bpy.context.scene
+    P186._BODIES["bl"] = hitbox.boxes(hitbox.bodies())
+    every = tuple(hb.rig.pose.bones.keys())
+
+    def worst(f0, f1):
+        o = 0.0
+        for f in range(f0, f1 + 1):
+            sc.frame_set(f)
+            o = max(o, P186.depth(hb, every, a))
+        return o
+
+    up = 0.0
+    for _ in range(6):
+        o = worst(T_ROLL, T_HB_LAND - 2)
+        if o <= 0.008:
+            break
+        P186.shift_from(hb, Vector((0.0, 0.0, o + 0.01)), T_OUT + 2, T_ROLL + 1,
+                        back=(T_ROLL + 9, T_HB_LAND - 1))
+        up += o + 0.01
+    o_fly = o
+    away_d = (p_hb - p_r).xy.to_3d().normalized()
+    away = 0.0
+    for _ in range(8):
+        o = worst(T_CLASH - 4, T_SPLIT + 2)
+        if o <= 0.008:
+            break
+        P186.shift_from(hb, away_d * (o + 0.01), T_HB_LAND + 2, T_CLASH - 4,
+                        back=(T_SPLIT, T_SPLIT + 8))
+        away += o + 0.01
+    print(f"S9_040 Херобрин: над кувырком выше на {up:.3f} м (вход {o_fly:.3f}), "
+          f"в сцепке дальше на {away:.3f} м (вход {o:.3f})")
+
     # брызги: кувырок, посадка Херобрина, шаги в сцепке
     S9.splash("RollIn", stop, T_ROLL + 3, count=14, seed=94020, view=view)
     S9.splash("RollOut", p_r, f_r - 6, count=14, seed=94021, view=view)
     S9.splash("HbLand", p_land, T_HB_LAND, count=22, seed=94022, view=view)
     # сталь о сталь — там, где сошлись лезвие топора и клинок
-    sc_p = S9.ground(p_r.lerp(p_hb, 0.5)) + Vector((0, 0, 1.35))
+    # (после разведения тел: между кулаками, чуть выше — где сошлись лезвия)
+    sc.frame_set(T_CLASH + 2)
+    fist_a = a.rig.matrix_world @ a.rig.pose.bones["arm_lo.R"].tail
+    fist_h = hb.rig.matrix_world @ hb.rig.pose.bones["arm_lo.R"].tail
+    sc_p = fist_a.lerp(fist_h, 0.5) + Vector((0, 0, 0.3))
     S9.clash("Clash", sc_p, T_CLASH, seed=94023, view=view, flash=1.6)
     S9.white_flash(cams["B"], T_CLASH, hold=1, fade=9)
     for k, f in enumerate((70, 92, 112)):

@@ -302,6 +302,68 @@ def reach(a, side, frames, target_fn, *, ease_in=3):
     return worst
 
 
+def reach_clear(a, side, frames, cands_fn, avoid, *, w_miss=3.0, extra=None):
+    """Как reach, но из точек-кандидатов cands_fn(кадр) на каждом кадре
+    выбирается та, где рука (плечо и предплечье) меньше всего входит в тела
+    avoid (те же коробки, что у check_bodies) — хват за чужую руку, шею и т.п.
+    без «рука сквозь руку». extra(кадр, точка) — добавка к цене (например,
+    чтобы кулаки не сходились). Ставить после finish() всех участников.
+    → (худший промах, худшая глубина, {кадр: выбранная точка})."""
+    import numpy as np
+    from . import hitbox
+    sc = bpy.context.scene
+    boxes = hitbox.boxes(hitbox.bodies())
+    parts = (f"arm_up.{side}", f"arm_lo.{side}")
+    mine = {}
+    for rig, _me, prt in boxes:
+        if rig == a.rig:
+            mine.update({p_: prt[p_] for p_ in parts if p_ in prt})
+    rigs = {o.rig for o in avoid}
+
+    def obb_m(M, lo, hi):
+        m = np.array(M)
+        c = m[:3, :3] @ ((lo + hi) * 0.5) + m[:3, 3]
+        ax = m[:3, :3].copy()
+        scl = np.linalg.norm(ax, axis=0)
+        return c, ax / scl, (hi - lo) * 0.5 * scl
+
+    worst_m = worst_d = 0.0
+    chosen = {}
+    for f in frames:
+        sc.frame_set(f)
+        his = []
+        for rig, me, prt in boxes:
+            if rig in rigs:
+                cut = hitbox.severed(me, rig)
+                his += [hitbox.obb(rig, p_, lo, hi) for p_, (lo, hi) in prt.items()
+                        if p_ not in cut]
+        c = _cache(a, side)
+        best = None
+        for t in cands_fn(f):
+            up, lo, miss = solve_arm(a, side, t)
+            m_up = c["chest"] @ c["up_rel"] @ Euler([math.radians(v) for v in up],
+                                                    "XYZ").to_matrix().to_4x4()
+            m_lo = m_up @ c["lo_rel"] @ Euler([math.radians(v) for v in lo],
+                                              "YXZ").to_matrix().to_4x4()
+            d = 0.0
+            for p_, M in zip(parts, (m_up, m_lo)):
+                if p_ in mine:
+                    A = obb_m(M, *mine[p_])
+                    for B in his:
+                        d = max(d, hitbox.obb_overlap(A, B))
+            cost = d + w_miss * miss + (extra(f, Vector(t)) if extra else 0.0)
+            if best is None or cost < best[0]:
+                best = (cost, up, lo, miss, d, Vector(t))
+        _, up, lo, miss, d, t = best
+        a.bone_rot(f"arm_up.{side}", f, up)
+        a.bone_rot(f"arm_lo.{side}", f, (lo[0], lo[1], lo[2]))
+        worst_m, worst_d = max(worst_m, miss), max(worst_d, d)
+        chosen[f] = t
+    for fc in a._fc.values():
+        fc.update()
+    return worst_m, worst_d, chosen
+
+
 def hand_point(a, side, frame):
     sc = bpy.context.scene
     sc.frame_set(frame)
@@ -330,12 +392,14 @@ def disarm_poses(a, b, f_grab, f_take, *, side_a="L", side_b="R", base_a=None, b
         a._loc = p1
         sfx.mark(a.rig, f_grab - 3, "step")
     a.pose(f_grab - 6, "idle", extra=base_a)
-    a.pose(f_grab, "idle", extra=_add(base_a, {"chest": (14, 20 * sa, 0), "head": (6, -10 * sa, 0),
+    # плечо хватающей руки — вперёд (поворот груди: +y уводит левое плечо
+    # назад; раньше знаки были наоборот — рука не дотягивалась на 0,2 м)
+    a.pose(f_grab, "idle", extra=_add(base_a, {"chest": (14, -20 * sa, 0), "head": (6, 10 * sa, 0),
                                                 "leg_up.L": (-14, 0, 0), "leg_lo.L": (20, 0, 0),
                                                 "drop": 0.6}), easing="EASE_OUT")
     # рывок на себя с разворотом корпуса
-    a.pose(f_take, "idle", extra=_add(base_a, {"chest": (-10, -30 * sa, 0),
-                                                "head": (0, 16 * sa, 0),
+    a.pose(f_take, "idle", extra=_add(base_a, {"chest": (-10, 14 * sa, 0),
+                                                "head": (0, -8 * sa, 0),
                                                 "leg_up.R": (12, 0, 0), "drop": 0.3}),
            easing="EASE_IN")
     sb = 1 if side_b == "R" else -1
@@ -343,8 +407,8 @@ def disarm_poses(a, b, f_grab, f_take, *, side_a="L", side_b="R", base_a=None, b
     lo = f"arm_lo.{side_b}"
     b.pose(f_grab, "idle", extra=_add(base_b, {}), easing="EASE_IN_OUT")
     b.pose(f_take - 2, "idle", extra=_add(base_b, {arm: (-70, 30 * sb, -10 * sb), lo: (-10, 0, 0),
-                                                    "chest": (18, -16 * sb, 0),
-                                                    "head": (-12, 10 * sb, 0)}),
+                                                    "chest": (18, 16 * sb, 0),
+                                                    "head": (-12, -10 * sb, 0)}),
            easing="EASE_IN")
     b.pose(f_take + 6, "idle", extra=_add(base_b, {arm: (-30, 0, -4 * sb), lo: (-60, 0, 0),
                                                     "chest": (10, 0, 0)}),
@@ -369,7 +433,7 @@ def throw_poses(a, f_throw, *, side="L", base=None, up=0.0):
 
 
 def disarm(a, b, weapon, f_grab, f_take, *, side_a="L", side_b="R", throw=None,
-           reach_from=None, seed=0):
+           reach_from=None, seed=0, clear=0.0):
     """После finish(): кисть a в руке b (f_grab..f_take — держит его запястье),
     в f_take оружие b исчезает у него и появляется в руке a (двойник).
     throw = (кадр, направление, скорость м/с) — выкинуть: двойник вылетает из
@@ -402,8 +466,37 @@ def disarm(a, b, weapon, f_grab, f_take, *, side_a="L", side_b="R", throw=None,
         t = t * t * (3 - 2 * t)
         return start.lerp(full[f], t)
 
-    miss = reach(a, side_a, frames, blend)
-    print(f"fight.disarm: кисть {a.rig.name} у руки {b.rig.name}, промах {miss:.3f} м")
+    if clear > 0.0:
+        # кулак — вплотную к его запястью (clear м от оси предплечья), а не
+        # внутри: из точек вокруг — где рука a меньше всего входит в b
+        def ring(f):
+            sc = bpy.context.scene
+            sc.frame_set(f)
+            rig = b.rig
+            p_wr = (rig.matrix_world @ rig.pose.bones[f"arm_lo.{side_b}"].matrix).translation
+            p_hd = (rig.matrix_world @ rig.pose.bones[f"hand.{side_b}"].matrix).translation
+            ax = (p_wr - p_hd).normalized()
+            u = ax.orthogonal().normalized()
+            w = ax.cross(u)
+            return [p_hd.lerp(p_wr, t) + (u * math.cos(an) + w * math.sin(an)) * r
+                    for t in (0.15, 0.35, 0.55, 0.75) for r in (clear, clear + 0.05, clear + 0.1)
+                    for an in (2 * math.pi * k / 16 for k in range(16))]
+        held = list(range(f_grab, f_take + 1))
+        # лучше кулак на пару см мимо запястья, чем рука сквозь руку
+        miss, deep, got = reach_clear(a, side_a, held, ring, [b], w_miss=0.5)
+        first = got[f_grab]
+        pre = [f for f in frames if f < f_grab]
+        if pre:
+            def blend2(f):
+                t = (f - reach_from) / n0
+                t = t * t * (3 - 2 * t)
+                return start.lerp(first, t)
+            miss = max(miss, reach(a, side_a, pre, blend2))
+        print(f"fight.disarm: кисть {a.rig.name} у руки {b.rig.name}, промах {miss:.3f} м, "
+              f"рука в {b.rig.name} до {deep * 100:.1f} см")
+    else:
+        miss = reach(a, side_a, frames, blend)
+        print(f"fight.disarm: кисть {a.rig.name} у руки {b.rig.name}, промах {miss:.3f} м")
     # оружие переходит
     from shots import s5_common as S5
     twin = weapon.copy()

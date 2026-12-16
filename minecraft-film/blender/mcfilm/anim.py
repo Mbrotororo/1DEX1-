@@ -39,6 +39,7 @@ LIE = -84.0
 _CLIMB_DEBUG = False   # отладка climb
 R = math.radians
 
+COG_ROT = 'pose.bones["cog"].rotation_euler'
 BODY = ["cog", "hips", "chest", "head",
         "arm_up.R", "arm_lo.R", "arm_up.L", "arm_lo.L",
         "leg_up.R", "leg_lo.R", "leg_up.L", "leg_lo.L"]
@@ -265,6 +266,9 @@ class Anim:
         self._turn = math.degrees(rig.rotation_euler[2])
         self._loc = tuple(rig.location)
         self._free = []          # кадры, где ноги не прижимаем к опоре (полёт)
+        self._rolls = []         # кувырки: (f0, f1, z0, z1) — тело катится по опоре
+        self._cog_direct = set()  # кадры ключей вращения cog, поставленных напрямую
+        self._posing = False
 
     # ---- низкий уровень ------------------------------------------------------
 
@@ -278,6 +282,8 @@ class Anim:
         return fc
 
     def key(self, path, index, frame, value, interp="BEZIER", group="", easing=None):
+        if path == COG_ROT and index == 0 and not self._posing:
+            self._cog_direct.add(frame)
         fc = self.fcurve(path, index, group)
         kp = fc.keyframe_points.insert(frame, value, options={"FAST"})
         kp.interpolation = interp
@@ -307,6 +313,37 @@ class Anim:
         for i, v in enumerate(sc):
             self.key(path, i, frame, v, interp, bone)
 
+    def _in_spin(self, frame, gap=48):
+        """Кадр внутри вращения cog, заданного ключами напрямую (сальто,
+        кувырок, полёт): поза там не ставит cog в ноль — иначе оборот
+        сжимается в 1–2 кадра (голова под землёй) или крутится назад."""
+        fr = sorted(self._cog_direct)
+        if len(fr) < 2:
+            return False
+        a = b = fr[0]
+        for f in fr[1:] + [None]:
+            if f is not None and f - b <= gap:
+                b = f
+                continue
+            if a < b and a <= frame <= b:
+                return True
+            if f is not None:
+                a = b = f
+        return False
+
+    def _wrap_spins(self):
+        """Полный оборот cog возвращается в ноль ключом на соседнем кадре:
+        участок перед ним — CONSTANT, иначе при 60 к/с (промежуточные кадры)
+        тело за долю кадра прокручивается на 360° назад."""
+        fc = self._fc.get((COG_ROT, 0))
+        if fc is None:
+            return
+        kps = sorted(fc.keyframe_points, key=lambda k: k.co[0])
+        for k1, k2 in zip(kps, kps[1:]):
+            if (k2.co[0] - k1.co[0] <= 1.01
+                    and abs(k2.co[1] - k1.co[1]) >= math.radians(350.0)):
+                k1.interpolation = "CONSTANT"
+
     def finish(self, ground=True):
         """Пересчитать ручки кривых (вызвать после всех ключей).
 
@@ -315,12 +352,264 @@ class Anim:
         # ключи ставятся с FAST — ручки кривых ещё не посчитаны. Сначала
         # пересчитать, иначе ground_contact видит не те углы ног, что будут
         # в кадре (до 0,7 px разницы на переходах — стопы в полу)
+        self._wrap_spins()
         for fc in self._fc.values():
             fc.update()
         if ground:
             self.ground_contact()
         for fc in self._fc.values():
             fc.update()
+        if self._rolls:
+            self.roll_contact()
+            for fc in self._fc.values():
+                fc.update()
+
+    def _support_needs(self, solid, f):
+        """Кадр f: [(точка мира, на сколько поднять, чтобы она вышла из опоры
+        до 0,25 px — как у стоящего)] для вершин меша в блоках/рельефе."""
+        sc = bpy.context.scene
+        sc.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        sink = 0.25 * PX
+        out = []
+        for ob in self.rig.children:
+            if ob.type != "MESH" or ob.hide_render:
+                continue
+            ev = ob.evaluated_get(dg)
+            me = ev.to_mesh()
+            m = ev.matrix_world
+            for v in me.vertices:
+                p = m @ v.co
+                if solid.at(p.x, p.y, p.z + sink) is None:
+                    continue
+                t = 0.01
+                while t < 1.5 and solid.at(p.x, p.y, p.z + sink + t) is not None:
+                    t += 0.01
+                lo, hi = t - 0.01, t
+                for _ in range(5):
+                    mid = (lo + hi) / 2
+                    if solid.at(p.x, p.y, p.z + sink + mid) is None:
+                        hi = mid
+                    else:
+                        lo = mid
+                if hi > 0.002:
+                    out.append((p, hi))
+            ev.to_mesh_clear()
+        return out
+
+    def _clearance(self, solid, f, n_low=40):
+        """Кадр f: зазор (м) между низом тела и опорой под ним (по n_low самым
+        низким вершинам; внешний слой — на 0,25 px в опоре); < 0 — в опоре."""
+        sc = bpy.context.scene
+        sc.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        sink = 0.25 * PX
+        pts = []
+        for ob in self.rig.children:
+            if ob.type != "MESH" or ob.hide_render:
+                continue
+            ev = ob.evaluated_get(dg)
+            me = ev.to_mesh()
+            m = ev.matrix_world
+            pts += [m @ v.co for v in me.vertices]
+            ev.to_mesh_clear()
+        best = None
+        for p in sorted(pts, key=lambda q: q.z)[:n_low]:
+            top = solid.surface_below(p.x, p.y, p.z + 1.5, max_drop=5.0, step=0.02)
+            if top is None:
+                continue
+            g = p.z + sink - top
+            best = g if best is None or g < best else best
+        return best
+
+    def lift_contact(self, f0, f1, *, smooth=1, passes=2, snap=False):
+        """Кувырок, падение, перекат по полу (вращения костей/наклон, у которых
+        ось не на опоре): на кадрах f0…f1 корень поднимается ровно настолько,
+        чтобы ни одна вершина не была в опоре глубже 0,25 px (блоки и рельеф).
+        Огибающая по ±smooth кадрам — без дрожи. Вызывать после finish().
+        → наибольший подъём, м."""
+        from .solid import Solid
+        sc = bpy.context.scene
+        keep = sc.frame_current
+        solid = Solid()
+        fz = self.fcurve("location", 2, "root")
+        total = {}
+        if snap:
+            smooth = 0
+        for _ in range(passes):
+            need = {}
+            for f in range(f0, f1 + 1):
+                if snap:
+                    # катится по опоре: низ тела ровно на ней (и вниз, если висит)
+                    g = self._clearance(solid, f)
+                    if g is not None and abs(g) > 0.002:
+                        need[f] = -g
+                    continue
+                pts = self._support_needs(solid, f)
+                if pts:
+                    need[f] = max(n for _p, n in pts)
+            if not need:
+                break
+            if snap:
+                lift = {f: need.get(f, 0.0) for f in range(f0 - 1, f1 + 2)}
+            else:
+                lift = {f: max(need.get(g, 0.0) for g in range(f - smooth, f + smooth + 1))
+                        for f in range(f0 - smooth - 1, f1 + smooth + 2)}
+            # ключ на каждом кадре участка (и с нулевым подъёмом — чтобы
+            # кривая между новыми ключами не выгибалась)
+            vals = {f: fz.evaluate(f) + v for f, v in lift.items()}
+            for f, z in vals.items():
+                self.key("location", 2, f, z, "BEZIER", "root")
+                total[f] = total.get(f, 0.0) + lift[f]
+            fz.update()
+        sc.frame_set(keep)
+        return max((abs(v) for v in total.values()), default=0.0)
+
+    def lie_contact(self, f0, f1, *, min_tilt=45.0, ramp=4, passes=3):
+        """Лежит (наклон тела ≥ min_tilt°): ни одна вершина не в опоре глубже
+        0,25 px (как у стоящего). Голова Minecraft-персонажа вдвое толще
+        туловища, а повёрнутая вбок опускается углом куба ещё ниже: лёжа на
+        спине с корнем на полтолщины туловища затылок уходил в землю на 10–30 см.
+        Как у настоящего тела: голова лежит на земле, корпус наклонён от ног
+        (наклон тела к вертикали — на δ), а если в опоре ноги/таз — корень выше.
+        Вызывать после finish(). → (наибольший подъём, наибольший δ°)."""
+        from .solid import Solid
+        from mathutils import Vector
+        sc = bpy.context.scene
+        keep = sc.frame_current
+        solid = Solid()
+        rig = self.rig
+        meshes = [ob for ob in rig.children if ob.type == "MESH"]
+        sink = 0.25 * PX
+
+        def up_depth(x, y, z):
+            if solid.at(x, y, z) is None:
+                return 0.0
+            t = 0.01
+            while t < 1.0 and solid.at(x, y, z + t) is not None:
+                t += 0.01
+            lo, hi = t - 0.01, t
+            for _ in range(5):
+                m = (lo + hi) / 2
+                if solid.at(x, y, z + m) is None:
+                    hi = m
+                else:
+                    lo = m
+            return hi
+
+        fx = self.fcurve("rotation_euler", 0, "root")
+        fy = self.fcurve("rotation_euler", 1, "root")
+        fz = self.fcurve("location", 2, "root")
+        tot_a, tot_d = {}, {}
+        for _ in range(passes):
+            corr = {}
+            for f in range(f0, f1 + 1):
+                rx, ry = fx.evaluate(f), fy.evaluate(f)
+                if max(abs(math.degrees(rx)), abs(math.degrees(ry))) < min_tilt:
+                    continue
+                sc.frame_set(f)
+                dg = bpy.context.evaluated_depsgraph_get()
+                mw = rig.matrix_world
+                root = mw.translation.copy()
+                ax = mw.to_3x3() @ Vector((0.0, 0.0, 1.0))
+                ax.z = 0.0
+                if ax.length < 1e-6:
+                    continue
+                ax.normalize()
+                pts = []
+                for ob in meshes:
+                    if ob.hide_render:
+                        continue
+                    ev = ob.evaluated_get(dg)
+                    me = ev.to_mesh()
+                    m = ev.matrix_world
+                    for v in me.vertices:
+                        p = m @ v.co
+                        n = up_depth(p.x, p.y, p.z + sink)
+                        if n > 0.002:
+                            pts.append((max((p - root).dot(ax), 0.0), n))
+                    ev.to_mesh_clear()
+                if not pts:
+                    continue
+                a = max([n for d, n in pts if d < 0.9] or [0.0])
+                b = max([(n - a) / d for d, n in pts if d >= 0.9 and n > a] or [0.0])
+                corr[f] = (a, min(math.atan(b), math.radians(25.0)))
+            if not corr:
+                break
+            for f, (a, d) in corr.items():
+                tot_a[f] = tot_a.get(f, 0.0) + a
+                tot_d[f] = tot_d.get(f, 0.0) + d
+            # плавные края: кадры рядом с лежачими (падает, встаёт) — по рампе
+            fr = sorted(corr)
+            vals = {}
+            for f in range(max(f0, fr[0] - ramp), min(f1, fr[-1] + ramp) + 1):
+                if f in corr:
+                    vals[f] = corr[f]
+                    continue
+                near = [g for g in fr if abs(g - f) <= ramp]
+                if not near:
+                    continue
+                g = min(near, key=lambda g: abs(g - f))
+                k = 1.0 - abs(g - f) / (ramp + 1)
+                vals[f] = (corr[g][0] * k, corr[g][1] * k)
+            new = {}
+            for f, (a, d) in vals.items():
+                rx, ry = fx.evaluate(f), fy.evaluate(f)
+                if abs(rx) >= abs(ry):
+                    rx -= math.copysign(d, rx)
+                else:
+                    ry -= math.copysign(d, ry)
+                new[f] = (rx, ry, fz.evaluate(f) + a)
+            for f, (rx, ry, z) in new.items():
+                self.key("rotation_euler", 0, f, rx, "BEZIER", "root")
+                self.key("rotation_euler", 1, f, ry, "BEZIER", "root")
+                self.key("location", 2, f, z, "BEZIER", "root")
+            for fc in (fx, fy, fz):
+                fc.update()
+        sc.frame_set(keep)
+        return (max(tot_a.values(), default=0.0),
+                math.degrees(max(tot_d.values(), default=0.0)))
+
+    def roll_contact(self):
+        """Кувырок: тело катится по опоре, а не проходит сквозь неё. На каждом
+        кадре кувырка — самая низкая вершина меша (по-настоящему, после костей);
+        если она ниже опоры (z от place до place с dz — по прямой), корень
+        поднимается на эту разницу."""
+        sc = bpy.context.scene
+        keep = sc.frame_current
+        meshes = [ob for ob in self.rig.children if ob.type == "MESH"]
+        lifts = {}
+        for f0, f1, z0, z1 in self._rolls:
+            for f in range(f0, f1 + 1):
+                sc.frame_set(f)
+                dg = bpy.context.evaluated_depsgraph_get()
+                lo = None
+                for ob in meshes:
+                    if ob.hide_render:
+                        continue
+                    ev = ob.evaluated_get(dg)
+                    me = ev.to_mesh()
+                    mw = ev.matrix_world
+                    for v in me.vertices:
+                        z = (mw @ v.co).z
+                        lo = z if lo is None or z < lo else lo
+                    ev.to_mesh_clear()
+                if lo is None:
+                    continue
+                base = z0 + (z1 - z0) * (f - f0) / max(f1 - f0, 1)
+                # как у стоящего: внешний слой штанов на 0,25 px в опоре
+                need = base - lo - 0.25 * PX
+                if need > 0.003:
+                    lifts[f] = max(lifts.get(f, 0.0), need)
+        fz = self._fc.get(("location", 2))
+        if fz is not None and lifts:
+            # ключ на каждом кадре кувырка: подъём ровно там, где нужен
+            vals = {f: fz.evaluate(f) + lifts.get(f, 0.0)
+                    for f0, f1, _z0, _z1 in self._rolls for f in range(f0, f1 + 1)}
+            for f, v in vals.items():
+                self.key("location", 2, f, v, "BEZIER", "root")
+        sc.frame_set(keep)
+        self.roll_lift = max(lifts.values()) if lifts else 0.0
 
     def free(self, f0, f1):
         """Не прижимать ноги к опоре на кадрах f0..f1 (висит, сидит на краю,
@@ -487,11 +776,18 @@ class Anim:
         if extra:
             p = _add(p, extra)
         drop = p.pop("drop", None)
-        for b in BODY:
-            if b in p:
-                self.bone_rot(b, frame, p[b], interp, easing)
-            elif reset:
-                self.bone_rot(b, frame, (0, 0, 0), interp, easing)
+        spin = self._in_spin(frame)
+        self._posing = True
+        try:
+            for b in BODY:
+                if b == "cog" and spin:
+                    continue
+                if b in p:
+                    self.bone_rot(b, frame, p[b], interp, easing)
+                elif reset:
+                    self.bone_rot(b, frame, (0, 0, 0), interp, easing)
+        finally:
+            self._posing = False
         if drop is not None or reset:
             # кость cog смотрит вверх: её локальная ось Y — мировая Z
             self.bone_loc("cog", frame, (0, -(drop or 0) * PX, 0), interp)
@@ -606,16 +902,19 @@ class Anim:
             t = k / n_air
             z = z0 + dz * t + 4 * height * t * (1 - t)
             self.place(f_off + k, (x0 + fx * dist * t, y0 + fy * dist * t, z), interp="LINEAR")
-        if tuck or spin:
-            self.pose(f_off + 2, "tuck", interp="BEZIER")
-            self.pose(f_off + n_air - 3, "tuck")
         if spin:
-            path = 'pose.bones["cog"].rotation_euler'
+            # сначала оборот, потом позы: внутри оборота позы cog не трогают
+            # (раньше «группировка» и приземление ставили cog в ноль — сальто
+            # не было вовсе)
+            path = COG_ROT
             self.key(path, 0, f_off, 0.0, "BEZIER", "cog", "EASE_IN_OUT")
             # 360° держим до следующего кадра (CONSTANT): иначе между приземлением
             # и следующим кадром кость «откручивается» назад — размытие в final
             self.key(path, 0, f_off + n_air, R(spin), "CONSTANT", "cog")
             self.key(path, 0, f_off + n_air + 1, 0.0, "CONSTANT", "cog")
+        if tuck or spin:
+            self.pose(f_off + 2, "tuck", interp="BEZIER")
+            self.pose(f_off + n_air - 3, "tuck")
         f_land = f_off + n_air
         self._free.append((f_off + 1, f_land - 1))
         sfx.mark(self.rig, f_off, "jump")
@@ -713,12 +1012,16 @@ class Anim:
         self.pose(frame, "crouch")
         sfx.mark(self.rig, frame + 4, "roll")
         sfx.mark(self.rig, frame + dur, "step", amp=0.8)
-        path = 'pose.bones["cog"].rotation_euler'
+        path = COG_ROT
+        # оборот — ключами cog напрямую; позы внутри него cog не трогают
+        # (раньше «группировка» ставила cog в ноль, и весь оборот шёл за
+        # 2 кадра (dur−3 … dur−1) — на полуобороте голова была под землёй)
         self.key(path, 0, frame + 2, 0.0, "BEZIER", "cog")
+        self.key(path, 0, frame + dur - 1, R(360), "CONSTANT", "cog")
+        self.key(path, 0, frame + dur, 0.0, "CONSTANT", "cog")
         self.pose(frame + 3, "tuck", extra={"drop": 6})
         self.pose(frame + dur - 3, "tuck", extra={"drop": 6})
-        self.key(path, 0, frame + dur - 1, R(360), "BEZIER", "cog")
-        self.key(path, 0, frame + dur, 0.0, "CONSTANT", "cog")
+        self._rolls.append((frame + 2, frame + dur, z0, z0 + dz))
         self.place(frame + 2, (x0, y0, z0), interp="LINEAR")
         self.place(frame + dur, (x0 + fx * dist, y0 + fy * dist, z0 + dz))
         self.pose(frame + dur, "crouch")

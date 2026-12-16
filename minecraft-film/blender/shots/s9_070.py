@@ -170,6 +170,21 @@ def build():
                         back=(T_FLIP + 8, T_FACE - 2))
         away += o + 0.006
     print(f"S9_070 Херобрин отведён на {away:.3f} м у сальто, вход после {o:.3f} м")
+    # на трёх четвертях сальто голова 1DEX1 смотрит вперёд — в голову
+    # подлетающего Херобрина: 1DEX1 на эти кадры чуть дальше, к ноге в лицо — обратно
+    every_a = tuple(a.rig.pose.bones.keys())
+    back_d = 0.0
+    for _ in range(6):
+        o2 = 0.0
+        for f in range(T_FLIP + 4, T_FACE - 1):
+            sc.frame_set(f)
+            o2 = max(o2, P186.depth(a, every_a, hb))
+        if o2 <= 0.008:
+            break
+        P186.shift_from(a, -AX * (o2 + 0.01), T_FLIP + 1, T_FLIP + 5,
+                        back=(T_FACE - 3, T_FACE))
+        back_d += o2 + 0.01
+    print(f"S9_070 1DEX1 в сальто дальше на {back_d:.3f} м, вход после {o2:.3f} м")
 
     # сталь мимо — искры там, где клинок задел топор нет: только кулаки и нога;
     # блок (75) — клинок о предплечья: искр нет, глухой удар
@@ -192,9 +207,12 @@ def build():
         (CUT_B - 1, tuple(cA + AX * 2.0), tuple(mid0 - AX * 0.4), 66),
     ], shake=0.04, seed=97040, ease="AUTO")
     S9.dutch(cams["A"], tA, 14.0, mid0 - cA)
+    # прицел — на середину тел (а не на ступни): сальто поднимается на 1,1 м
+    up_b = Vector((0, 0, 1.3))
     look.camera_move(cams["B"], [
-        (CUT_B, tuple(mid0 + SD * 5.5 - AX * 0.6 + Vector((0, 0, -0.8))), tuple(mid0 - AX * 0.4), 30),
-        (CUT_C - 1, tuple(mid0 + SD * 5.0 + Vector((0, 0, -0.6))), tuple(mid0 + AX * 0.4), 30),
+        (CUT_B, tuple(mid0 + SD * 5.5 - AX * 0.6 + Vector((0, 0, -0.8))),
+         tuple(mid0 - AX * 0.4 + up_b), 30),
+        (CUT_C - 1, tuple(mid0 + SD * 5.0 + Vector((0, 0, -0.6))), tuple(mid0 + AX * 0.4 + up_b), 30),
     ], shake=0.03, seed=97041, ease="AUTO")
     S5.jolt(cams["B"], T_FACE, amp=0.1, dur=10, seed=97042)
     # C: с той стороны, против вспышки — силуэты
