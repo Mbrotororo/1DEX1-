@@ -31,6 +31,10 @@ KINDS = {
     "explosion": ([f"explosion_{i}" for i in range(16)], (1.0, 1.0, 1.0), 3.5),
     "aura_black": ([f"big_smoke_{i}" for i in range(12)], (0.012, 0.010, 0.016), 0.0),
     "aura_purple": ([f"big_smoke_{i}" for i in range(12)], (0.30, 0.06, 0.70), 1.3),
+    # осколки скорлупы яйца дракона: почти чёрные с фиолетовым
+    "shell": ([f"generic_{i}" for i in range(7, -1, -1)], (0.10, 0.03, 0.16), 0.5),
+    # дыхание дракона Края: клубы фиолетового светящегося облака
+    "breath": ([f"big_smoke_{i}" for i in range(12)], (0.62, 0.16, 0.95), 2.2),
 }
 
 
@@ -251,6 +255,42 @@ def _spawn(coll, name, kind, camera, birth, life, tint=(1, 1, 1)):
     ob.hide_render = True
     ob.keyframe_insert("hide_render", frame=int(birth + life) + 1)
     return ob
+
+
+def spray(name, origin, direction, frame, *, kind="portal", count=16, speed=(1.5, 3.5),
+          spread=18.0, life=(8, 16), size=(0.08, 0.03), gravity=-1.0, camera=None, seed=0,
+          radius=0.03, steps=4):
+    """Струя частиц конусом (чих искрами, брызги, дыхание): direction — куда,
+    spread — полуугол конуса в градусах."""
+    from mathutils import Vector
+    rnd = random.Random(seed)
+    coll = _collection(f"FX_{name}")
+    d0 = Vector(direction).normalized()
+    # два перпендикуляра к оси конуса
+    a = Vector((0, 0, 1)) if abs(d0.z) < 0.9 else Vector((1, 0, 0))
+    u = d0.cross(a).normalized()
+    w = d0.cross(u).normalized()
+    out = []
+    for k in range(count):
+        lf = rnd.uniform(*life)
+        ob = _spawn(coll, f"{name}_{k:03d}", kind, camera, frame, lf,
+                    tint=[rnd.uniform(0.8, 1.0)] * 3)
+        th = math.radians(spread) * math.sqrt(rnd.random())
+        ph = rnd.uniform(0, 2 * math.pi)
+        d = (d0 * math.cos(th) + (u * math.cos(ph) + w * math.sin(ph)) * math.sin(th))
+        v = rnd.uniform(*speed)
+        b = frame + rnd.uniform(0, 2.0)
+        p0 = Vector(origin) + (u * math.cos(ph) + w * math.sin(ph)) * radius * rnd.random()
+        for i in range(steps + 1):
+            t = lf / 24.0 * i / steps
+            p = p0 + d * v * t
+            ob.location = (p.x, p.y, p.z + 0.5 * gravity * t * t)
+            s = size[0] + (size[1] - size[0]) * i / steps
+            ob.scale = (s, s, s)
+            ob.keyframe_insert("location", frame=b + lf * i / steps)
+            ob.keyframe_insert("scale", frame=b + lf * i / steps)
+        out.append(ob)
+    return out
 
 
 def _collection(name):

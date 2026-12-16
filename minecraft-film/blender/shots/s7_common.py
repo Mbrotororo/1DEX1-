@@ -320,15 +320,59 @@ def carts(F0, F1, *, speeds, s0=CART1_S0, seed=70, lantern=True):
     return c1, c2, s_of
 
 
-def cart_lantern(cart, *, power=55.0):
-    """Фонарь на переднем борту (крюк): свет на седоков, едет с вагонеткой."""
+# столбик фонаря на переднем борту вагонетки (оси вагонетки, м): стоит на
+# правом краю торца, перекладина вперёд, с неё на цепочке висит фонарь
+LANTERN_POST = (0.40, 0.47, 0.535, 0.605)          # x0, x1, y0, y1
+LANTERN_POST_TOP = 1.20
+LANTERN_HANG = (0.435, 0.76)                       # x, y ушка фонаря
+LANTERN_CHAIN = 0.08                               # длина цепочки до ушка
+
+
+def _lantern_mount(cart):
+    """Столбик + перекладина (доски) и цепочка — фонарю есть на чём висеть."""
+    mesh = blocks._Mesh()
+    wood = blocks._materials_for("oak_fence")["side"]
+    chain = blocks._materials_for("iron_chain")["side"]
+    px = 16.0
+    x0, x1, y0, y1 = LANTERN_POST
+    zt = LANTERN_POST_TOP
+    uv = {f: (6, 0, 8, 16) for f in ("+x", "-x", "+y", "-y")}
+    uv["+z"] = uv["-z"] = (6, 6, 8, 8)
+    # столбик от верха борта
+    blocks._box_px(mesh, (0, 0, 0), (x0 * px, y0 * px, minecart.WALL_TOP * px),
+                   (x1 * px, y1 * px, zt * px), uv, wood)
+    # перекладина вперёд до ушка
+    hx, hy = LANTERN_HANG
+    blocks._box_px(mesh, (0, 0, 0), (x0 * px, y1 * px, (zt - 0.06) * px),
+                   (x1 * px, (hy + 0.04) * px, zt * px), uv, wood)
+    # цепочка: два скрещённых узких квадрата
+    za, zb = zt - 0.06 - LANTERN_CHAIN, zt - 0.06
+    w = 1.5 / 16 / 2
+    for (ax, ay), (bx, by) in (((hx - w, hy), (hx + w, hy)), ((hx, hy - w), (hx, hy + w))):
+        q = [(ax, ay, za), (bx, by, za), (bx, by, zb), (ax, ay, zb)]
+        mesh.quad(q, ((0, 1 - 2 / 16), (3 / 16, 1 - 2 / 16), (3 / 16, 1.0), (0, 1.0)), chain)
+    ob = mesh.build(f"{cart.name}_LanternPost")
+    ob.parent = cart
+    return ob
+
+
+def cart_lantern(cart, *, power=55.0, sway=True):
+    """Фонарь на столбике переднего борта: висит на цепочке, качается на ходу,
+    свет на седоков, едет с вагонеткой."""
+    _lantern_mount(cart)
     lan = props3d.lantern(f"{cart.name}_Lantern", light=False)
     lan.parent = cart
-    lan.location = (0.42, 0.62, minecart.WALL_TOP + 0.36)
+    hx, hy = LANTERN_HANG
+    z_ear = LANTERN_POST_TOP - 0.06 - LANTERN_CHAIN
+    lan.location = (hx, hy, z_ear)
+    if sway:
+        sc = bpy.context.scene
+        props3d.lantern_sway(lan, sc.frame_start, sc.frame_end, amp=9.0, period=22,
+                             seed=len(cart.name))
     li = look.point(f"{cart.name}_LanternLight", (0, 0, 0), color=(1.0, 0.66, 0.35),
                     power=power, radius=0.12)
     li.parent = cart
-    li.location = (0.42, 0.62, minecart.WALL_TOP + 0.12)
+    li.location = (hx, hy, z_ear - 0.27)
     li.data.shadow_soft_size = 0.12
     return lan, li
 

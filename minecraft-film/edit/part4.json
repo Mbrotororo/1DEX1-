@@ -1,0 +1,77 @@
+{
+ "fps": 24,
+ "music_gain": 0.7,
+ "sfx_volume": 1.8,
+ "shots": [
+  {
+   "shot": "s7_010",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s7_020",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s7_030",
+   "in": 1,
+   "out": 144
+  },
+  {
+   "shot": "s7_040",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s7_050",
+   "in": 1,
+   "out": 120
+  },
+  {
+   "shot": "s7_060",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s7_070",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s7_080",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s7_090",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s7_100",
+   "in": 1,
+   "out": 240
+  }
+ ],
+ "music": [
+  {
+   "track": "Movement Proposition.mp3",
+   "at": 0.0,
+   "from": 0.0,
+   "fade_in": 0.5,
+   "fade_out": 2.5,
+   "until": 41.5,
+   "volume": 0.85
+  },
+  {
+   "track": "The Descent.mp3",
+   "at": 43.0,
+   "from": 100.0,
+   "fade_in": 3.0,
+   "fade_out": 3.0,
+   "until": 79.0,
+   "volume": 0.6
+  }
+ ]
+}

@@ -32,6 +32,7 @@ TUN_TOP = 129                  # верхний ряд воздуха (пото�
 TUN_END = 158                  # задняя стенка тоннеля
 PLAT = (33, EDGE_Y, 47, MOUTH_Y - 1)   # площадка: x0, y0, x1, y1 (блоки)
 MOON_EL, MOON_AZ = 14.0, 160.0
+KEY_EL = 30.0          # высота лампы «луны» (выше диска, чтобы донжон не затенял уступ)
 TOWER_TOP = (0.0, 22.0, 146.0)  # вершина башни яйца (за ней луна)
 G = 16.0                       # тяготение вагонеток (как в игре), м/с²
 
@@ -165,13 +166,17 @@ def ground(x, y):
     return float(world.ground(math.floor(x), math.floor(y)) + 1)
 
 
-def outside(F0, F1, *, exposure=1.7, fog=0.001, moon_power=1.8):
+def outside(F0, F1, *, exposure=1.7, fog=0.001, moon_power=1.3):
     world.HMOD = hmod
     world.NO_TREES = [(28, 118, 54, 175), on_path]
     O = S5.siege(F0, F1, moon_el=MOON_EL, moon_az=MOON_AZ, extra=_extra, fog=fog,
                  exposure=exposure)
     # на скале своих огней нет: луна ярче (красный ключ) + холодный свет неба
     O["sun"].data.energy = moon_power
+    # диск луны стоит за донжоном, и при её 14° донжон бросает тень на уступ —
+    # лица в темноте. Лампу «луны» поднимаем выше диска: тени нет, свет тот же.
+    d = look.sun_vector(KEY_EL, MOON_AZ + 8.0)
+    O["sun"].rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     look.area("LedgeSky", (40.0, 150.0, FLOOR + 40.0), (40.0, 132.0, FLOOR), size=50.0,
               power=2600.0, color=(0.45, 0.52, 0.95), shadow=False)
     tr = minecart.Track([(AXIS_X, TUN_END - 0.5, FLOOR), (AXIS_X, float(EDGE_Y), FLOOR)])
