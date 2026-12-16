@@ -171,7 +171,7 @@ def build():
     a.pose(110, fight._add(STANCE, {"chest": (12, 0, 0), "head": (-8, 0, 0)}),
            easing="EASE_IN_OUT")
     # перехват: топор за голову — сейчас бросит
-    WIND = fight._add(STANCE, {"arm_up.R": (-150, 0, -16), "arm_lo.R": (-50, 0, 0),
+    WIND = fight._add(STANCE, {"arm_up.R": (-150, 0, 30), "arm_lo.R": (-50, 0, 0),
                                "arm_up.L": (-50, 0, 24), "arm_lo.L": (-20, 0, 0),
                                "chest": (-10, 18, 0), "head": (-4, -14, 0),
                                "leg_up.R": (14, 0, 0), "leg_lo.R": (20, 0, 0)})
@@ -199,10 +199,10 @@ def build():
                                               "arm_lo.R": (-20, 0, 0), "chest": (6, 0, 0),
                                               "head": (-4, 0, 0)})
     RAISE0 = fight._add(HB_LOW, {"head": (30, 0, 0), "chest": (-4, 0, 0),
-                                 "arm_up.R": (-120, 0, -40), "arm_lo.R": (-30, 0, 0),
+                                 "arm_up.R": (-120, 0, 30), "arm_lo.R": (-30, 0, 0),
                                  "arm_up.L": (-30, 0, 10)})          # меч — за правым плечом
     RAISE = fight._add(HB_LOW, {"head": (26, 0, 0), "chest": (-12, 0, 0),
-                                "arm_up.R": (-160, 0, -32), "arm_lo.R": (-26, 0, 0),
+                                "arm_up.R": (-160, 0, 30), "arm_lo.R": (-26, 0, 0),
                                 "arm_up.L": (-40, 0, 20), "arm_lo.L": (-20, 0, 0)})
     hb.pose(F0, RAISE0)
     hb.pose(T_TOP, RAISE, easing="EASE_OUT")

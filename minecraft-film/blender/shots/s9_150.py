@@ -116,11 +116,11 @@ def build():
                                               "arm_lo.R": (-40, 0, 0), "chest": (8, 0, 0),
                                               "head": (-6, 0, 0),
                                               "leg_up.R": (-10, 0, 0), "leg_lo.R": (16, 0, 0)})
-    WIND = fight._add(STANCE, {"arm_up.R": (-150, 0, -36), "arm_lo.R": (-50, 0, 0),
+    WIND = fight._add(STANCE, {"arm_up.R": (-150, 0, 30), "arm_lo.R": (-50, 0, 0),
                                "arm_up.L": (-50, 0, 24), "arm_lo.L": (-20, 0, 0),
                                "chest": (-10, 18, 0), "head": (-4, -14, 0),
                                "leg_up.R": (14, 0, 0), "leg_lo.R": (20, 0, 0)})
-    REL = fight._add(STANCE, {"arm_up.R": (-70, 0, -18), "arm_lo.R": (-4, 0, 0),
+    REL = fight._add(STANCE, {"arm_up.R": (-70, 0, -6), "arm_lo.R": (-4, 0, 0),
                               "arm_up.L": (-20, 0, 30), "arm_lo.L": (-30, 0, 0),
                               "chest": (22, -20, 0), "head": (-14, 14, 0),
                               "leg_up.L": (-30, 0, 0), "leg_lo.L": (20, 0, 0),

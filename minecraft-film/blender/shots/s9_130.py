@@ -85,7 +85,7 @@ def build():
     LOOM = fight._add(HB_LOW, {"head": (38, -4, 0), "chest": (10, 0, 0),
                                "arm_up.R": (-20, 0, -26)})
     RAISE0 = fight._add(HB_LOW, {"head": (30, 0, 0), "chest": (-4, 0, 0),
-                                 "arm_up.R": (-120, 0, -40), "arm_lo.R": (-30, 0, 0),
+                                 "arm_up.R": (-120, 0, 30), "arm_lo.R": (-30, 0, 0),
                                  "arm_up.L": (-30, 0, 10)})          # меч — за правым плечом
     hb.pose(F0, fight._add(LOOM, {"head": (36, 2, 0), "arm_up.R": (-26, 0, -24)}))
     hb.pose(T_RAISE, fight._add(LOOM, {"head": (34, 0, 0)}), easing="EASE_IN_OUT")
