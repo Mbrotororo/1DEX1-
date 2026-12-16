@@ -26,8 +26,8 @@ F0, F1 = 1, 300
 CUT_B, CUT_C = 81, 216
 T_WALK = 6
 SPEED = 1.0
-KNEEL_GAP = 0.86              # от середины яйца до корня на колене
-LEAN = 44                     # наклон корпуса к яйцу
+LEAN = 66                     # наклон корпуса к яйцу
+K_GRAB = 0.78                 # берёт яйцо за бока повыше (низ ему не достать)
 T_REACH0 = 132                # руки тянутся
 T_HESIT = 148                 # замер в 15 см от яйца
 T_BACK = 158                  # чуть отвёл руки
@@ -51,7 +51,7 @@ def build():
     p0 = S10.ground(S10.STOP)
     tdir = (ring - p0).xy.to_3d().normalized()        # куда он идёт и смотрит
     right = Vector((tdir.y, -tdir.x, 0.0))             # его правая рука
-    kneel_at = S10.ground(ring - tdir * KNEEL_GAP)
+    kneel_at = S10.ground(S10.KNEEL_AT)
     turn = S10.heading(p0, ring)
 
     # ------------------------------------------------ 1DEX1
@@ -63,9 +63,15 @@ def build():
     t_kn = f_arr + 4
     a.pose(f_arr, "idle", extra={"chest": (6, 0, 0), "head": (26, 0, 0)}, easing="EASE_OUT")
     kneel = S10.KNEEL
-    a.pose(t_kn + 14, kneel, extra={"chest": (10, 0, 0), "head": (24, 0, 0)},
-           easing="EASE_IN_OUT")
-    sfx.at(t_kn + 12, "step/grass3", obj=a.rig, vol=0.5, pitch=0.8)
+    # опускается сразу на оба колена (устал; одно колено упёрлось бы в яйцо)
+    a.pose(t_kn + 8, "idle", extra={"chest": (16, 0, 0), "head": (16, 0, 0),
+                                   "leg_up.R": (-30, 0, 0), "leg_lo.R": (50, 0, 0),
+                                   "leg_up.L": (-30, 0, 0), "leg_lo.L": (50, 0, 0),
+                                   "drop": 1.6}, easing="EASE_IN")
+    a.pose(t_kn + 16, kneel, extra={"chest": (10, 0, 0), "head": (24, 0, 0)},
+           easing="EASE_OUT")
+    sfx.at(t_kn + 15, "step/grass3", obj=a.rig, vol=0.5, pitch=0.8)
+    sfx.at(t_kn + 16, "step/grass1", obj=a.rig, vol=0.45, pitch=0.75)
     # тянется: корпус к яйцу, руки вперёд-вниз (точно кисти ставит reach ниже)
     lean = {"chest": (LEAN, 0, 0), "head": (-6, 0, 0)}
     reach_pose = dict(lean, **{"arm_up.R": (-50, 0, 10), "arm_lo.R": (-20, 0, 0),
@@ -78,9 +84,9 @@ def build():
     # поднимает и выпрямляется; яйцо у груди
     hold = dict(S10.EGG_HUG, chest=(6, 0, 0), head=(22, 0, 0))
     a.pose(T_HOLD, kneel, extra=hold, easing="EASE_IN_OUT")
-    a.pose(CUT_C + 20, kneel, extra=dict(hold, head=(16, 0, 0), chest=(2, 0, 0)),
+    a.pose(CUT_C + 20, kneel, extra=dict(hold, head=(6, 0, 0), chest=(2, 0, 0)),
            easing="EASE_IN_OUT")
-    a.pose(F1, kneel, extra=dict(hold, head=(12, 0, 0), chest=(0, 0, 0)), easing="EASE_IN_OUT")
+    a.pose(F1, kneel, extra=S10.HOLD_END, easing="EASE_IN_OUT")
     # лицо: страх → удивление → облегчение → улыбка сквозь слёзы
     a.face(T_REACH0, brows="up", mouth=0.0)
     a.face(T_HESIT, brows="sad", mouth=0.1, lids=0.0)
@@ -123,17 +129,23 @@ def build():
         glow.keyframe_insert("location", frame=f)
     sc.frame_set(F0)
 
+    hw_grab = S10.egg_half_width(egg, K_GRAB)
+    hw_hold = w_e / 2
+
     def side_pt(f, side, gap):
-        """Кисть side у бока яйца (gap — зазор от поверхности, м)."""
+        """Кисть side у бока яйца (gap — зазор от поверхности, м). На земле
+        берёт повыше (K_GRAB), у груди — по середине, как в S10.hug."""
         m = egg_m(f)
-        c = m @ Vector((0.0, 0.0, 0.42 * h_e / m.to_scale().z))     # чуть ниже середины
+        u = 0.0 if f <= T_LIFT else (1.0 if f >= T_HOLD else
+                                      _smooth((f - T_LIFT) / (T_HOLD - T_LIFT)))
+        k = K_GRAB + (0.42 - K_GRAB) * u
+        hw = hw_grab + (hw_hold - hw_grab) * u
+        c = m @ Vector((0.0, 0.0, k * h_e / m.to_scale().z))
         sgn = 1.0 if side == "R" else -1.0
-        r = m.to_3x3().normalized() @ Vector((1.0, 0.0, 0.0))
-        # ось «вправо» яйца совпадает с его правой рукой: берём ту, что ближе
-        if r.dot(right) < 0:
-            r = -r
-        r = (r - Vector((0, 0, r.z))).normalized() if f <= T_LIFT else r
-        return c + r * sgn * (w_e / 2 + 0.06 + gap)
+        # он не поворачивается на коленях: бока яйца — по его правой/левой руке;
+        # «не решается» — кисти выше и ближе к себе, чуть в стороны
+        away = (Vector((0, 0, 0.75)) - tdir * 0.45 + right * sgn * 0.35).normalized()
+        return c + right * sgn * (hw + S10.PALM) + away * gap
 
     def gap_of(f):
         if f <= T_HESIT:
@@ -162,21 +174,26 @@ def build():
          30),
     ], ease="EASE_IN_OUT", shake=0.004, seed=10022)
     # B: сбоку (с его правой стороны), средний план: он, яйцо, кольцо
+    # (он входит в кадр стоя — голова не должна резаться: камера выше и дальше,
+    # пока он идёт; когда опустился на колени — ниже и ближе)
     mid = kneel_at.lerp(ring, 0.5)
-    cb = mid + right * 3.6 + tdir * 0.3 + Vector((0, 0, 1.0))
+    cb = mid + right * 4.6 + tdir * 0.3 + Vector((0, 0, 1.2))
     look.camera_move(cams["B"], [
-        (CUT_B, tuple(cb + right * 0.4), tuple(mid + Vector((0, 0, 0.75))), 34),
-        (CUT_C - 1, tuple(cb - right * 0.5), tuple(mid + Vector((0, 0, 0.65))), 38),
+        (CUT_B, tuple(cb + right * 0.4), tuple(mid + Vector((0, 0, 1.0)) - tdir * 0.6), 30),
+        (t_kn + 16, tuple(cb), tuple(mid + Vector((0, 0, 0.8))), 32),
+        (CUT_C - 1, tuple(cb - right * 0.9 + Vector((0, 0, -0.1))), tuple(mid + Vector((0, 0, 0.72))),
+         36),
     ], ease="EASE_IN_OUT", shake=0.005, seed=10023)
     # C: крупно, спереди-справа на уровне лица (над яйцом)
     sc.frame_set(CUT_C + 30)
     head = a.rig.matrix_world @ a.rig.pose.bones["head"].head
-    cc = head + tdir * -1.25 + right * 0.45 + Vector((0, 0, 0.02))
+    # спереди-справа и выше яйца: лицо над яйцом, свет снизу от него
+    cc = head + tdir * 1.15 + right * 0.7 + Vector((0, 0, 0.42))
     look.camera_move(cams["C"], [
-        (CUT_C, tuple(cc - tdir * 0.15), tuple(head + Vector((0, 0, 0.16))), 60),
-        (F1, tuple(cc + tdir * 0.1), tuple(head + Vector((0, 0, 0.14))), 64),
+        (CUT_C, tuple(cc + tdir * 0.15), tuple(head + Vector((0, 0, 0.2))), 48),
+        (F1, tuple(cc - tdir * 0.1), tuple(head + Vector((0, 0, 0.18))), 52),
     ], ease="EASE_IN_OUT", shake=0.004, seed=10024)
     print(f"S10_020 дошёл {f_arr}, колено {t_kn + 14}, коснулся {T_TOUCH}, у груди {T_HOLD}; "
-          f"промах кистей {miss:.3f} м; яйцо {h_e:.2f}×{w_e:.2f} м; "
+          f"промах кистей {miss:.3f} м; яйцо {h_e:.2f}×{w_e:.2f} м (бок на {K_GRAB}: {hw_grab:.2f}); "
           f"колено в ({kneel_at.x:.2f}, {kneel_at.y:.2f})")
     return dict(frames=(F0, F1))

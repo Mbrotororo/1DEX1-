@@ -61,18 +61,19 @@ def _cams(sc, names, cuts_at, lens=35):
     return cams, look.view_proxy(cuts)
 
 
-def field(F0, F1, names, cuts_at, *, seed, fog=0.012, sun=None, ring=True, egg=True,
+def field(F0, F1, names, cuts_at, *, seed, fog=0.004, sun=None, ring=True, egg=True,
           egg_beats=()):
     """Утро на поле. names — буквы камер, cuts_at — кадры склеек (первая — F0).
     Возвращает dict(Z, scene, cams, view, egg, egg_light)."""
     sun = dict(SUN_FIELD, **(sun or {}))
     world.HMOD = S9.crater_hmod
     # поле в низине: туман долины здесь в полную силу (ночью 0,045 — серая
-    # стена); утром — лёгкая дымка, как в Легенде на этом же месте (s0: 0,010)
+    # стена); утром — лёгкая дымка. Камера у травы стоит внутри этого слоя:
+    # плотнее 0,004 — кадр серый и в «сетке» объёмного тумана
     info = world.build(seed=7, frames=(F0, F1), extra=S9.blast_hole, fog_density=fog)
     Z = info["castle_z"]
     sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
-    sc.eevee.volumetric_end = 900
+    sc.eevee.volumetric_end = 400
     look.world("golden", elev=sun["elev"], azim=sun["azim"], fog_density=0.0)
     look.sun("golden", elev=sun["elev"], azim=sun["azim"], power=5.6)
     look.compositor(grade="warm", bloom=0.65, vignette=0.28, threshold=0.85)
@@ -153,17 +154,35 @@ def keeper(*, frame=1, loc=(0, 0, 0), turn=0.0, staff=True):
 # усталый: плечи опущены, голова чуть вниз
 TIRED = {"chest": (8, 0, 0), "head": (10, 0, 0), "arm_up.R": (4, 0, -4), "arm_up.L": (4, 0, 4)}
 # на одном колене (левое колено на земле, правая стопа впереди) — anim "kneel"
-KNEEL = anim.POSES["kneel"]
+KNEEL1 = anim.POSES["kneel"]
+# на обоих коленях: бёдра прямые, голени назад по траве. Перед коленями ничего
+# не торчит, поэтому яйцо — вплотную, и руки достают до него (на одном колене
+# плечи слишком высоко, а правое колено упирается в яйцо)
+KNEEL = {"leg_up.R": (0, 0, 0), "leg_lo.R": (90, 0, 0),
+         "leg_up.L": (0, 0, 0), "leg_lo.L": (90, 0, 0), "drop": 3.95}
 EGG_HUG = S6.EGG_HUG
 
 
 # ---------------------------------------------------------------- у кольца
 TDIR = -_DIR                                   # куда он смотрит, стоя у яйца (на запад)
 RIGHT = Vector((TDIR.y, -TDIR.x, 0.0))         # его правая рука
-KNEEL_GAP = 0.86                               # от середины яйца до корня на колене
+KNEEL_GAP = 0.42                               # от середины яйца до корня на коленях
 KNEEL_AT = RING - TDIR * KNEEL_GAP
+PALM = 0.10                                    # середина кисти от поверхности яйца, м
 # поза s10_020 в конце: на колене, яйцо у груди
-HOLD_END = dict(EGG_HUG, head=(12, 0, 0), chest=(0, 0, 0))
+HOLD_END = dict(EGG_HUG, head=(0, 0, 0), chest=(0, 0, 0))
+
+
+def egg_half_width(egg, k):
+    """Полуширина яйца (м, по миру) на высоте k·h от низа: по вершинам меша."""
+    me = egg.data
+    sx = egg.matrix_world.to_scale()
+    zs = [v.co.z for v in me.vertices]
+    z0, z1 = min(zs), max(zs)
+    zk = z0 + (z1 - z0) * k
+    band = (z1 - z0) * 0.08
+    xs = [max(abs(v.co.x), abs(v.co.y)) for v in me.vertices if abs(v.co.z - zk) <= band]
+    return (max(xs) if xs else (z1 - z0) * 0.4) * sx.x
 
 
 def kneel_turn():
@@ -211,9 +230,317 @@ def hug(a, held, frames, *, gap=0.0, ease_in=0):
         if r.dot(rig_r) < 0:
             r = -r
         sgn = 1.0 if side == "R" else -1.0
-        return c + r.normalized() * sgn * (w / 2 + 0.06 + gap)
+        # кисть (коробка 4 px) — на 1–2 см в яйце: держит, а не висит рядом
+        return c + r.normalized() * sgn * (w / 2 + PALM + gap)
     worst = 0.0
     for side in ("R", "L"):
         worst = max(worst, fight.reach(a, side, frames, lambda f, s=side: pt(f, s),
                                        ease_in=ease_in))
     return worst
+
+
+# ================================================================ двор замка
+# Тренировочный двор сцены 1 (castle.py, sets.py), утро после боя. Посвящение —
+# у стойки с мечами (x 9…11, y −29): 1DEX1 идёт на юг по коридору из рыцарей и
+# встаёт на колено лицом к югу; Командор ждёт его спиной к стойке. Солнце —
+# с юго-запада, невысоко: лицо 1DEX1 (смотрит на юг) освещено сбоку-спереди,
+# у Командора — контровой свет по плечам и плащу.
+YARD_SUN = dict(elev=30.0, azim=135.0)
+AXIS_X = 10.5                         # ось коридора (= середина стойки)
+DEX_KNEEL_Y = -21.6                   # где 1DEX1 стоит на колене (лицом на юг)
+CMD_Y = -22.75                        # Командор (лицом на север)
+CORRIDOR = [(AXIS_X + sx * 1.95, y) for y in (-12.0, -14.2, -16.4, -18.6) for sx in (-1, 1)]
+KEEPER_AT = (AXIS_X + 1.6, -23.35)    # Хранительница с яйцом — справа от Командора (восток)
+WHITE_AT = (AXIS_X + 3.4, -20.6)       # Белый и Шеф — у восточного края, за строем
+CHEF_AT = (AXIS_X + 3.5, -18.7)
+SKIN_CMD = "skins/knights/commander_bandaged.png"
+TRIDENT_BROKEN = "props/ice_trident_broken.png"
+
+
+def yard(F0, F1, names, cuts_at, *, seed, sun=None, smoke=True):
+    """Утро во дворе. → dict(Z, scene, cams, view)."""
+    sun = dict(YARD_SUN, **(sun or {}))
+    world.HMOD = None
+    info = world.build(seed=7, frames=(F0, F1))
+    Z = info["castle_z"]
+    sc = look.setup_render(res=(1280, 720), samples=16, frame_range=(F0, F1))
+    look.world("golden", elev=sun["elev"], azim=sun["azim"])
+    look.sun("golden", elev=sun["elev"], azim=sun["azim"], power=5.0)
+    look.compositor(grade="warm", bloom=0.55, vignette=0.3, threshold=0.85)
+    sc.view_settings.exposure += 0.15
+    for ob in bpy.data.objects:
+        if ob.type == "LIGHT" and ob.name.startswith("Castle_L"):
+            ob.data.energy *= 0.15
+    cams, view = _cams(sc, names, cuts_at)
+    if smoke:
+        # дым от потушенных пожаров: у ворот и над кухней — далеко за спинами
+        for i, (x, y, z) in enumerate([(0.5, -41.5, Z + 1.0), (31.0, 14.0, Z + 7.0),
+                                       (-30.0, -30.0, Z + 0.5)]):
+            particles.smoke(f"MorningSmoke{i}", (x, y, z), (F0, F1), kind="smoke", rate=2.0,
+                            life=(70, 110), rise=1.6, drift=(-0.6, -0.25), size=(1.2, 4.0),
+                            spread=0.8, seed=seed + i)
+    # мягкий тёплый свет неба: лица в тени не проваливаются в черноту
+    c = Vector((AXIS_X, DEX_KNEEL_Y, Z))
+    look.area("YardSky", tuple(c + Vector((-6.0, -14.0, 22.0))), tuple(c), size=40.0,
+              power=1600.0, color=(1.0, 0.88, 0.75), shadow=False)
+    sfx.at(F0, "synth/wind", vol=0.12, flat=True, var=0.0, dur=(F1 - F0) / 24.0 + 0.5)
+    return dict(Z=Z, scene=sc, cams=cams, view=view)
+
+
+def commander(*, frame=1, loc=None, turn=0.0, trident=True, wind=0.6):
+    """Командор после боя: левая рука перевязана, плащ, обломок ледяного
+    трезубца в правой (тот же хват, что у целого: рукоять не тронута)."""
+    from mcfilm import cloth, paths
+    import os
+    ch = character.build("Commander", SKIN_CMD, face="commander")
+    cape = cloth.cape(ch, wind=wind, seed=5)
+    c = anim.Anim(ch)
+    c.ch, c.cape, c.weapon = ch, cape, None
+    if loc is not None:
+        c.place(frame, loc, turn=turn)
+    if trident:
+        tri = items.build(os.path.join(paths.FILM, TRIDENT_BROKEN), px=0.068, grip=(5.0, 11.0),
+                          obj_name="IceTridentBroken")
+        c.pose(frame, "hold")
+        bpy.context.scene.frame_set(frame)
+        c.weapon = items.hold(ch, tri, "R", tilt=48)
+    return c
+
+
+def knights_corridor(Z, F0, F1, *, seed=0, shields=True, n=None):
+    """Рыцари двумя шеренгами вдоль оси AXIS_X, лицом друг к другу; меч в правой,
+    щит в левой. → [Anim] (с запада на восток по рядам, с севера на юг)."""
+    from mcfilm import sets
+    out = []
+    pts = CORRIDOR[:n] if n else CORRIDOR
+    for i, (x, y) in enumerate(pts):
+        k = S5.knight(f"YK{i}", sets.KNIGHT_SKINS[i % len(sets.KNIGHT_SKINS)], shield=shields)
+        to = (AXIS_X, y)
+        k.place(F0, (x, y, Z), turn=heading((x, y), to))
+        k.pose(F0, "hold")
+        out.append(k)
+    return out
+
+
+def chef(*, frame=1, loc=None, turn=0.0):
+    ch = character.build("Chef", "skins/04_shef.png")
+    a = anim.Anim(ch)
+    a.ch = ch
+    if loc is not None:
+        a.place(frame, loc, turn=turn)
+    return a
+
+
+def white(*, frame=1, loc=None, turn=0.0):
+    """Белый: лук лежит на спине."""
+    ch = character.build("Beliy", "skins/11_beliy.png")
+    bow = items.build("beliy_bow", obj_name="Beliy_bow")
+    items.on_back(ch, bow, "bow")
+    a = anim.Anim(ch)
+    a.ch = ch
+    if loc is not None:
+        a.place(frame, loc, turn=turn)
+    return a
+
+
+def keeper_with_egg(frame, loc, turn, *, F1, view=None, beats=(), seed=0):
+    """Хранительница несёт яйцо в обеих руках (посох оставила): → (k, egg, glow)."""
+    k = keeper(frame=frame, loc=loc, turn=turn, staff=False)
+    egg, glow = held_egg(k, frame, view=view, F1=F1, beats=beats, seed=seed)
+    k.pose(frame, "idle", extra=EGG_HUG)
+    return k, egg, glow
+
+
+def rack_iron_swords(Z):
+    """На стойке — настоящие рыцарские мечи (железные) вместо деревянных."""
+    from mcfilm import sets
+    out = []
+    for i, x in enumerate(sets.RACK_X):
+        sw = items.build("iron_sword", obj_name=f"Rack_iron_{i}")
+        sw.matrix_world = sets.rack_sword_matrix(sw, Z, x)
+        out.append(sw)
+    return out
+
+
+def weapon_tip_local(weapon):
+    """Самая дальняя от рукояти точка спрайта (острие), в осях предмета."""
+    vs = [v.co for v in weapon.data.vertices]
+    return max(vs, key=lambda v: v.x * v.x + v.y * v.y).copy()
+
+
+def tip_reach(a, side, weapon, frames, target_fn, *, iters=12, damp=0.5):
+    """После finish(): острие weapon (в кулаке side) — в точке target_fn(f) на
+    кадрах frames. Рука тянется кистью (fight.reach), поправка на то, где
+    острие относительно кисти, — итерациями. → худший промах острия, м."""
+    from mcfilm import fight
+    sc = bpy.context.scene
+    rig = a.rig
+    pb = rig.pose.bones[f"hand.{side}"]
+    tip_l = weapon_tip_local(weapon)
+
+    def hand():
+        return (rig.matrix_world @ pb.matrix).translation.copy()
+
+    def step(f):
+        # шаг с затуханием: без него решение прыгает между двумя положениями
+        tip = weapon.matrix_world @ tip_l
+        h = hand()
+        want = target_fn(f) - (tip - h)
+        return h + (want - h) * damp
+
+    for _ in range(iters):
+        fight.reach(a, side, frames, step)
+    worst = 0.0
+    for f in frames:
+        sc.frame_set(f)
+        worst = max(worst, ((weapon.matrix_world @ tip_l) - target_fn(f)).length)
+    return worst
+
+
+def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10)):
+    """После finish(): острие длинного оружия (трезубец, меч) в кулаке side — в
+    точке target_fn(f) на кадрах frames (подряд). Рука и оружие — один рычаг от
+    плеча: сгиб локтя — по длине до цели, плечо — поворот на цель; из всех
+    поворотов вокруг оси «плечо → цель» берётся тот, где кисть выше (high > 0):
+    оружие опускается на цель сверху, а не тычет снизу. blend — за сколько
+    кадров от краёв окна рука переходит из своей позы (ключи до/после) в
+    «кисть выше»: если target_fn на краях — там, где острие в позе
+    (pose_tip), рывка нет. → худший промах острия, м."""
+    from mathutils import Euler, Quaternion
+    from mcfilm import fight
+    sc = bpy.context.scene
+    rig = a.rig
+    P = rig.pose.bones
+    tip_l = weapon_tip_local(weapon)
+    sgn = 1.0 if side == "L" else -1.0
+    N = 72
+    sols = []
+    for f in frames:
+        sc.frame_set(f)
+        c = fight._cache(a, side)
+        hand_w = rig.matrix_world @ P[f"hand.{side}"].matrix
+        tip_h = hand_w.inverted() @ (weapon.matrix_world @ tip_l)
+        l_cur = tuple(P[f"arm_lo.{side}"].rotation_euler)
+        u_cur = P[f"arm_up.{side}"].rotation_euler.copy()
+        base = c["chest"] @ c["up_rel"]
+        T = base.inverted() @ Vector(target_fn(f))
+        e = c["lo_rel"].translation.copy()
+        el_now = Euler(u_cur, "XYZ").to_matrix() @ e          # локоть в позе (оси плеча)
+
+        def chain(x):
+            m = c["lo_rel"] @ Euler((x, l_cur[1], l_cur[2]), "YXZ").to_matrix().to_4x4() @ \
+                c["hand_rel"]
+            return m @ tip_h, m.translation.copy()
+
+        d = T.length
+        xs = [math.radians(v) for v in range(-155, 6)]
+        k = min(range(len(xs)), key=lambda i: abs(chain(xs[i])[0].length - d))
+        x = xs[k]
+        lo_, hi_ = xs[max(k - 1, 0)], xs[min(k + 1, len(xs) - 1)]
+        for _ in range(30):
+            m1, m2 = x - (x - lo_) / 2, x + (hi_ - x) / 2
+            if abs(chain(m1)[0].length - d) < abs(chain(m2)[0].length - d):
+                hi_, x = x, m1
+            else:
+                lo_, x = x, m2
+        v, hp = chain(x)
+        tdir = T.normalized()
+        q0 = v.normalized().rotation_difference(tdir)
+        out = (base.to_3x3() @ Vector((sgn, 0, 0))).normalized()
+        best, near = None, None
+        for j in range(N):
+            q = Quaternion(tdir, 2 * math.pi * j / N) @ q0
+            hw = base @ (q.to_matrix() @ hp)
+            el = q.to_matrix() @ e
+            elw = base.to_3x3() @ el
+            score = high * hw.z + 0.25 * elw.dot(out)
+            if best is None or score > best[0]:
+                best = (score, j)
+            dist = (el - el_now).length
+            if near is None or dist < near[0]:
+                near = (dist, j)
+        sols.append(dict(f=f, x=x, l=l_cur, u=u_cur, q0=q0, tdir=tdir, best=best[1],
+                         near=near[1]))
+    # фаза: от позы — к «кисть выше» — к позе (по кругу, кратчайшим путём)
+    n = len(sols)
+    b_in, b_out = blend
+
+    def mix(j0, j1, t):
+        dj = ((j1 - j0 + N / 2) % N) - N / 2
+        return j0 + dj * t
+
+    for i, s_ in enumerate(sols):
+        ph = s_["best"]
+        if b_in and i < b_in:
+            t = i / b_in
+            ph = mix(s_["near"], s_["best"], t * t * (3 - 2 * t))
+        if b_out and i >= n - b_out:
+            t = (n - 1 - i) / b_out
+            ph = mix(s_["near"], ph, t * t * (3 - 2 * t))
+        q = Quaternion(s_["tdir"], 2 * math.pi * ph / N) @ s_["q0"]
+        up = q.to_matrix().to_euler("XYZ", s_["u"])
+        a.bone_rot(f"arm_up.{side}", s_["f"], tuple(math.degrees(v_) for v_ in up))
+        a.bone_rot(f"arm_lo.{side}", s_["f"], (math.degrees(s_["x"]), math.degrees(s_["l"][1]),
+                                               math.degrees(s_["l"][2])))
+    for fc in a._fc.values():
+        fc.update()
+    worst = 0.0
+    for f in frames:
+        sc.frame_set(f)
+        worst = max(worst, ((weapon.matrix_world @ tip_l) - Vector(target_fn(f))).length)
+    return worst
+
+
+def pose_tip(a, weapon, frame):
+    """Где острие weapon в кадре frame по ключам позы (до lever_reach)."""
+    bpy.context.scene.frame_set(frame)
+    return (weapon.matrix_world @ weapon_tip_local(weapon)).copy()
+
+
+BADGE = "props/order_badge.png"
+BADGE_PX = 0.011                       # герб 10×12 px → 11×13 см
+# герб на груди 1DEX1 — посередине, чуть выше середины груди (оси рига в покое:
+# лицом к −Y; грудь — 8×12×4 px, перед на 2 px от оси)
+BADGE_ON_CHEST = ((0.0, -0.128, 1.2), (90.0, 0.0, 0.0))
+
+
+def badge(name):
+    from mcfilm import paths
+    import os
+    return items.build(os.path.join(paths.FILM, BADGE), px=BADGE_PX, grip=(5, 6), obj_name=name)
+
+
+def local_pt(a, p, frame=None):
+    """Точка в осях рига (как в покое: лицом к −Y, левая рука +X) → мир."""
+    if frame is not None:
+        bpy.context.scene.frame_set(frame)
+    return a.rig.matrix_world @ Vector(p)
+
+
+def step_back(a, f, frm, to, turn, *, base="hold", extra=None, n=16):
+    """Два шага назад (не поворачиваясь): правая нога, потом левая."""
+    from mcfilm.anim import _add as add
+    e = extra or {}
+    mid = tuple((x + y) / 2 for x, y in zip(frm, to))
+    h = n // 4
+    a.place(f, frm, turn)
+    a.pose(f, base, extra=e)
+    a.pose(f + h, base, extra=add(e, {"leg_up.R": (22, 0, 0), "leg_lo.R": (28, 0, 0)}))
+    a.place(f + 2 * h, mid, turn)
+    a.pose(f + 2 * h, base, extra=add(e, {"leg_up.R": (12, 0, 0), "leg_up.L": (-8, 0, 0)}))
+    a.pose(f + 3 * h, base, extra=add(e, {"leg_up.L": (20, 0, 0), "leg_lo.L": (28, 0, 0)}))
+    a.place(f + n, to, turn)
+    a.pose(f + n, base, extra=e)
+    return f + n
+
+
+def path(keys):
+    """Плавный путь по ключам [(кадр, Vector)] → функция кадр → точка."""
+    def at(f):
+        for (fa, pa), (fb, pb) in zip(keys, keys[1:]):
+            if fa <= f <= fb:
+                u = (f - fa) / max(fb - fa, 1)
+                u = u * u * (3 - 2 * u)
+                return pa.lerp(pb, u)
+        return keys[0][1] if f < keys[0][0] else keys[-1][1]
+    return at
