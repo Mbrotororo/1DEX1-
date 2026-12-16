@@ -15,7 +15,7 @@ import os
 
 from mathutils import Vector
 
-from mcfilm import fight, items, look, paths, sfx
+from mcfilm import fight, grip, items, look, paths, sfx
 
 from shots import s5_common as S5
 from shots import s10_common as S10
@@ -135,6 +135,7 @@ def build():
     S5.key_visible(knife, T_ONION - 2, True)
     sfx.at(T_ONION - 6, "item/armor/equip_leather2", obj=chef.rig, vol=0.3)
 
+    quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
     # руки Шефа: правая — к глазам (под очки), трёт; потом в фартук; режет
     eye = S10.local_pt(chef, (-0.10, -0.30, 1.62), T_WIPE0)
     side = (S10.local_pt(chef, (1, 0, 0), T_WIPE0) - S10.local_pt(chef, (0, 0, 0), T_WIPE0))
@@ -218,6 +219,8 @@ def build():
         for t in STRIKES:
             sfx.at(t + off, "item/shield/block", obj=k.rig, vol=0.55, pitch=0.9 + 0.05 * (i % 3))
     hug = S10.hug(keeper, egg, list(range(F0, F1 + 1)))
+
+    quiet.__exit__(None, None, None)
 
     # ------------------------------------------------ камеры
     look.camera_move(cams["A"], [

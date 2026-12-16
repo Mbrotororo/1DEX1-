@@ -12,7 +12,7 @@ import os
 
 from mathutils import Vector
 
-from mcfilm import fight, items, look, paths, sfx
+from mcfilm import fight, grip, items, look, paths, sfx
 
 from shots import s10_common as S10
 
@@ -86,6 +86,7 @@ def build():
     d.life(F0, F1, seed=10083, amount=0.25, blinks=True, gaze=False)
     d.finish()
 
+    quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
     # кулак к груди: Белый — к сердцу (левая сторона груди), 1DEX1 — тоже,
     # рядом с гербом (он посередине)
     miss = _taps(w, "R", TAPS_W, lambda f, y: S10.local_pt(w, (0.15, y, 1.22), f), T_SMILE)
@@ -95,6 +96,8 @@ def build():
         sfx.at(t, "item/armor/equip_leather3", obj=w.rig, vol=0.3, pitch=0.8)
     for t in TAPS_D:
         sfx.at(t, "item/armor/equip_leather3", obj=d.rig, vol=0.3, pitch=0.8)
+
+    quiet.__exit__(None, None, None)
 
     # камеры: A — на Белого со стороны 1DEX1, B — на 1DEX1 со стороны Белого
     wp = Vector((*S10.WHITE_AT, Z))

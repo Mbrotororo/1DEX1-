@@ -21,7 +21,7 @@ import math
 
 from mathutils import Vector
 
-from mcfilm import items, look, sfx
+from mcfilm import grip, items, look, sfx
 
 from shots import s10_common as S10
 
@@ -116,6 +116,7 @@ def build():
     items.regrip(c.weapon, w1 + 18, 0)
     sfx.at(t_raise + 6, "item/armor/equip_chain3", obj=c.rig, vol=0.4, pitch=0.9)
 
+    quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
     # касания: острие — над правым плечом, вниз, вверх и дугой над головой —
     # к левому, вверх, обратно над Командором
     sc.frame_set(t_tap1)
@@ -144,11 +145,26 @@ def build():
                 return p
         return keys[-1][1]
 
-    miss = S10.lever_reach(c, "R", c.weapon, list(range(w0, w1 + 1)), tip_at, blend=(12, 12))
+    # кисть Командора: у правого плеча 1DEX1 — к себе внутрь (древко сверху-слева),
+    # у левого — наружу, на восток (древко ложится на плечо сбоку, не перед лицом)
+    def out_w(f):
+        a_, b_ = t_tap1 + 13, t_tap2 - 13
+        if f <= a_:
+            return -0.35
+        if f >= b_:
+            return 0.7
+        u = _ss((f - a_) / (b_ - a_))
+        return -0.35 + 1.05 * u
+
+    miss = S10.lever_reach(c, "R", c.weapon, list(range(w0, w1 + 1)), tip_at, blend=(12, 12),
+                           out_w=out_w)
+    miss_f = S10.lever_reach.worst_f
     for f in (t_tap1, t_tap2):
         sfx.at(f, "item/trident/return1", obj=d.rig, vol=0.35, pitch=1.25)
         sfx.at(f, "block/amethyst/place1", obj=d.rig, vol=0.25, pitch=1.4)
     hug = S10.hug(keeper, egg, list(range(F0, F1 + 1)))
+
+    quiet.__exit__(None, None, None)
 
     # ------------------------------------------------ камеры
     # A: сзади-сверху над коридором; в конце — Командор и стойка
@@ -168,6 +184,6 @@ def build():
         (F1, (ax - 4.1, mid_y + 0.1, Z + 1.3), (ax, mid_y, Z + 1.3), 32),
     ], ease="EASE_IN_OUT", shake=0.005, seed=10055)
     print(f"S10_050 дошёл {f_arr}, колено {t_kn + 18}, касания {t_tap1}/{t_tap2}, "
-          f"трезубец опущен {w1 + 18} (F1 {F1}); промах острия {miss:.3f} м, кисти на яйце "
+          f"трезубец опущен {w1 + 18} (F1 {F1}); промах острия {miss:.3f} м (кадр {miss_f}), кисти на яйце "
           f"{hug:.3f} м")
     return dict(frames=(F0, F1))

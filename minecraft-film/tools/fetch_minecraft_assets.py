@@ -18,6 +18,7 @@
   12_items_all/           вообще все предметы
   13_environment/         солнце, луна, облака, дождь, снег, виньетка, тень
   14_hud/                 сердечки, броня, хотбар, иконки эффектов
+  15_font/                шрифт Minecraft (для титров): textures/font/*.png + font/*.json
   _big/                   оружие, PvP-предметы и броня увеличенные до 512 px (если есть Pillow)
   sounds/                 звуки ударов, урона, брони, оружия, взрывов, Ада, грома, шагов
   catalog.html            открой в браузере: все картинки по разделам
@@ -216,6 +217,31 @@ def extract_textures(jar_bytes, out):
     return counts
 
 
+def extract_font(jar_bytes, out):
+    """Шрифт Minecraft (для титров): картинки font/*.png и описания font/*.json
+    → 15_font/textures/font/… и 15_font/font/… (как в client.jar)."""
+    n = 0
+    root = os.path.join(out, "15_font")
+    shutil.rmtree(root, ignore_errors=True)
+    with zipfile.ZipFile(io.BytesIO(jar_bytes)) as jar:
+        for info in jar.infolist():
+            path = info.filename
+            if info.is_dir():
+                continue
+            if path.startswith(T + "font/") and path.endswith(".png"):
+                pass
+            elif path.startswith("assets/minecraft/font/") and path.endswith(".json"):
+                pass
+            else:
+                continue
+            dst = os.path.join(root, *path[len("assets/minecraft/"):].split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, "wb") as f:
+                f.write(jar.read(info))
+            n += 1
+    return n
+
+
 def make_big_copies(out, size=512):
     try:
         from PIL import Image
@@ -351,6 +377,8 @@ def parse_args():
     p.add_argument("--no-big", action="store_true", help="не делать увеличенные копии")
     p.add_argument("--sounds-only", action="store_true",
                    help="только докачать звуки (текстуры не трогать)")
+    p.add_argument("--font-only", action="store_true",
+                   help="только шрифт для титров (15_font), остальное не трогать")
     return p.parse_args(argv)
 
 
@@ -370,6 +398,10 @@ def main():
     jar = fetch(client["url"])
     if sha1(jar) != client["sha1"]:
         raise SystemExit("client.jar скачался битым, запусти ещё раз")
+    if args.font_only:
+        os.makedirs(out, exist_ok=True)
+        log("  шрифт: %d файлов" % extract_font(jar, out))
+        return
 
     for folder, _ in SECTION_TITLES:
         shutil.rmtree(os.path.join(out, *folder.split("/")), ignore_errors=True)
@@ -379,6 +411,7 @@ def main():
 
     log("Раскладываю текстуры по папкам...")
     counts = extract_textures(jar, out)
+    counts["15_font"] = extract_font(jar, out)
     del jar
     for folder in sorted(counts):
         log("  %-20s %5d PNG" % (folder, counts[folder]))

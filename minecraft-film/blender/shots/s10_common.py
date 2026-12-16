@@ -243,9 +243,10 @@ def hug(a, held, frames, *, gap=0.0, ease_in=0):
 # Тренировочный двор сцены 1 (castle.py, sets.py), утро после боя. Посвящение —
 # у стойки с мечами (x 9…11, y −29): 1DEX1 идёт на юг по коридору из рыцарей и
 # встаёт на колено лицом к югу; Командор ждёт его спиной к стойке. Солнце —
-# с юго-запада, невысоко: лицо 1DEX1 (смотрит на юг) освещено сбоку-спереди,
-# у Командора — контровой свет по плечам и плащу.
-YARD_SUN = dict(elev=30.0, azim=135.0)
+# с востока-юго-востока, на 50°: при низком солнце с юго-запада вся площадка у
+# стойки — в тени южной стены (проверено лучами). Лицо 1DEX1 (смотрит на юг)
+# освещено слева-спереди, у Командора — контровой свет; тени заполняет небо с запада.
+YARD_SUN = dict(elev=50.0, azim=-110.0)   # утро, с востока: южная стена двор не затеняет
 AXIS_X = 10.5                         # ось коридора (= середина стойки)
 DEX_KNEEL_Y = -21.6                   # где 1DEX1 стоит на колене (лицом на юг)
 CMD_Y = -22.75                        # Командор (лицом на север)
@@ -281,7 +282,8 @@ def yard(F0, F1, names, cuts_at, *, seed, sun=None, smoke=True):
                             spread=0.8, seed=seed + i)
     # мягкий тёплый свет неба: лица в тени не проваливаются в черноту
     c = Vector((AXIS_X, DEX_KNEEL_Y, Z))
-    look.area("YardSky", tuple(c + Vector((-6.0, -14.0, 22.0))), tuple(c), size=40.0,
+    # (солнце с востока — небо-заполнение с запада, где тени)
+    look.area("YardSky", tuple(c + Vector((-16.0, -5.0, 18.0))), tuple(c), size=40.0,
               power=1600.0, color=(1.0, 0.88, 0.75), shadow=False)
     sfx.at(F0, "synth/wind", vol=0.12, flat=True, var=0.0, dur=(F1 - F0) / 24.0 + 0.5)
     return dict(Z=Z, scene=sc, cams=cams, view=view)
@@ -397,7 +399,7 @@ def tip_reach(a, side, weapon, frames, target_fn, *, iters=12, damp=0.5):
     return worst
 
 
-def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10)):
+def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10), out_w=None):
     """После finish(): острие длинного оружия (трезубец, меч) в кулаке side — в
     точке target_fn(f) на кадрах frames (подряд). Рука и оружие — один рычаг от
     плеча: сгиб локтя — по длине до цели, плечо — поворот на цель; из всех
@@ -405,7 +407,9 @@ def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10))
     оружие опускается на цель сверху, а не тычет снизу. blend — за сколько
     кадров от краёв окна рука переходит из своей позы (ключи до/после) в
     «кисть выше»: если target_fn на краях — там, где острие в позе
-    (pose_tip), рывка нет. → худший промах острия, м."""
+    (pose_tip), рывка нет. out_w(f) — насколько ещё тянуть кисть наружу (в
+    сторону этой руки): древко ложится на цель сбоку, а не перед лицом.
+    → худший промах острия, м (кадр худшего — в lever_reach.worst_f)."""
     from mathutils import Euler, Quaternion
     from mcfilm import fight
     sc = bpy.context.scene
@@ -448,12 +452,15 @@ def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10))
         q0 = v.normalized().rotation_difference(tdir)
         out = (base.to_3x3() @ Vector((sgn, 0, 0))).normalized()
         best, near = None, None
+        ow = out_w(f) if out_w else 0.0
         for j in range(N):
             q = Quaternion(tdir, 2 * math.pi * j / N) @ q0
             hw = base @ (q.to_matrix() @ hp)
             el = q.to_matrix() @ e
             elw = base.to_3x3() @ el
             score = high * hw.z + 0.25 * elw.dot(out)
+            if ow:
+                score += ow * (hw - base.translation).dot(out)
             if best is None or score > best[0]:
                 best = (score, j)
             dist = (el - el_now).length
@@ -484,10 +491,13 @@ def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10))
                                                math.degrees(s_["l"][2])))
     for fc in a._fc.values():
         fc.update()
-    worst = 0.0
+    worst, worst_f = 0.0, None
     for f in frames:
         sc.frame_set(f)
-        worst = max(worst, ((weapon.matrix_world @ tip_l) - Vector(target_fn(f))).length)
+        m = ((weapon.matrix_world @ tip_l) - Vector(target_fn(f))).length
+        if m > worst:
+            worst, worst_f = m, f
+    lever_reach.worst_f = worst_f
     return worst
 
 

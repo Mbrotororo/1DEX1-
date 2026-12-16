@@ -18,7 +18,7 @@ C (171–264): сзади-сверху за 1DEX1: Командор кланяе
 
 from mathutils import Vector
 
-from mcfilm import fight, items, look, sfx
+from mcfilm import fight, grip, items, look, sfx
 from mcfilm.anim import _add
 
 from shots import s5_common as S5
@@ -154,6 +154,7 @@ def build():
     sfx.at(T_BELT + 6, "item/armor/equip_leather1", obj=c.rig, vol=0.35)
     sfx.at(T_PIN, "item/armor/equip_gold1", obj=d.rig, vol=0.45)
 
+    quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
     # ------------------------------------------------ руки
     hand0 = fight.hand_point(c, "L", T_BELT)
     sc.frame_set(T_PIN)
@@ -183,6 +184,8 @@ def build():
           (T_UP1, clasp1 + fwd * 0.12), (T_LET, clasp1 + fwd * 0.12)]
     miss_d = fight.reach(d, "R", list(range(T_OFFER + 4, T_LET + 1)), S10.path(dk))
     hug = S10.hug(keeper, egg, list(range(F0, F1 + 1)))
+
+    quiet.__exit__(None, None, None)
 
     # ------------------------------------------------ камеры
     mid_y = (S10.DEX_KNEEL_Y + S10.CMD_Y) / 2 + 0.2
