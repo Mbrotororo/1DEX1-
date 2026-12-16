@@ -1,6 +1,6 @@
 """s0_100 · Название (15 с = 360 кадров). «Strength of the Titans» (начало).
 
-Ночное поле в тумане. Буквы ЯЙЦО ДРАКОНА из каменного кирпича падают одна за
+Ночное поле в тумане. Буквы ВОИН из каменного кирпича (блок 1 м) падают одна за
 другой и бьют в землю: пыль, блоки земли вокруг чуть подпрыгивают, камера
 вздрагивает. Яйцо дракона падает в букву «О», и надпись загорается
 фиолетовым.
@@ -19,14 +19,16 @@ from mathutils import Vector
 from mcfilm import blocks, look, particles, props3d, sfx
 
 F0, F1 = 1, 360
-B = 0.5                              # блок букв: полметра (буква 2,5 × 3,5 м)
+B = 1.0                              # блок букв: как блок мира (буква 5 × 7 м)
 G = 9.81
 FPS = 24
-T0, DT = 26, 11                      # первая буква падает на T0, следующие — через DT
+T0, DT = 26, 24                      # первая буква падает на T0, следующие — через DT
 H_DROP = 14.0                        # с какой высоты
 REST = 0.22                          # отскок: доля скорости
 
 GLYPHS = {
+    "В": ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+    "И": ["#...#", "#...#", "#..##", "#.#.#", "##..#", "#...#", "#...#"],
     "Я": [".####", "#...#", "#...#", ".####", "..#.#", ".#..#", "#...#"],
     "Й": [".###.", "#...#", "#...#", "#..##", "#.#.#", "##..#", "#...#", "#...#"],
     "Ц": ["#..#.", "#..#.", "#..#.", "#..#.", "#..#.", "#####", "....#"],
@@ -37,8 +39,8 @@ GLYPHS = {
     "К": ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
     "Н": ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
 }
-TITLE = "ЯЙЦО ДРАКОНА"
-EGG_IN = 3                           # «О» в слове ЯЙЦО
+TITLE = "ВОИН"
+EGG_IN = 1                           # «О» в слове ВОИН
 
 
 def _fall(h, f0):
@@ -137,7 +139,7 @@ def build():
     pop_cells = {c for v in pops.values() for c in v}
     ground = blocks.World()
     for gx in range(-48, 49):
-        for gy in range(-14, 70):
+        for gy in range(-34, 70):
             if (gx, gy, -1) not in pop_cells:
                 ground.set((gx, gy, -1), "grass_block")
             if rnd.random() < 0.10 and abs(gy) > 2:
@@ -162,7 +164,7 @@ def build():
         letters.append(ob)
         hf, hv = hits[0]
         impacts.append((hf, hv))
-        base = (x0 + lx + 2.5 * B / 2, 0.0, 0.05)
+        base = (x0 + lx + 2.5 * B, 0.0, 0.05)
         particles.burst(f"Dust{i}", base, hf, kind="poof", count=26, speed=(1.2, 3.6),
                         life=(18, 34), size=(0.5, 0.25), gravity=-0.6, camera=view,
                         seed=200 + i, radius=1.2)
@@ -174,8 +176,8 @@ def build():
 
     # яйцо падает в «О» последним
     o_ch, o_x = xs[EGG_IN]
-    egg_pos = (x0 + o_x + 2.5 * B / 2, 0.0, B)          # на нижней перекладине «О»
-    egg = props3d.dragon_egg("TitleEgg", egg_pos)
+    egg_pos = (x0 + o_x + 2.5 * B, 0.0, B)          # на нижней перекладине «О»
+    egg = props3d.dragon_egg("TitleEgg", egg_pos, scale=2.0)
     t_egg = impacts[-1][0] + 26
     keys, hits = _fall(H_DROP, t_egg)
     for f, z, _tl in keys:
@@ -200,7 +202,7 @@ def build():
     bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Emission Color"].default_value = (0.55, 0.18, 1.0, 1.0)
     es = bsdf.inputs["Emission Strength"]
-    for f, e in ((F0, 0.0), (t_glow, 0.0), (t_glow + 30, 1.4), (F1, 1.2)):
+    for f, e in ((F0, 0.0), (t_glow, 0.0), (t_glow + 30, 0.75), (F1, 0.6)):
         es.default_value = e
         es.keyframe_insert("default_value", frame=f)
     back = look.area("TitleBack", (0.0, 4.0, 3.0), (0.0, 0.0, 1.5), size=width,
@@ -212,7 +214,7 @@ def build():
     # камера: низко спереди, медленно отъезжает; на ударах — толчок
     look.camera_move(cam, [
         (F0, (0.0, -21.0, 2.2), (0.0, 0.0, 3.4), 24),
-        (F1, (0.0, -25.0, 2.6), (0.0, 0.0, 2.2), 24),
+        (F1, (0.0, -25.0, 2.6), (0.0, 0.0, 3.0), 24),
     ], ease="EASE_IN_OUT")
     for hf, hv in impacts + [(t_land, 4.0)]:
         amp = min(0.06, 0.006 * hv)

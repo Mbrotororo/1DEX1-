@@ -105,6 +105,11 @@ def ensure_assets():
             log("Не получилось скачать текстуры. Проверь интернет и запусти ещё раз.")
             log("Подробности: renders/logs/fetch_assets.txt")
             sys.exit(1)
+    if not os.path.isdir(os.path.join(ASSETS, "15_font")):
+        log("Качаю шрифт Minecraft для титров (один раз)...")
+        blender(["--python", os.path.join(FILM, "tools", "fetch_minecraft_assets.py"),
+                 "--", "--out", ASSETS, "--version", MC_VERSION, "--font-only"],
+                os.path.join(RENDERS, "logs", "fetch_font.txt"))
     edl = json.load(open(os.path.join(FILM, "edit", f"{part}.json"), encoding="utf-8"))
     need = {m["track"] for m in edl.get("music", [])}
     if any(not os.path.exists(os.path.join(TRACKS, t)) for t in need):

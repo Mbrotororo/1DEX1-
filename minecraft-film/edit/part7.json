@@ -1,0 +1,115 @@
+{
+ "fps": 24,
+ "music_gain": 0.7,
+ "sfx_volume": 1.8,
+ "shots": [
+  {
+   "shot": "s10_010",
+   "in": 1,
+   "out": 192
+  },
+  {
+   "shot": "s10_020",
+   "in": 1,
+   "out": 300
+  },
+  {
+   "shot": "s10_030",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s0_030",
+   "in": 196,
+   "out": 262
+  },
+  {
+   "shot": "s10_040",
+   "in": 1,
+   "out": 168
+  },
+  {
+   "shot": "s10_050",
+   "in": 1,
+   "out": 348
+  },
+  {
+   "shot": "s10_060",
+   "in": 1,
+   "out": 264
+  },
+  {
+   "shot": "s10_070",
+   "in": 1,
+   "out": 216
+  },
+  {
+   "shot": "s10_080",
+   "in": 1,
+   "out": 120
+  },
+  {
+   "shot": "s10_090",
+   "in": 1,
+   "out": 264
+  },
+  {
+   "shot": "s10_100",
+   "in": 1,
+   "out": 240
+  },
+  {
+   "shot": "s0_100",
+   "in": 190,
+   "out": 330
+  },
+  {
+   "shot": "s10_900",
+   "in": 1,
+   "out": 672
+  },
+  {
+   "shot": "s11_010",
+   "in": 1,
+   "out": 456
+  }
+ ],
+ "music": [
+  {
+   "track": "Mighty and Meek.mp3",
+   "at": 0.0,
+   "from": 0.0,
+   "fade_in": 2.0,
+   "fade_out": 2.0,
+   "until": 98.39,
+   "volume": 0.85
+  },
+  {
+   "track": "Strength of the Titans.mp3",
+   "at": 97.59,
+   "from": 7.9,
+   "fade_in": 0.4,
+   "fade_out": 0.8,
+   "until": 103.67,
+   "volume": 0.9
+  },
+  {
+   "track": "Exciting Trailer.mp3",
+   "at": 103.47,
+   "from": 0.0,
+   "fade_in": 0.3,
+   "fade_out": 2.5,
+   "until": 131.67,
+   "volume": 0.85
+  },
+  {
+   "track": "Power Restored.mp3",
+   "at": 133.67,
+   "from": 0.0,
+   "fade_in": 2.0,
+   "fade_out": 1.5,
+   "until": 150.67,
+   "volume": 0.9
+  }
+ ]
+}

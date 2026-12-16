@@ -9,7 +9,7 @@ tools/fetch_minecraft_assets.py: из того же client.jar, что и тек
 Только numpy (в Blender нет PIL): PNG читает Blender (или PIL, если есть).
 
     font = mcfont.load()          # None, если шрифта нет
-    rgba = font.render(["ЯЙЦО ДРАКОНА"], scale=8, color=(1.0, 0.84, 0.35))
+    rgba = font.render(["ВОИН"], scale=8, color=(1.0, 0.84, 0.35))
     img = mcfont.to_image("Title", rgba)     # bpy-картинка (упакована в .blend)
 """
 
