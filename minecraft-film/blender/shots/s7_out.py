@@ -232,7 +232,7 @@ def flight(cart, f_edge, f1, v, *, x=AXIS_X, seed=0, spin=1.0):
             kp.interpolation = "LINEAR"
 
 
-def carts(F0, F1, track, *, y0, speeds, lantern=True, seed=7060):
+def carts(F0, F1, track, *, y0, speeds, lantern=False, seed=7060):
     """Вагонетки снаружи: c1 впереди (ближе к обрыву). y0 — y Cart1 в F0.
     → (c1, c2, s_of, edges) — edges[cart] = дробный кадр срыва с края."""
     s0 = (TUN_END - 0.5) - y0

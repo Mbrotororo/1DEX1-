@@ -308,7 +308,7 @@ def powered_switch(T, frame):
 
 
 # ------------------------------------------------------------------ вагонетки
-def carts(F0, F1, *, speeds, s0=CART1_S0, seed=70, lantern=True):
+def carts(F0, F1, *, speeds, s0=CART1_S0, seed=70, lantern=False):
     """Две сцепленные вагонетки: Cart1 (впереди) и Cart2. → (c1, c2, s_of)."""
     tr = track()
     c1 = minecart.build("Cart1")

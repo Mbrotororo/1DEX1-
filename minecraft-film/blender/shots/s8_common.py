@@ -16,6 +16,7 @@ WINGS = {
     "half": ((0.0, 0.55, 0.15), -0.9),
     "open": ((0.0, 0.0, 0.1), -0.1),
     "up":   ((0.0, 0.1, 0.85), -0.4),
+    "fold_lie": ((0.0, 1.25, 0.06), -1.1),    # сложены, когда лежит (концы не в земле)
 }
 # ноги: стоит / сидит / в полёте (как в игре)
 LEGS = {
@@ -25,7 +26,18 @@ LEGS = {
                   rearleg=-0.9, rearlegtip=1.6, rearfoot=-0.7),
     "fly":   dict(frontleg=1.3, frontlegtip=-0.5, frontfoot=0.75,
                   rearleg=1.0, rearlegtip=0.5, rearfoot=0.75),
+    # стоит на земле, пригнувшись (лапы согнуты, все четыре на одном уровне)
+    "crouch": dict(frontleg=-0.6, frontlegtip=1.2, frontfoot=-0.6,
+                   rearleg=-0.9, rearlegtip=1.6, rearfoot=-0.7),
+    # лёг: передние лапы вперёд, задние поджаты
+    "lie":   dict(frontleg=1.1, frontlegtip=-2.0, frontfoot=0.9,
+                  rearleg=-1.0, rearlegtip=2.0, rearfoot=-1.0),
 }
+# высота середины тела над землёй (px модели) — подошвы на земле (замер в Blender)
+LEG_H = {"crouch": 43.4, "lie": 32.8}
+# всадник: на спине между 1-м и 2-м шипом (px от шарнира кости body)
+SEAT = (0.0, 6.0, 0.0)
+YOUNG_SCALE = 0.9            # молодой дракон: 15 м с хвостом, спина 1,35 м шириной
 
 
 def dstate(*, neck=0.0, neck_yaw=0.0, head=(0.0, 0.0), roll=0.0, jaw=0.0, wings="fold",
@@ -210,3 +222,48 @@ def baby_turn(b, frame, turn, *, pitch=BABY_PITCH):
     """Ключ курса дракончика (поворачивается в скорлупе)."""
     b.rig.rotation_euler = (math.radians(pitch), 0.0, math.radians(turn))
     b.rig.keyframe_insert("rotation_euler", frame=frame)
+
+
+# ------------------------------------------------------------------ всадник
+def seat_matrix(d, frame, offset=SEAT):
+    """Мировая матрица места всадника на спине (без масштаба рига)."""
+    from mathutils import Matrix
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    pb = d.rig.pose.bones["body"]
+    off = Vector(offset) * dragon.MPX * d.scale
+    m = d.rig.matrix_world @ pb.matrix @ Matrix.Translation(off)
+    loc, rot, _s = m.decompose()
+    return Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
+
+
+def ride(a, d, f0, f1, *, offset=SEAT, step=1):
+    """Всадник a едет на спине дракона d с кадра f0 по f1: каждый кадр риг
+    персонажа ставится в место на спине (место, курс и крен тела дракона).
+    Позы (колени, руки) задаются отдельно — a.pose(...)."""
+    prev = None
+    for f in list(range(f0, f1 + 1, step)) + ([f1] if (f1 - f0) % step else []):
+        m = seat_matrix(d, f, offset)
+        e = m.to_euler("XYZ", prev) if prev is not None else m.to_euler("XYZ")
+        prev = e
+        a.place(f, tuple(m.translation), turn=math.degrees(e.z), interp="LINEAR")
+        a.tilt(f, math.degrees(e.x), math.degrees(e.y), interp="LINEAR")
+
+
+def toss(a, f0, f1, p0, p1, *, height=1.5, spin=360.0):
+    """Полёт персонажа по дуге из p0 (кадр f0) в p1 (кадр f1) с сальто spin
+    (градусы вокруг центра тела, + вперёд). Позы «группировка» — снаружи."""
+    n = max(2, f1 - f0)
+    for k in range(n + 1):
+        t = k / n
+        x = p0[0] + (p1[0] - p0[0]) * t
+        y = p0[1] + (p1[1] - p0[1]) * t
+        z = p0[2] + (p1[2] - p0[2]) * t + 4 * height * t * (1 - t)
+        a.place(f0 + k, (x, y, z), interp="LINEAR")
+    if spin:
+        path = 'pose.bones["cog"].rotation_euler'
+        a.key(path, 0, f0, 0.0, "BEZIER", "cog", "EASE_IN_OUT")
+        a.key(path, 0, f1, math.radians(spin), "CONSTANT", "cog")
+        a.key(path, 0, f1 + 1, 0.0, "CONSTANT", "cog")
+    a._free.append((f0 + 1, f1 - 1))
+    a._loc = tuple(p1)
