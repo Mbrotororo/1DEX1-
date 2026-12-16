@@ -256,6 +256,55 @@ def ride(a, d, f0, f1, *, offset=SEAT, step=1, bone="body", yaw=0.0):
         a.tilt(f, math.degrees(e.x), math.degrees(e.y), interp="LINEAR")
 
 
+def ride_path(a, d, keys, *, yaw=0.0, step=1):
+    """Всадник ходит по дракону: keys = [(кадр, offset, кость[, дуга м[, лёжа°]]),
+    ...] — где он стоит в эти кадры (px от шарнира кости); между ключами —
+    плавный переход (место и поворот — смесь мировых матриц двух точек на
+    летящем драконе); дуга — прыжок вверх на столько метров по пути к этому
+    ключу; лёжа — наклон тела вокруг оси x (−90 — на спине головой назад,
+    к хвосту), поднят на полтолщины тела над опорой.
+    Например, с шеи (NECK_SEAT, neck2) на перед спины (BACK_FRONT, body)."""
+    from mathutils import Matrix
+    rz = Matrix.Rotation(math.radians(yaw), 4, "Z")
+    keys = sorted(keys, key=lambda k: k[0])
+    f0, f1 = keys[0][0], keys[-1][0]
+    prev = None
+    frames = list(range(f0, f1 + 1, step)) + ([f1] if (f1 - f0) % step else [])
+    for f in frames:
+        j = 0
+        while j + 1 < len(keys) - 1 and keys[j + 1][0] <= f:
+            j += 1
+        ka, kb = keys[j], keys[min(j + 1, len(keys) - 1)]
+        ma = seat_matrix(d, f, ka[1], ka[2])
+        lie_a = ka[4] if len(ka) > 4 else 0.0
+        lie_b = kb[4] if len(kb) > 4 else 0.0
+        if kb[0] == ka[0] or f <= ka[0]:
+            m = ma
+            lie = lie_a
+        else:
+            t0 = min(1.0, (f - ka[0]) / (kb[0] - ka[0]))
+            arc = kb[3] if len(kb) > 3 else 0.0
+            t = t0 if arc else t0 * t0 * (3 - 2 * t0)
+            mb = seat_matrix(d, f, kb[1], kb[2])
+            loc = ma.translation.lerp(mb.translation, t)
+            loc.z += arc * 4.0 * t0 * (1.0 - t0)
+            q = ma.to_quaternion().slerp(mb.to_quaternion(), t)
+            m = Matrix.Translation(loc) @ q.to_matrix().to_4x4()
+            lie = lie_a + (lie_b - lie_a) * (t0 * t0 * (3 - 2 * t0))
+        m = m @ rz
+        if lie:
+            lift = 0.12 * abs(math.sin(math.radians(lie)))
+            m = m @ Matrix.Translation((0.0, 0.0, lift)) @ Matrix.Rotation(math.radians(lie), 4, "X")
+        e = m.to_euler("XYZ", prev) if prev is not None else m.to_euler("XYZ")
+        prev = e
+        a.place(f, tuple(m.translation), turn=math.degrees(e.z), interp="LINEAR")
+        a.tilt(f, math.degrees(e.x), math.degrees(e.y), interp="LINEAR")
+
+
+# перед спины: за ним шея, сзади — первый шип (шипы спины: y −10..2, 10..22, 30..42)
+BACK_FRONT = (0.0, -13.0, 0.0)
+
+
 def toss(a, f0, f1, p0, p1, *, height=1.5, spin=360.0):
     """Полёт персонажа по дуге из p0 (кадр f0) в p1 (кадр f1) с сальто spin
     (градусы вокруг центра тела, + вперёд). Позы «группировка» — снаружи."""

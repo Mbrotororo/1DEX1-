@@ -347,6 +347,8 @@ def vanilla_state(ph, *, yaw=None, climb=None, jaw=1.0):
 
 
 GLIDE = {"wing": (0.05, 0.25, 0.12), "wingtip": -0.12}
+# пике: крылья прижаты назад к телу (как у сокола), концы сложены
+TUCK = {"wing": (0.0, 0.95, 0.22), "wingtip": -1.25}
 
 
 def _quats(st):
@@ -481,7 +483,7 @@ def _path_fn(path):
 
 
 def fly(d, f0, f1, path=None, *, period=1.6, jaw=1.0, glide=(), facing=None,
-        pitch_gain=10.0, phase=0.0, roar=()):
+        pitch_gain=10.0, phase=0.0, roar=(), tuck=()):
     """Полёт как в игре: взмахи крыльев, волна по шее и хвосту, покачивание тела;
     при поворотах шея и хвост изгибаются по дуге, тело кренится и отстаёт
     (история поворотов, как getMovementOffsets в игре).
@@ -489,7 +491,8 @@ def fly(d, f0, f1, path=None, *, period=1.6, jaw=1.0, glide=(), facing=None,
     path   — [(кадр, (x, y, z)), ...] (None — висит на месте),
     period — секунд на взмах (число или функция кадра),
     glide  — [(кадр0, кадр1), ...]: крылья расправлены, без взмахов,
-    roar   — [(кадр0, кадр1), ...]: пасть открыта широко.
+    roar   — [(кадр0, кадр1), ...]: пасть открыта широко,
+    tuck   — [(кадр0, кадр1), ...]: пике, крылья прижаты к телу (без взмахов).
     Возвращает функцию pos(кадр)."""
     rig = d.rig
     sc = d.scale
@@ -525,15 +528,20 @@ def fly(d, f0, f1, path=None, *, period=1.6, jaw=1.0, glide=(), facing=None,
                              for a, b in glide] or [0.0])
     roar_w = lambda f: max([_smooth(min((f - a + 6) / 6, (b + 6 - f) / 6))  # noqa: E731
                             for a, b in roar] or [0.0])
+    tuck_w = lambda f: max([_smooth(min((f - a + 8) / 8, (b + 8 - f) / 8))  # noqa: E731
+                            for a, b in tuck] or [0.0])
     for f in range(int(f0), int(f1) + 1):
         g = glide_w(f)
-        ph += (1.0 / (period_fn(f) * anim.FPS)) * (1.0 - 0.85 * g)
+        tw = tuck_w(f)
+        ph += (1.0 / (period_fn(f) * anim.FPS)) * (1.0 - 0.85 * max(g, tw))
         st = vanilla_state(ph,
                            yaw=lambda k, f=f: turn_at(f - k * TICK),
                            climb=lambda k, f=f: height_at(f - k * TICK),
                            jaw=1.0 + 2.5 * roar_w(f))
         if g > 0:
             st = _lerp_state(st, {**GLIDE}, g)
+        if tw > 0:
+            st = _lerp_state(st, {**TUCK}, tw)
         q = _quats(st)
         for bn, qq in q.items():
             last[bn] = keys.quat(bn, f, qq, last.get(bn))
