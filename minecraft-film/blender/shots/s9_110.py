@@ -99,13 +99,41 @@ def build():
     ab = (ang(lie) - a0 + math.pi) % (2 * math.pi) - math.pi
     if (0.0 < ab < da) or (da < ab < 0.0):
         da -= math.copysign(2 * math.pi, da)
+    # радиус дуги — чтобы весь путь шёл по ровному верху (z как у места, где
+    # он встанет): у края воронки есть карманы на блок ниже — в них ноги
+    # проходили сквозь соседние блоки (до 60 см)
+    z_top = S9.gz(p_stand.x, p_stand.y)
+    r0, r1 = (rim - cr).xy.length, (p_stand - cr).xy.length
+
+    def radius(t, Rm):
+        w = math.sin(math.pi * t)
+        return (r0 * (1 - t) + r1 * t) * (1 - w) + Rm * w
+
+    def flat(Rm, why=False):
+        for k in range(5, 46):              # у старта (край воронки) и у цели — как есть
+            t = k / 50
+            aa = a0 + da * t
+            c = cr + Vector((math.cos(aa), math.sin(aa), 0.0)) * radius(t, Rm)
+            for dx in (-0.35, 0.0, 0.35):
+                for dy in (-0.35, 0.0, 0.35):
+                    if abs(S9.gz(c.x + dx, c.y + dy) - z_top) > 0.01:
+                        if why:
+                            print(f"S9_110 R {Rm:.2f}: t {t:.2f} ({c.x:.2f}, {c.y:.2f}) "
+                                  f"z {S9.gz(c.x + dx, c.y + dy):.2f} при {z_top:.2f}")
+                        return False
+        return True
+    R_arc = R
+    for k in range(13):
+        if flat(R + 0.15 * k):
+            R_arc = R + 0.15 * k
+            break
+    print(f"S9_110 дуга обхода: радиус {R_arc:.2f} м (было {R:.2f}), ровно: {flat(R_arc)}")
     pts = [tuple(rim)]
     n = 10
     for k in range(1, n):
         t = k / n
         aa = a0 + da * t
-        rr = R + (p_stand - cr).xy.length * 0.0
-        pts.append(tuple(S9.ground(cr + Vector((math.cos(aa), math.sin(aa), 0.0)) * rr)))
+        pts.append(tuple(S9.ground(cr + Vector((math.cos(aa), math.sin(aa), 0.0)) * radius(t, R_arc))))
     pts.append(tuple(p_stand))
     hb = S5.villain("herobrine", frame=F0, loc=tuple(rim), turn=S9.heading(rim, cr))
     hb.place(F0, tuple(rim), turn=S9.heading(rim, Vector(S9.throat_hold()) + tdir * 3.0))
@@ -113,7 +141,9 @@ def build():
                                               "arm_lo.R": (-20, 0, 0), "chest": (6, 0, 0),
                                               "head": (-4, 0, 0)})
     hb.pose(F0, fight._add(HB_LOW, {"head": (2, 6, 0)}))
-    f_arr = hb.walk(T_WALK, pts, speed=1.3, hold_item=True)
+    # дуга шире (по ровному) — шаг чуть быстрее (1,3 → 1,48), к ногам 1DEX1
+    # к тому же кадру ~157, что и раньше (под план C)
+    f_arr = hb.walk(T_WALK, pts, speed=1.48, hold_item=True)
     t_end = S9.HB_STAND_TURN
     hb.place(f_arr + 6, tuple(p_stand), turn=t_end)
     # нависает: смотрит вниз
@@ -129,6 +159,9 @@ def build():
 
     hb.finish()
     a.finish(ground=False)
+    # лёжа: голова на земле, а не в ней (корпус чуть наклонён от ног)
+    up, ang = a.lie_contact(F0, F1)
+    print(f"S9_110 лёжа: подъём {up * 100:.1f} см, наклон корпуса {ang:.1f}°")
     S9.glint(hb.weapon, T_GLINT + 1, dur=10)
     weather.flash_sky(T_GLINT, strength=3.0)
     print(f"S9_110 Херобрин дошёл к кадру {f_arr} (путь {len(pts)} точек, дуга "
