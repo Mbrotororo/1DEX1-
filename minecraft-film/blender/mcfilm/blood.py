@@ -25,7 +25,8 @@ from .solid import Solid
 FPS = 24
 G = 9.81
 RED = [(0.42, 0.015, 0.02), (0.55, 0.03, 0.03), (0.33, 0.01, 0.015), (0.62, 0.05, 0.04)]
-_STAIN_CELLS = {}  # клетка 1 м → верхний занятый «этаж» пятен (stain)
+_STAINS = []       # [(точка, нормаль, радиус, «этаж»)] — все пятна шота (stain)
+STAIN_STEP = 0.0012  # м между «этажами»: ближе 1 мм EEVEE мерцает издалека
 DARK = [(0.20, 0.10, 0.05), (0.15, 0.08, 0.04)]          # «зомби»: тёмная, бурая
 
 
@@ -311,15 +312,28 @@ def stain(name, point, normal, frame, *, size=0.35, seed=0, palette=None, grow=1
     ob = bpy.data.objects.new(name, me)
     coll.objects.link(ob)
     nx, ny, nz = normal
-    # каждое новое пятно на своём «этаже» (0,6 мм): пятна, легшие друг на друга,
-    # не в одной плоскости и не мерцают
-    # «этаж» выше всех пятен в соседних клетках (1 м): два пятна рядом никогда
-    # не окажутся на одной высоте, сколько бы их ни было в сцене
-    cell = (math.floor(point[0]), math.floor(point[1]), math.floor(point[2]))
-    layer = 1 + max((_STAIN_CELLS.get((cell[0] + i, cell[1] + j, cell[2] + k), 0)
-                     for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)), default=0)
-    _STAIN_CELLS[cell] = layer
-    lift = 0.003 + min(layer, 40) * 0.0006
+    # пятна, легшие друг на друга, — на разных «этажах» (1,2 мм): не в одной
+    # плоскости и не мерцают. «Этаж» — наименьший, не занятый пятнами, с
+    # которыми это перекрывается (та же плоскость, пятна задевают друг друга).
+    # (Раньше — «выше всех в соседних клетках 1 м»: кольцо пепла из 54 пятен
+    # поднималось цепочкой до потолка в 40 этажей, и последние пятна ложились
+    # в одну плоскость — z-fighting.)
+    n_ = (nx, ny, nz)
+    rad = 0.5 * size * 1.3 * 1.415                       # описанный круг (на стене — длиннее)
+    busy = set()
+    for q, qn, qr, ql in _STAINS:
+        if qn[0] * nx + qn[1] * ny + qn[2] * nz < 0.99:
+            continue
+        d = (point[0] - q[0], point[1] - q[1], point[2] - q[2])
+        if abs(d[0] * nx + d[1] * ny + d[2] * nz) > 0.03:     # другая плоскость
+            continue
+        if math.dist(point, q) < rad + qr:
+            busy.add(ql)
+    layer = 1
+    while layer in busy:
+        layer += 1
+    _STAINS.append((tuple(point), n_, rad, layer))
+    lift = 0.003 + min(layer, 40) * STAIN_STEP
     ob.location = (point[0] + nx * lift, point[1] + ny * lift, point[2] + nz * lift)
     if nz > 0.5:
         ob.rotation_euler = (0, 0, rnd.randrange(4) * math.pi / 2)
