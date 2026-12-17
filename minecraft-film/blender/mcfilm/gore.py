@@ -84,7 +84,18 @@ def _box_mesh(name, size_px):
     me = bpy.data.meshes.new(name)
     me.from_pydata(v, [], f)
     uv = me.uv_layers.new(name="UVMap")
-    uv.data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1] * 6)
+    # развёртка по плоскости грани, один масштаб на все грани (самая длинная
+    # сторона — вся текстура): у тонкого среза боковина — полоска текстуры,
+    # а не вся 8×8, сжатая в 11 раз (check_textures: STRETCH gore_stump 0.09:1)
+    span = 2 * max(sx, sy, sz)
+    data = []
+    for face in f:
+        P = [v[i] for i in face]
+        ax = next(k for k in range(3) if len({p[k] for p in P}) == 1)
+        a, b = ((1, 2), (0, 2), (0, 1))[ax]
+        for p in P:
+            data += [p[a] / span + 0.5, p[b] / span + 0.5]
+    uv.data.foreach_set("uv", data)
     me.materials.append(_stump_material())
     return me
 

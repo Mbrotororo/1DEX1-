@@ -312,6 +312,10 @@ def cape(ch, *, design=ORDER, width_px=10, length_px=17, wind=0.6, seed=0, colle
         md.vertex_group = "free"
     sub = ob.modifiers.new("smooth", "SUBSURF")
     sub.levels = sub.render_levels = 1
+    # углы полотна не скругляются: развёртка держит углы на месте, и при
+    # скруглённой геометрии угловые клетки герба тянулись до 1,39:1 (STRETCH);
+    # с острыми углами — 1,18 (как у самой картинки знамени на плаще)
+    sub.boundary_smooth = "PRESERVE_CORNERS"
     # петля на плечах: за спиной, с запасом на размах волны (чтобы не входил в тело)
     hinge = (0.0, (2 + 0.6) * PX + amp * 1.5, 24 * PX)
     items.attach(ob, ch.rig, "chest", hinge, (0, 0, 0))
