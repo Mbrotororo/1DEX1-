@@ -226,6 +226,46 @@ def build():
     up, ang = a.lie_contact(F0, F1)
     print(f"S9_100 лёжа: подъём {up * 100:.1f} см, наклон корпуса {ang:.1f}°")
 
+    # проваливается в воронку на дне: тело не уходит в землю, а уменьшается
+    # к её центру (низ тела — не глубже диска; как в s9_150/160/170)
+    import bpy
+    import numpy as np
+    from mcfilm import hitbox
+    sc = bpy.context.scene
+    p_sink = Vector((cr.x, cr.y, floor_c.z + 0.03))
+    lead = 0.05
+    dex_boxes = [b for b in hitbox.boxes(hitbox.bodies()) if b[0] is a.rig]
+    shrink = {}
+    for gg in range(T_SINK[0], T_SINK[1]):
+        sc.frame_set(gg)
+        z_low = 1e9
+        for _rn, _part, inv, lo, hi in hitbox.frame_parts(dex_boxes):
+            m = np.linalg.inv(inv)
+            for cx in (lo[0], hi[0]):
+                for cy in (lo[1], hi[1]):
+                    for cz in (lo[2], hi[2]):
+                        z_low = min(z_low, float((m @ np.array((cx, cy, cz, 1.0)))[2]))
+        dz = p_sink.z - z_low
+        if dz > lead:
+            shrink[gg] = max(0.03, lead / dz)
+    if shrink:
+        # через delta-каналы: кривая положения не трогается (её сглаживание
+        # по всей длине иначе сдвигает его и после провала)
+        f_a = min(shrink) - 1
+        a.rig.delta_location = (0.0, 0.0, 0.0)
+        a.rig.delta_scale = (1.0, 1.0, 1.0)
+        for f_k in (f_a, T_OUT - 1):                  # T_OUT − 1 — уже скрыт
+            a.rig.keyframe_insert("delta_location", frame=f_k)
+            a.rig.keyframe_insert("delta_scale", frame=f_k)
+        for gg, s_ in sorted(shrink.items()):
+            sc.frame_set(gg)
+            loc = Vector(a.rig.location)
+            a.rig.delta_location = (p_sink - loc) * (1.0 - s_)
+            a.rig.keyframe_insert("delta_location", frame=gg)
+            a.rig.delta_scale = (s_, s_, s_)
+            a.rig.keyframe_insert("delta_scale", frame=gg)
+    print("S9_100 в воронку: масштаб " + " ".join(f"{k}:{v:.2f}" for k, v in sorted(shrink.items())))
+
     # лоб — ровно в лицо: Херобрин подаётся вперёд на недостающее (до того,
     # как кисть ставится на горло — она поедет вместе с ним)
     import bpy
