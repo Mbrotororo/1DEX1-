@@ -189,13 +189,41 @@ def kneel_turn():
     return heading(STOP, RING)
 
 
+def egg_hold(egg, a, frame, *, scale=EGG_SCALE, loc=(0.0, -0.36, 0.98)):
+    """Как S6.egg_hold, но яйцо — у груди в ТЕКУЩЕЙ позе кадра frame. S6
+    ставит его по позе покоя (loc от корня арматуры), а когда он на коленях,
+    грудь ниже на треть метра — яйцо оказывалось перед лицом и закрывало его."""
+    from mathutils import Matrix
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    rig = a.rig
+    held = props3d.dragon_egg(f"{egg.name}_held", (0, 0, 0), scale=scale)
+    held.active_material = egg.active_material
+    rest = rig.data.bones["chest"].matrix_local
+    posed = rig.pose.bones["chest"].matrix
+    delta = posed @ rest.inverted()                    # покой → поза (оси арматуры)
+    s = held.matrix_world.to_scale()
+    want = rig.matrix_world @ delta @ Matrix.Translation(Vector(loc)) @ \
+        Matrix.Diagonal((s.x, s.y, s.z, 1.0))
+    held.parent = rig
+    held.parent_type = "BONE"
+    held.parent_bone = "chest"
+    bpy.context.view_layer.update()
+    held.matrix_world = want
+    held["grip_free"] = 0
+    S5.key_visible(held, sc.frame_start, False)
+    S5.key_visible(held, frame, True)
+    S5.key_visible(egg, frame, False)
+    return held
+
+
 def held_egg(a, frame, *, view=None, F1=None, beats=(), seed=0):
     """Яйцо у груди a с кадра frame (как в конце s10_020): объект, свет над
     ним (едет с грудью), искры. → (held, light)."""
     sc = bpy.context.scene
     z = gz(RING.x, RING.y)
     src = props3d.dragon_egg("NewEgg", (RING.x, RING.y, z), scale=EGG_SCALE)
-    held = S6.egg_hold(src, a, frame, scale=EGG_SCALE)
+    held = egg_hold(src, a, frame, scale=EGG_SCALE)
     sc.frame_set(frame)
     p = held.matrix_world.translation.copy()
     glow = look.point("EggGlow", (0, 0, 0), color=(0.7, 0.3, 1.0), power=34.0, radius=0.25)

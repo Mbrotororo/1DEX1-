@@ -19,7 +19,6 @@ from mathutils import Matrix, Vector
 from mcfilm import fight, look, sfx
 
 from shots import s5_common as S5
-from shots import s6_common as S6
 from shots import s10_common as S10
 
 F0, F1 = 1, 300
@@ -101,7 +100,7 @@ def build():
     sc.frame_set(F0)
     h_e = egg.dimensions.z
     w_e = max(egg.dimensions.x, egg.dimensions.y)
-    held = S6.egg_hold(egg, a, T_HOLD, scale=S10.EGG_SCALE)
+    held = S10.egg_hold(egg, a, T_HOLD, scale=S10.EGG_SCALE)
     sc.frame_set(T_HOLD)
     m_hold = held.matrix_world.copy()
     m_ground = egg.matrix_world.copy()

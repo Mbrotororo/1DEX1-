@@ -231,6 +231,15 @@ def build():
         S5.key_visible(ob, F0, False)
         S5.key_visible(ob, 217, True)
         S5.key_visible(ob, T_CLOSE + 10, False)          # убрал под плащ (за кадром E)
+    # белые глаза светят снизу: на лицо Двойника (B) и на лист (C) — без этого
+    # изнанка листа и наклонённое лицо (сверху только холодный свет) чёрные
+    pl = look.point("PageFromEyes", tuple(Hc + Vector((0.0, -0.04, 0.42))), color=(0.85, 0.9, 1.0),
+                    power=0.0, radius=0.12)
+    for f, e in ((T_EYES - 1, 0.0), (T_EYES + 4, 6.0), (T_SHOW - 8, 6.0), (T_SHOW + 2, 9.0),
+                 (T_BRIGHT, 9.0),
+                 (T_BRIGHT + 20, 14.0), (T_CLOSE + 8, 14.0), (T_CLOSE + 12, 0.0)):
+        pl.data.energy = e
+        pl.data.keyframe_insert("energy", frame=f)
     sfx.at(T_SHOW - 8, "item/book/open_flip2", obj=ag.rig, vol=0.4)
     sfx.at(T_FLIP + 2, "item/book/open_flip3", obj=ag.rig, vol=0.5)
     sfx.at(T_CLOSE, "item/book/close_put1", obj=ag.rig, vol=0.7, pitch=0.9)
@@ -270,8 +279,8 @@ def build():
         (120, tuple(Hc + Vector((1.5, -1.3, 2.2))), tuple(Hc + Vector((0, -0.3, 0.1))), 34),
     ], ease="EASE_IN_OUT", shake=0.003, seed=11013)
     look.camera_move(cams["B"], [
-        (121, tuple(Hc + Vector((-0.55, -0.85, 0.42))), tuple(Hc + Vector((0.35, 0.3, 0.55))), 26),
-        (216, tuple(Hc + Vector((-0.5, -0.75, 0.40))), tuple(Hc + Vector((0.4, 0.35, 0.7))), 28),
+        (121, tuple(Hc + Vector((-0.75, -1.1, 0.4))), tuple(Hc + Vector((0.3, 0.25, 0.72))), 24),
+        (216, tuple(Hc + Vector((-0.7, -1.0, 0.38))), tuple(Hc + Vector((0.32, 0.28, 0.8))), 26),
     ], ease="EASE_IN_OUT", shake=0.003, seed=11014)
     eye = Hc + Vector((0.0, -0.04, 0.30))
     _look_keys(cams["C"], [
@@ -280,9 +289,9 @@ def build():
          22),
     ])
     _look_keys(cams["D"], [
-        (353, tuple(Hc + Vector((0.32, -0.18, 0.55))), tuple(Hc + Vector((0, 0, 0.1))), (0, 1, 0),
+        (353, tuple(Hc + Vector((0.55, -0.5, 1.0))), tuple(Hc + Vector((0, 0.02, 0.2))), (0, 1, 0),
          38),
-        (420, tuple(Hc + Vector((0.28, -0.16, 0.50))), tuple(Hc + Vector((0, 0, 0.1))), (0, 1, 0),
+        (420, tuple(Hc + Vector((0.48, -0.44, 0.9))), tuple(Hc + Vector((0, 0.02, 0.2))), (0, 1, 0),
          42),
     ])
     look.camera_move(cams["E"], [
