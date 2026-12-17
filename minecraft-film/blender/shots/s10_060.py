@@ -2,7 +2,8 @@
 
 Продолжение s10_050: 1DEX1 стоит на колене, глаза закрыты. Командор
 достаёт из-за пояса герб Ордена — тот самый, который Грей втоптал в грязь, —
-и вытирает его о свою грудь. Шагает ближе и прикрепляет герб на грудь 1DEX1.
+и вытирает его о свою грудь. 1DEX1 распрямляется (глаза ещё закрыты),
+Командор шагает ближе, прикрепляет герб ему на грудь и отступает на полшага.
 1DEX1 открывает глаза и смотрит на герб. Командор протягивает руку, 1DEX1
 берётся за неё и встаёт. Командор отступает на два шага и сам склоняет
 голову. За ним весь двор — рыцари, Шеф, Белый — опускается на одно колено,
@@ -39,7 +40,9 @@ T_LET = 168            # отпустили
 T_BACK = 172           # Командор отходит
 T_BOW = 192            # и кланяется
 T_KNEEL = 196          # двор: волна
+T_STRAIGHT0, T_STRAIGHT1 = 56, 78   # 1DEX1 распрямляется перед шагом Командора
 BOWED = {"chest": (22, 0, 0), "head": (28, 0, 0)}
+UPRIGHT = {"chest": (0, 0, 0), "head": (0, 0, 0)}
 KNIGHT_KNEEL = {"arm_up.L": (-32, 0, 6), "arm_lo.L": (-46, 0, 0), "head": (22, 0, 0),
                 "chest": (8, 0, 0)}
 BEATS = [30, 90, 150, 210]
@@ -55,7 +58,12 @@ def build():
     cmd0 = (ax, S10.CMD_Y, Z)
     # шагнул ближе — наискосок, к его колену на земле: правая стопа 1DEX1
     # (впереди) остаётся в стороне
-    cmd1 = (ax + 0.3, S10.CMD_Y + 0.55, Z)
+    # (на 0,6 м голова Командора в наклоне входила в его голову; на 0,7 м и
+    # с прямой спиной 1DEX1 рука проходит под его подбородком — перебор поз)
+    cmd1 = (ax + 0.3, S10.CMD_Y + 0.45, Z)
+    # прикрепил — полшага назад: 1DEX1 опускает голову к гербу, а их головы
+    # на 0,7 м в наклоне входили одна в другую на 16 см
+    cmd1b = (ax + 0.3, S10.CMD_Y + 0.30, Z)
     cmd2 = (ax + 0.3, S10.CMD_Y - 0.2, Z)            # отступил
 
     # ------------------------------------------------ двор
@@ -100,16 +108,18 @@ def build():
     items.attach(pinned, d.rig, "chest", *S10.BADGE_ON_CHEST)
     d.pose(F0, S10.KNEEL1, extra=BOWED)
     d.face(F0, brows=0, mouth=0.0, lids=1.0)
-    d.pose(T_PIN + 6, S10.KNEEL1, extra=BOWED)
+    d.pose(T_STRAIGHT0, S10.KNEEL1, extra=BOWED)
+    d.pose(T_STRAIGHT1, S10.KNEEL1, extra=UPRIGHT, easing="EASE_IN_OUT")   # распрямился
+    d.pose(T_PIN + 6, S10.KNEEL1, extra=UPRIGHT)
     d.face(T_EYES - 4, lids=1.0)
     d.face(T_EYES + 4, brows="up", mouth=0.05, lids=0.0)
-    d.pose(T_EYES + 14, S10.KNEEL1, extra={"chest": (16, 0, 0), "head": (40, 0, 0)},
+    d.pose(T_EYES + 14, S10.KNEEL1, extra={"chest": (6, 0, 0), "head": (30, 0, 0)},
            easing="EASE_IN_OUT")                                 # смотрит на герб
     d.pose(T_OFFER, S10.KNEEL1, extra={"chest": (6, 0, 0), "head": (-14, 0, 0)},
            easing="EASE_IN_OUT")                                 # поднял глаза
     d.face(T_OFFER, brows="sad", mouth=0.1)
     d.pose(T_UP0, S10.KNEEL1, extra={"chest": (10, 0, 0), "head": (-10, 0, 0)})
-    d.pose(T_UP0 + 10, "idle", extra={"chest": (14, 0, 0), "head": (-8, 0, 0),
+    d.pose(T_UP0 + 10, "idle", extra={"chest": (6, 0, 0), "head": (-8, 0, 0),
                                        "leg_up.L": (-30, 0, 0), "leg_lo.L": (40, 0, 0),
                                        "drop": 1.2}, easing="EASE_IN")
     d.pose(T_UP1, "idle", extra={"chest": (2, 0, 0), "head": (-6, 0, 0)}, easing="EASE_OUT")
@@ -132,14 +142,16 @@ def build():
     c.face(T_SHOW, brows="sad", mouth=0.0)
     f_st = c.walk(T_STEP, [cmd0, cmd1], speed=0.8, ease=0.3, extra={"head": (14, 0, 0)})
     c.place(f_st + 6, cmd1, north)                             # снова лицом к нему
-    lean = {"chest": (16, 0, 0), "head": (10, 0, 0)}
+    lean = {"chest": (4, 0, 0), "head": (8, 0, 0)}
     c.pose(f_st, "hold", extra=lean, easing="EASE_OUT")
-    c.pose(T_PIN + 10, "hold", extra=lean)
+    c.pose(T_PIN + 6, "hold", extra=lean)
+    S10.step_back(c, T_PIN + 8, cmd1, cmd1b, north, base="hold",
+                  extra={"chest": (-2, 0, 0), "head": (4, 0, 0)}, n=12)
     c.pose(T_OFFER, "hold", extra={"chest": (8, 0, 0), "head": (6, 0, 0)}, easing="EASE_IN_OUT")
     c.pose(T_UP1, "hold", extra={"chest": (-2, 0, 0), "head": (-4, 0, 0)}, easing="EASE_IN_OUT")
     c.face(T_OFFER, brows=0, mouth=0.05)
     c.pose(T_LET + 2, "hold", extra={"head": (-4, 0, 0)})
-    S10.step_back(c, T_BACK, cmd1, cmd2, north, base="hold")
+    S10.step_back(c, T_BACK, cmd1b, cmd2, north, base="hold")
     c.pose(T_BOW, "hold", easing="EASE_IN_OUT")
     c.pose(T_BOW + 14, "hold", extra={"chest": (20, 0, 0), "head": (22, 0, 0)},
            easing="EASE_IN_OUT")
@@ -160,28 +172,37 @@ def build():
     sc.frame_set(T_PIN)
     bp = pinned.matrix_world.translation.copy()
     bn = pinned.matrix_world.col[2].xyz.normalized()            # наружу от груди
-    pin = bp + bn * 0.10
+    # ладонь прижимает герб: точка кисти — в 17 см от него (кулак выходит за
+    # кисть на ~10 см, коробка руки — 25 см толщиной; с 10 см предплечье
+    # входило в герб на 5,7 см)
+    pin = bp + bn * 0.17
     belt = S10.local_pt(c, (0.30, -0.2, 0.8), T_BELT + 6)
-    show = S10.local_pt(c, (0.10, -0.40, 1.2), T_SHOW)
+    # герб у груди, не на вытянутой руке: 1DEX1 в поклоне — в 1,15 м, и его
+    # голова входила в предплечье на 5 см
+    show = S10.local_pt(c, (0.12, -0.27, 1.27), T_SHOW)
     wipe = S10.local_pt(c, (-0.04, -0.29, 1.12), T_WIPE)
     side = (S10.local_pt(c, (1.0, 0, 0), T_WIPE) - S10.local_pt(c, (0, 0, 0), T_WIPE)).normalized()
     keys = [(T_BELT, hand0), (T_BELT + 6, belt), (T_SHOW, show), (T_WIPE, wipe)]
     for k in range(1, 7):                                       # три раза туда-обратно
         keys.append((T_WIPE + 3 * k, wipe + side * (0.06 if k % 2 else -0.04)))
     keys += [(T_STEP, wipe), (T_PIN - 10, pin + bn * 0.12), (T_PIN, pin), (T_PIN + 6, pin)]
-    # рукопожатие: кулаки рядом (не друг в друге), точка встречи — перед ним
+    # рукопожатие: кулаки торцами друг к другу (не друг в друге: с ±12 см
+    # предплечья входили одно в другое на 5,5 см), точка встречи — перед ним
     sc.frame_set(T_GRAB)
-    clasp0 = Vector((ax - 0.22, S10.DEX_KNEEL_Y - 0.4, Z + 0.98))
-    clasp1 = Vector((ax - 0.22, S10.DEX_KNEEL_Y - 0.36, Z + 1.16))
+    clasp0 = Vector((ax - 0.22, S10.DEX_KNEEL_Y - 0.45, Z + 0.98))
+    clasp1 = Vector((ax - 0.22, S10.DEX_KNEEL_Y - 0.42, Z + 1.16))
     fwd = Vector((0.0, 1.0, 0.0))                               # от Командора к 1DEX1
-    keys += [(T_PIN + 16, pin + bn * 0.1 + Vector((0, 0, -0.06))),
-             (T_OFFER, clasp0 - fwd * 0.13), (T_UP0, clasp0 - fwd * 0.12),
-             (T_UP1, clasp1 - fwd * 0.12), (T_LET, clasp1 - fwd * 0.12)]
+    HS = 0.155
+    # прикрепил — рука к себе, к поясу: 1DEX1 опускает голову к гербу
+    rest = S10.local_pt(c, (0.30, -0.30, 1.0), T_PIN + 18)
+    keys += [(T_PIN + 18, rest), (T_OFFER - 8, rest),
+             (T_OFFER, clasp0 - fwd * HS), (T_UP0, clasp0 - fwd * HS),
+             (T_UP1, clasp1 - fwd * HS), (T_LET, clasp1 - fwd * HS)]
     cl = S10.path(keys)
     miss_c = fight.reach(c, "L", list(range(T_BELT, T_LET + 1)), cl)
     dh0 = fight.hand_point(d, "R", T_OFFER + 4)
-    dk = [(T_OFFER + 4, dh0), (T_GRAB, clasp0 + fwd * 0.12), (T_UP0, clasp0 + fwd * 0.12),
-          (T_UP1, clasp1 + fwd * 0.12), (T_LET, clasp1 + fwd * 0.12)]
+    dk = [(T_OFFER + 4, dh0), (T_GRAB, clasp0 + fwd * HS), (T_UP0, clasp0 + fwd * HS),
+          (T_UP1, clasp1 + fwd * HS), (T_LET, clasp1 + fwd * HS)]
     miss_d = fight.reach(d, "R", list(range(T_OFFER + 4, T_LET + 1)), S10.path(dk))
     hug = S10.hug(keeper, egg, list(range(F0, F1 + 1)))
 
