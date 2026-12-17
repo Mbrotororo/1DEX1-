@@ -87,7 +87,7 @@ def build():
         peck(h, range(6 + 11 * i, 60 + 7 * i, 17 + 3 * i))
         if n in ("Hen1", "Hen2"):                    # воришка пробегает рядом
             # Hen2 — вдоль кузницы (её угловой столб x 32, y -2), а не в него
-            dx, dy = (-1.6, 2.0) if n == "Hen1" else (2.2, 0.6)
+            dx, dy = (-1.6, 2.0) if n == "Hen1" else (2.0, 1.1)
             mobs.walk(h, 70 + 4 * i, [(x, y, Z), (x + dx, y + dy, Z)], speed=3.0, flap=True)
         elif n == "Hen4":
             mobs.walk(h, 95, [(x, y, Z), (x - 1.0, y + 1.6, Z)], speed=2.4, flap=True)
