@@ -4,12 +4,13 @@
 правого предплечья (обрубок — как в сцене 9). Белые глаза открываются. Над
 ним наклоняется Двойник с посохом и ухмыляется. Агент показывает страницу:
 карта замка со стрелкой к башне, перечёркнутая крестом. Поднимает бровь,
-переворачивает лист: новое яйцо дракона на стене замка. Херобрин долго
+отпускает верхний лист — он повисает на пальцах, под ним новое яйцо дракона
+на стене замка. Херобрин долго
 смотрит. Глаза разгораются ярче. Кивает. Агент захлопывает блокнот. Темно.
 
 A (1–120): сверху: пустота, воронки, Херобрин лежит; глаза открываются.
 B (121–216): низко у головы: Двойник наклоняется, ухмылка.
-C (217–352): глазами Херобрина: Агент, лист над лицом, бровь, перелистнул.
+C (217–352): глазами Херобрина: Агент, лист над лицом, бровь, отпустил верхний лист.
 D (353–420): лицо Херобрина: глаза ярче, кивок.
 E (421–456): Агент захлопывает лист — и темнота.
 
@@ -35,7 +36,7 @@ T_EYES = 78                       # глаза открываются
 T_LEAN = 140                      # Двойник наклоняется
 T_SHOW = 238                      # лист над лицом
 T_BROW = 266
-T_FLIP = 280                      # перелистнул (8 кадров)
+T_FLIP = 280                      # отпустил верхний лист (8 кадров)
 T_BRIGHT = 362                    # глаза разгораются
 T_NOD = 396
 T_CLOSE = 430                     # захлопнул (лист назад, 4 кадра)
@@ -163,11 +164,11 @@ def build():
     db.pose(F0, "idle")
     db.face(F0, brows=0, mouth=0.0)
     db.pose(T_LEAN - 12, "idle")
-    db.pose(T_LEAN + 10, "idle", extra={"chest": (30, 0, 0), "head": (26, 0, 0)},
+    db.pose(T_LEAN + 10, "idle", extra={"chest": (24, 0, 0), "head": (26, 0, 0)},
             easing="EASE_IN_OUT")
     db.face(T_LEAN + 14, brows="angry", mouth=0.5)
-    db.pose(T_SHOW + 20, "idle", extra={"chest": (26, 0, 0), "head": (20, -10, 0)})
-    db.pose(F1, "idle", extra={"chest": (24, 0, 0), "head": (22, -6, 0)})
+    db.pose(T_SHOW + 20, "idle", extra={"chest": (22, 0, 0), "head": (20, -10, 0)})
+    db.pose(F1, "idle", extra={"chest": (20, 0, 0), "head": (22, -6, 0)})
     db.life(F0, F1, seed=11011, amount=0.25, blinks=True, gaze=False)
     db.finish()
 
@@ -177,7 +178,7 @@ def build():
     ag = V.build("agent", "Agent", loc=(*ag_at, 0.0), turn=ag_turn, frame=F0, weapon=False)
     xbow = items.build("crossbow_standby", obj_name="Agent_xbow_back")
     items.on_back(ag.ch, xbow, "bow")
-    LEAN = {"chest": (32, 0, 0), "head": (22, 0, 0)}
+    LEAN = {"chest": (27, 0, 0), "head": (22, 0, 0)}           # головы с Двойником не сходятся
     ag.pose(F0, "idle", extra={"head": (14, 0, 0)})
     ag.face(F0, brows=0, mouth=0.0, lids=0.3)
     ag.pose(200, "idle", extra={"head": (14, 0, 0)})
@@ -201,6 +202,9 @@ def build():
     flip_axis = Vector((0.0, 1.0, 0.0))
 
     def page_m(f, flip=0.0, lift=0.0):
+        """flip — нижний лист опускается вокруг кромки в руке (дальний край
+        вниз): повисает на пальцах и открывает второй. Не через руку Агента
+        (переворот на 180° клал лист ему на предплечье) и не к Двойнику."""
         u = min(max((f - 217) / (T_SHOW - 217), 0.0), 1.0)
         u = u * u * (3 - 2 * u)
         o = o_start.lerp(o_show, u)
@@ -208,16 +212,20 @@ def build():
         q = Quaternion(flip_axis, math.radians(flip)) @ q
         return Matrix.Translation(o + Vector((0, 0, lift))) @ q.to_matrix().to_4x4()
 
+    # висит под кромкой, чуть к Агенту (за 90°): не над лицом — Херобрин
+    # кивает, и голова поднимается к листу
+    FLIP = 100.0
+
     def flip_deg(f):
         if f < T_FLIP:
             return 0.0
         if f < T_FLIP + 8:
             t = (f - T_FLIP) / 8
-            return 178.0 * t * t * (3 - 2 * t)
+            return FLIP * t * t * (3 - 2 * t)
         if f < T_CLOSE:
-            return 178.0
+            return FLIP
         if f < T_CLOSE + 4:
-            return 178.0 * (1 - (f - T_CLOSE) / 4)
+            return FLIP * (1 - (f - T_CLOSE) / 4)
         return 0.0
 
     for f in range(217, F1 + 1):
@@ -235,7 +243,9 @@ def build():
     # изнанка листа и наклонённое лицо (сверху только холодный свет) чёрные
     pl = look.point("PageFromEyes", tuple(Hc + Vector((0.0, -0.04, 0.42))), color=(0.85, 0.9, 1.0),
                     power=0.0, radius=0.12)
-    for f, e in ((T_EYES - 1, 0.0), (T_EYES + 4, 6.0), (T_SHOW - 8, 6.0), (T_SHOW + 2, 9.0),
+    # в B (121–216) ярче: из темноты читается ухмылка Двойника; на склейке в C — как было
+    for f, e in ((T_EYES - 1, 0.0), (T_EYES + 4, 6.0), (120, 6.0), (121, 24.0), (216, 24.0),
+                 (217, 6.0), (T_SHOW - 8, 6.0), (T_SHOW + 2, 9.0),
                  (T_BRIGHT, 9.0),
                  (T_BRIGHT + 20, 14.0), (T_CLOSE + 8, 14.0), (T_CLOSE + 12, 0.0)):
         pl.data.energy = e
@@ -245,11 +255,12 @@ def build():
     sfx.at(T_CLOSE, "item/book/close_put1", obj=ag.rig, vol=0.7, pitch=0.9)
 
     quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
-    # кисть Агента — на ближней кромке листа (снаружи, кулак не в бумаге)
+    # кисть Агента — у ближней кромки листа, снаружи: коробка предплечья
+    # (полширины ~11 см) не входит в бумагу
     def hold_pt(f):
         bpy.context.scene.frame_set(f)
         m = page_m(f)
-        return m @ Vector((0.045, 0.0, 0.0))
+        return m @ Vector((0.14, 0.0, 0.0))
     h0 = fight.hand_point(ag, "R", 200)
     keys = [(200, lambda f: h0), (217, hold_pt), (T_CLOSE + 6, hold_pt),
             (F1, lambda f: fight.hand_point(ag, "R", F1))]
