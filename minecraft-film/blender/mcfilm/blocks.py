@@ -423,6 +423,29 @@ class World:
             return dm["kind"] == "cube" or dm["kind"] == "water"
         return other == me  # листья с листьями, стекло со стеклом, вода с водой
 
+    def _anchored(self, p, cache):
+        """Угол листвы касается не-листвы (ствол, стена, земля): он не качается.
+
+        Иначе качающаяся грань листвы наезжает на соседнюю грань ствола или
+        стены в той же плоскости (верх ели — верх бревна) и мерцает полосой
+        в пару сантиметров. Вес — по самому углу, а не по блоку: соседние блоки
+        листвы двигают общий угол одинаково, без щелей.
+        """
+        key = (round(p[0]), round(p[1]), round(p[2]))
+        r = cache.get(key)
+        if r is None:
+            cx, cy, cz = key
+            r = False
+            for i in (0, 1):
+                for j in (0, 1):
+                    for k in (0, 1):
+                        nb = self.get((cx - i, cy - j, cz - k))
+                        if nb is not None and not nb.endswith("_leaves") and \
+                                DEFS[nb]["kind"] != "cross":
+                            r = True
+            cache[key] = r
+        return r
+
     def build(self, name="World", collection=None, frames=(1, 2400), sway=True,
               lights=True):
         """Строит меш мира.
@@ -435,6 +458,7 @@ class World:
         solid, waving = _Mesh(), _Mesh()
         mats = {}
         glow = []
+        anchor = {}
         for (x, y, z), (bn, meta) in self.blocks.items():
             d = DEFS[bn]
             if bn not in mats:
@@ -467,7 +491,8 @@ class World:
                     pts = [(x + c[0], y + c[1], z + c[2] * top_h) for c in corners]
                     if k == "water" and f in ("+x", "-x", "+y", "-y"):
                         uv = ((0, 0), (1, 0), (1, top_h), (0, top_h))
-                    sw = (0.6,) * 4 if leafy else (0.0,) * 4
+                    sw = tuple(0.0 if self._anchored(q, anchor) else 0.6 for q in pts) \
+                        if leafy else (0.0,) * 4
                     mesh.quad(pts, uv, m[slot_name], sway=sw)
             elif k == "torch":
                 uvs = {f: (7, 6, 9, 16) for f in ("+x", "-x", "+y", "-y")}
