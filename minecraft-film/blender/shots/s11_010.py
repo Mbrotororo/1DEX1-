@@ -232,7 +232,7 @@ def build():
         S5.key_visible(ob, 217, True)
         S5.key_visible(ob, T_CLOSE + 10, False)          # убрал под плащ (за кадром E)
     sfx.at(T_SHOW - 8, "item/book/open_flip2", obj=ag.rig, vol=0.4)
-    sfx.at(T_FLIP + 2, "item/book/page_turn1", obj=ag.rig, vol=0.5)
+    sfx.at(T_FLIP + 2, "item/book/open_flip3", obj=ag.rig, vol=0.5)
     sfx.at(T_CLOSE, "item/book/close_put1", obj=ag.rig, vol=0.7, pitch=0.9)
 
     quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
