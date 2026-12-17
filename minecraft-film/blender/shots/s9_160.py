@@ -617,6 +617,22 @@ def build():
           f"({d2v.length:.2f} м), промах {(H2 - E2).length:.3f} м (по высоте "
           f"{H2.z - E2.z:+.3f})")
 
+    # ---- отступает на ровное: не на край кратера (обе ступни на одной высоте;
+    # отсюда начинается s9_170) ----
+    lvl = S9.ground(S9.root(hb, G_SEV)).z
+
+    def flat(q):
+        return all(abs(S9.gz(q.x + dx, q.y + dy) - lvl) < 0.01
+                   for dx in (-0.35, 0.0, 0.35) for dy in (-0.35, 0.0, 0.35))
+    for f_b, tb in ((G_SEV + 12, t_hb + 18),):
+        r_b = S9.root(hb, f_b)
+        if flat(r_b):
+            continue
+        cands = [r_b + Vector((0.1 * i, 0.1 * j, 0.0)) for i in range(-8, 9) for j in range(-8, 9)]
+        q = min((c for c in cands if flat(c)), key=lambda c: (c - r_b).length)
+        hb.place(f_b, (q.x, q.y, lvl), turn=tb)
+        print(f"S9_160 отступ (кадр {f_b}): с края кратера на ровное, сдвиг {(q - r_b).xy.length:.2f} м")
+
     # после удара по локтю — ступни на траве (шаг вперёд на склоне)
     up2 = a.lift_contact(G_SEV + 4, F1, smooth=2)
     print(f"S9_160 ступни после удара: подъём до {up2 * 100:.1f} см")
