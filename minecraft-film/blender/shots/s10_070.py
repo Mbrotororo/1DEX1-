@@ -23,7 +23,9 @@ from shots import s10_common as S10
 F0, F1 = 1, 216
 CUT_B, CUT_C = 81, 151
 STRIKES = [50, 68, 86, 104, 122]
-SHIELD_UP = {"arm_up.L": (-55, 0, -6), "arm_lo.L": (-70, 0, 0)}
+# щит перед грудью, пластиной вверх-вперёд (поднятый к голове смотрел назад-
+# вверх: меч доставал его только сквозь свою голову и плечо)
+SHIELD_UP = {"arm_up.L": (-40, 0, 6), "arm_lo.L": (-10, 0, 0)}
 KNIGHT_KNEEL = {"arm_up.L": (-32, 0, 6), "arm_lo.L": (-46, 0, 0), "head": (22, 0, 0),
                 "chest": (8, 0, 0)}
 WATCHER = 7                       # рыцарь восточного ряда ближе всех к Шефу
@@ -171,27 +173,43 @@ def build():
                 u = (f - t) / 6
                 return o + Vector((0, 0, -0.01 + 0.13 * u))
         return o + Vector((0, 0, 0.12))
+    # кисть — там, где ножик не задевает его голову (повёрнута к рыцарю)
     miss_k = S10.lever_reach(chef, "R", knife, list(range(T_ONION + 1, F1 + 1)), tip_at,
-                             blend=(8, 0))
+                             blend=(8, 0), clear=40)
     for t in CUTS:
         sfx.at(t, "dig/cloth2", obj=chef.rig, vol=0.35, pitch=1.5)
 
     # ------------------------------------------------ мечи о щиты
+    # Острие — на пластину щита (ближе к его правому краю), замах — над правым
+    # плечом впереди. Обе точки в ~0,93 м от плеча, и между ними острие идёт
+    # по дуге вокруг плеча: локоть почти прямой. (По прямой середина замаха
+    # ближе к плечу, локоть сгибался, и клинок ложился вдоль своего плеча.)
+    # Поворот руки вокруг оси «плечо → острие» — lever_reach(clear): клинок
+    # не входит ни в своё тело, ни в пластину щита.
     worst = 0.0
     for i, k in enumerate(knights):
         sh = k.shield
         sw = k.weapon
         vs = [v.co for v in sh.data.vertices]
         y_front = min(v.y for v in vs)
+        t_pl = (max(v.y for v in vs) - y_front) / 7            # пластина — 1 px из 7
+        plate = (sh, (min(v.x for v in vs), y_front, min(v.z for v in vs)),
+                 (max(v.x for v in vs), y_front + t_pl, max(v.z for v in vs)))
         off = (i % 3) - 1                                    # чуть вразнобой
 
-        def face_pt(f, sh=sh, y_front=y_front):
+        def face_pt(f, sh=sh, y_front=y_front, k=k):
             m = sh.matrix_world
             n = (m.to_3x3() @ Vector((0, -1, 0))).normalized()
-            return m @ Vector((0.0, y_front, 0.12)) + n * 0.035
+            rt = k.rig.matrix_world.to_3x3() @ Vector((-1.0, 0.0, 0.0))  # вправо от него
+            rt = (rt - n * rt.dot(n)).normalized()
+            return m @ Vector((0.0, y_front, 0.0)) + rt * 0.2 + n * 0.035
 
+        # кадр f уже стоит (lever_reach ставит его перед target_fn)
         def raised(f, k=k):
-            return S10.local_pt(k, (-0.32, -0.25, 2.2), f)
+            return k.rig.matrix_world @ Vector((-0.5, -0.5, 2.05))
+
+        def shoulder(f, k=k):
+            return k.rig.matrix_world @ Vector((-0.293, 0.0, 1.289))
 
         t0, t1 = 34, STRIKES[-1] + 20
         p0 = S10.pose_tip(k, sw, t0)
@@ -202,7 +220,8 @@ def build():
                       (t + off + 9, "up")]
         marks += [(t1, "p1")]
 
-        def tip_at(f, marks=marks, p0=p0, p1=p1, face_pt=face_pt, raised=raised):
+        def tip_at(f, marks=marks, p0=p0, p1=p1, face_pt=face_pt, raised=raised,
+                   shoulder=shoulder):
             def where(tag):
                 return {"p0": p0, "p1": p1}.get(tag) or (
                     raised(f) if tag == "up" else
@@ -212,10 +231,16 @@ def build():
                 if fa <= f <= fb:
                     u = (f - fa) / max(fb - fa, 1)
                     u = u * u if tb == "hit" else u * u * (3 - 2 * u)   # удар — с разгоном
-                    return where(ta).lerp(where(tb), u)
+                    a_, b_ = where(ta), where(tb)
+                    s_ = shoulder(f)
+                    va, vb = a_ - s_, b_ - s_
+                    if va.angle(vb, 0.0) < 1e-3:
+                        return a_.lerp(b_, u)
+                    v = va.normalized().slerp(vb.normalized(), u)
+                    return s_ + v * (va.length + (vb.length - va.length) * u)
             return where(marks[-1][1])
         worst = max(worst, S10.lever_reach(k, "R", sw, list(range(t0, t1 + 1)), tip_at,
-                                           blend=(8, 8)))
+                                           blend=(8, 8), clear=40, obstacles=[plate]))
         for t in STRIKES:
             sfx.at(t + off, "item/shield/block", obj=k.rig, vol=0.55, pitch=0.9 + 0.05 * (i % 3))
     hug = S10.hug(keeper, egg, list(range(F0, F1 + 1)))

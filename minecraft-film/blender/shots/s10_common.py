@@ -432,7 +432,8 @@ def tip_reach(a, side, weapon, frames, target_fn, *, iters=12, damp=0.5):
     return worst
 
 
-def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10), out_w=None):
+def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10), out_w=None,
+                clear=0.0, obstacles=()):
     """После finish(): острие длинного оружия (трезубец, меч) в кулаке side — в
     точке target_fn(f) на кадрах frames (подряд). Рука и оружие — один рычаг от
     плеча: сгиб локтя — по длине до цели, плечо — поворот на цель; из всех
@@ -442,6 +443,12 @@ def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10),
     «кисть выше»: если target_fn на краях — там, где острие в позе
     (pose_tip), рывка нет. out_w(f) — насколько ещё тянуть кисть наружу (в
     сторону этой руки): древко ложится на цель сбоку, а не перед лицом.
+    clear > 0 — поворот вокруг оси выбирается не «кисть выше», а так, чтобы
+    оружие не входило в своё тело (те же коробки, что у check_contacts; вес
+    clear на метр глубины), и плавно от кадра к кадру (Витерби): меч о щит
+    у головы шёл сквозь голову и плечо при любом «кисть выше/наружу».
+    obstacles — ещё коробки [(объект, lo, hi)] в его осях, куда оружию нельзя
+    (пластина щита: клинок ложится на неё снаружи, а не проходит насквозь).
     → худший промах острия, м (кадр худшего — в lever_reach.worst_f)."""
     from mathutils import Euler, Quaternion
     from mcfilm import fight
@@ -452,11 +459,25 @@ def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10),
     sgn = 1.0 if side == "L" else -1.0
     N = 72
     sols = []
+    if clear:
+        import numpy as np
+        from mcfilm import hitbox
+        own = [b for b in hitbox.boxes(hitbox.bodies()) if b[0] == rig]
+        up_box = own[0][2].get(f"arm_up.{side}")
+        w_pts = hitbox.item_points(weapon)
+        mine = (f"arm_up.{side}", f"arm_lo.{side}", f"hand.{side}")
+        costs, scores, obst = [], [], []
     for f in frames:
         sc.frame_set(f)
         c = fight._cache(a, side)
         hand_w = rig.matrix_world @ P[f"hand.{side}"].matrix
         tip_h = hand_w.inverted() @ (weapon.matrix_world @ tip_l)
+        if clear:
+            mh = np.array(hand_w.inverted() @ weapon.matrix_world)
+            pts_h = w_pts @ mh[:3, :3].T + mh[:3, 3]               # точки оружия в осях кисти
+            fp = [x for x in hitbox.frame_parts(own) if x[1] not in mine]
+            fo = [(ob_.name, "obstacle", np.linalg.inv(np.array(ob_.matrix_world)),
+                   np.asarray(lo_o), np.asarray(hi_o)) for ob_, lo_o, hi_o in obstacles]
         l_cur = tuple(P[f"arm_lo.{side}"].rotation_euler)
         u_cur = P[f"arm_up.{side}"].rotation_euler.copy()
         base = c["chest"] @ c["up_rel"]
@@ -486,6 +507,18 @@ def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10),
         out = (base.to_3x3() @ Vector((sgn, 0, 0))).normalized()
         best, near = None, None
         ow = out_w(f) if out_w else 0.0
+        if clear:
+            mc = np.array(c["lo_rel"] @ Euler((x, l_cur[1], l_cur[2]), "YXZ").to_matrix().to_4x4()
+                          @ c["hand_rel"])
+            pts_u = pts_h @ mc[:3, :3].T + mc[:3, 3]               # в осях плеча
+            d_up = 0.0
+            if up_box is not None:
+                ub0, ub1 = up_box
+                ins = np.all((pts_u > ub0) & (pts_u < ub1), axis=1)
+                if ins.any():
+                    d_up = float(np.minimum(pts_u[ins] - ub0, ub1 - pts_u[ins]).min(axis=1).max())
+            bm = np.array(base)
+            cj, sj, oj = np.zeros(N), np.zeros(N), np.zeros(N)
         for j in range(N):
             q = Quaternion(tdir, 2 * math.pi * j / N) @ q0
             hw = base @ (q.to_matrix() @ hp)
@@ -494,13 +527,49 @@ def lever_reach(a, side, weapon, frames, target_fn, *, high=1.0, blend=(10, 10),
             score = high * hw.z + 0.25 * elw.dot(out)
             if ow:
                 score += ow * (hw - base.translation).dot(out)
+            if clear:
+                rq = bm[:3, :3] @ np.array(q.to_matrix())
+                pw = pts_u @ rq.T + bm[:3, 3]
+                dd, _ = hitbox.depth(pw, fp)
+                cj[j], sj[j] = max(float(dd), d_up), score
+                if fo:
+                    oj[j] = float(hitbox.depth(pw, fo)[0])
             if best is None or score > best[0]:
                 best = (score, j)
             dist = (el - el_now).length
             if near is None or dist < near[0]:
                 near = (dist, j)
+        if clear:
+            costs.append(cj)
+            scores.append(sj)
+            obst.append(oj)
         sols.append(dict(f=f, x=x, l=l_cur, u=u_cur, q0=q0, tdir=tdir, best=best[1],
                          near=near[1]))
+    if clear:
+        # глубина в своём теле — дорого, «кисть выше» — слабее; шаг по кругу
+        # не больше 30° за кадр и тоже стоит
+        # тело — с допуском 2 см (второй слой скина), препятствие — без
+        cost = (clear * np.maximum(np.array(costs) - 0.02, 0.0) + clear * np.array(obst)
+                - np.array(scores))
+        idx = np.arange(N)
+        dd = np.abs(idx[:, None] - idx[None, :])
+        dd = np.minimum(dd, N - dd)
+        trans = np.where(dd <= 6, dd * 0.03, np.inf)
+        F_ = len(sols)
+        acc = cost[0].copy()
+        back = np.zeros((F_, N), dtype=int)
+        for i in range(1, F_):
+            tot = acc[:, None] + trans
+            back[i] = np.argmin(tot, axis=0)
+            acc = tot[back[i], idx] + cost[i]
+        path_ = np.zeros(F_, dtype=int)
+        path_[-1] = int(np.argmin(acc))
+        for i in range(F_ - 1, 0, -1):
+            path_[i - 1] = back[i, path_[i]]
+        for s_, j in zip(sols, path_):
+            s_["best"] = int(j)
+        lever_reach.depth = [float(costs[i][path_[i]]) for i in range(F_)]
+        lever_reach.obst = [float(obst[i][path_[i]]) for i in range(F_)]
     # фаза: от позы — к «кисть выше» — к позе (по кругу, кратчайшим путём)
     n = len(sols)
     b_in, b_out = blend
