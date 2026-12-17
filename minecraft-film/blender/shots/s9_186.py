@@ -323,7 +323,12 @@ def build():
     f_up = T_UPPER + n_in("uppercut_dip")
     fold(f_dj, 0.6, 0.10, 186001, recover=4)
     fold(f_dc, 0.8, 0.14, 186002, recover=4)
-    fight.hit(hb, f_up, "chin", side="L", power=1.4, back=0.45, base=HB_G, recover=10,
+    # после ударов в корпус левая рука опущена — подбородок открыт под апперкот
+    # (иначе предплечье 1DEX1 идёт сквозь его кулак у подбородка)
+    LOWG = ov(HB_G, {"arm_up.L": (-6, 0, 12), "arm_lo.L": (-16, 0, 0)})
+    hb.pose(f_dc + 6, LOWG, easing="EASE_IN_OUT")
+    hb.pose(f_up - 1, LOWG, easing="EASE_IN_OUT")
+    fight.hit(hb, f_up, "chin", side="L", power=1.4, back=0.45, base=LOWG, recover=10,
               seed=186003)
     # мотает головой, глаза вспыхивают
     hb.shake_head(f_up + 12, times=1, amp=16, period=6, base=fight._add(HB_G, {"head": (8, 0, 0)}))
@@ -391,9 +396,10 @@ def build():
     a.place(F0, tuple(dpos), turn=t_d)
     DB = fight._add(fight.FISTS, {"chest": (4, 0, 0), "drop": 0.5})
     # нырок: вниз на коленях, корпус вперёд немного (не навстречу кулаку)
-    DUCK = fight._add(DB, {"chest": (14, 0, 0), "head": (-14, 0, 0), "drop": 8.5,
-                           "leg_up.R": (-40, 0, 0), "leg_lo.R": (58, 0, 0),
-                           "leg_up.L": (-46, 0, 0), "leg_lo.L": (62, 0, 0)})
+    # (колени на досках: бедро 20° вперёд, голень назад — таз ниже на 4 px)
+    DUCK = ov(fight._add(DB, {"chest": (18, 0, 0), "head": (-16, 0, 0)}),
+              {"leg_up.R": (-20, 0, 0), "leg_lo.R": (110, 0, 0),
+               "leg_up.L": (-26, 0, 0), "leg_lo.L": (116, 0, 0), "drop": 3.97})
     # бьёт в корпус: корпус прямой, колени согнуты (плечо ниже — рука горизонтальна)
     DBP = fight._add(DB, {"chest": (-10, 0, 0), "head": (-4, 0, 0), "drop": 1.5,
                           "leg_up.R": (-8, 0, 0), "leg_lo.R": (12, 0, 0),
@@ -422,16 +428,18 @@ def build():
         "chest": (48, 12, 0), "head": (-34, -8, 0),
         "arm_up.R": (-60, 0, 12), "arm_lo.R": (-70, 0, 0),
         "arm_up.L": (-40, 0, -30), "arm_lo.L": (-50, 0, 0),
-        "leg_up.R": (-95, 0, -12), "leg_lo.R": (118, 0, 0),
-        "leg_up.L": (-5, 0, 20), "leg_lo.L": (95, 0, 0), "drop": 6.5})
+        "leg_up.R": (-70, 0, -12), "leg_lo.R": (70, 0, 0),
+        "leg_up.L": (-5, 0, 20), "leg_lo.L": (95, 0, 0), "drop": 3.5})
     a.pose(f_pk + 4, SLIDE_P, easing="EASE_OUT")
-    a.pose(f_pk + SLIDE + 2, fight._add(SLIDE_P, {"chest": (-6, 0, 0)}), easing="EASE_IN_OUT")
+    a.pose(f_pk + 6, SLIDE_P, easing="EASE_IN_OUT")   # (hit ставил тут стойку — выпрямлялся)
+    # в выпаде до T_DUP − 7, потом встаёт (раньше «встаёт» и «выпад» шли вперемешку)
+    a.pose(T_DUP - 7, fight._add(SLIDE_P, {"chest": (-6, 0, 0)}), easing="EASE_IN_OUT")
     p0 = Vector(a._loc)
     for i in range(SLIDE + 1):
         u = i / SLIDE
         p = p0.lerp(slide_to, 1.0 - (1.0 - u) ** 2.2)
         a.place(f_pk + i, tuple(p), turn=t_d, interp="LINEAR")
-    a.pose(T_DUP - 6, fight._add(DB, {"drop": 1.5, "chest": (10, 0, 0)}), easing="EASE_IN_OUT")
+    a.pose(T_DUP - 3, fight._add(DB, {"drop": 1.5, "chest": (10, 0, 0)}), easing="EASE_IN_OUT")
     a.pose(T_DUP, "idle", extra=DB, easing="EASE_OUT")
     # размашистый — нырок, выпрямился с ударами
     a.pose(f_hay - 7, "idle", extra=DUCK, easing="EASE_OUT")
@@ -458,6 +466,16 @@ def build():
 
     hb.finish()
     a.finish()
+    # нырки и выпад: «drop» глубже, чем дают согнутые ноги — колени и стопы на
+    # досках, а не в них (корпус поднимается ровно настолько)
+    # (в скольжении по доскам — низ тела ровно на них)
+    up_d = max(a.lift_contact(F0, f_pk + 1, smooth=1),
+               a.lift_contact(f_pk + 2, f_pk + SLIDE + 3, snap=True),
+               a.lift_contact(f_pk + SLIDE + 4, F1, smooth=1))
+    print(f"S9_186 1DEX1 на досках: подъём до {up_d * 100:.1f} см")
+    # под размашистый — нырок с отходом назад (колени на досках не дают
+    # уйти ниже), потом обратно на удары
+    shift_from(a, k * 0.22, f_hay - 7, f_hay - 1, back=(f_hay + 3, T_DJAB2 - 1))
 
     # ================= касания (по порядку во времени) =================
     _BODIES["bl"] = hitbox.boxes(hitbox.bodies())
