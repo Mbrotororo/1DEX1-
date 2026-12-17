@@ -7,7 +7,7 @@
 глядя рыцарю в глаза: это от лука. Рыцарь отводит взгляд.
 
 A (1–80): общий план с юго-запада: двор, рыцари встают и бьют мечами о щиты.
-B (81–150): Шеф (по пояс), за ним — рыцарь, который на него смотрит.
+B (81–150): с востока: Шеф (по пояс), за ним — рыцарь, который на него смотрит.
 C (151–216): 1DEX1 крупно: улыбается, за ним рыцари бьют в щиты.
 """
 
@@ -229,11 +229,16 @@ def build():
     ], ease="EASE_IN_OUT", shake=0.006, seed=10076)
     ch_pos = Vector((*S10.CHEF_AT, Z))
     to_ax = (Vector((ax, S10.CHEF_AT[1], Z)) - ch_pos).normalized()
+    # B — с востока-юга: Шеф ближе справа, рыцарь-наблюдатель за ним слева.
+    # (С запада камера стояла в 1,2 м от этого рыцаря, и его меч на ударах о
+    # щит махал прямо в объектив)
+    w_xy = Vector((*S10.CORRIDOR[WATCHER], Z))
+    look_b = ch_pos.lerp(w_xy, 0.25)
     look.camera_move(cams["B"], [
-        (CUT_B, tuple(ch_pos + to_ax * 2.3 + Vector((0, -0.9, 1.45))),
-         tuple(ch_pos + Vector((0, 0.3, 1.3))), 38),
-        (CUT_C - 1, tuple(ch_pos + to_ax * 2.1 + Vector((0, -0.8, 1.4))),
-         tuple(ch_pos + Vector((0, 0.3, 1.25))), 40),
+        (CUT_B, tuple(ch_pos - to_ax * 2.4 + Vector((0, -1.9, 1.55))),
+         tuple(look_b + Vector((0, 0, 1.52))), 36),
+        (CUT_C - 1, tuple(ch_pos - to_ax * 2.25 + Vector((0, -1.75, 1.5))),
+         tuple(look_b + Vector((0, 0, 1.48))), 38),
     ], ease="EASE_IN_OUT", shake=0.005, seed=10077)
     dp = Vector((ax, S10.DEX_KNEEL_Y, Z))
     look.camera_move(cams["C"], [
