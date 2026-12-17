@@ -189,10 +189,11 @@ def kneel_turn():
     return heading(STOP, RING)
 
 
-def egg_hold(egg, a, frame, *, scale=EGG_SCALE, loc=(0.0, -0.36, 0.98)):
+def egg_hold(egg, a, frame, *, scale=EGG_SCALE, loc=(0.0, -0.36, 0.94)):
     """Как S6.egg_hold, но яйцо — у груди в ТЕКУЩЕЙ позе кадра frame. S6
     ставит его по позе покоя (loc от корня арматуры), а когда он на коленях,
-    грудь ниже на треть метра — яйцо оказывалось перед лицом и закрывало его."""
+    грудь ниже на треть метра — яйцо оказывалось перед лицом и закрывало его.
+    На 4 см ниже, чем в S6: верх яйца — у подбородка, лицо открыто."""
     from mathutils import Matrix
     sc = bpy.context.scene
     sc.frame_set(frame)
@@ -202,7 +203,9 @@ def egg_hold(egg, a, frame, *, scale=EGG_SCALE, loc=(0.0, -0.36, 0.98)):
     rest = rig.data.bones["chest"].matrix_local
     posed = rig.pose.bones["chest"].matrix
     delta = posed @ rest.inverted()                    # покой → поза (оси арматуры)
-    s = held.matrix_world.to_scale()
+    # масштаб — из самого объекта: matrix_world нового объекта до обновления
+    # сцены единичный, и яйцо выходило в полный блок (1 м вместо 0,62)
+    s = Vector(held.scale)
     want = rig.matrix_world @ delta @ Matrix.Translation(Vector(loc)) @ \
         Matrix.Diagonal((s.x, s.y, s.z, 1.0))
     held.parent = rig

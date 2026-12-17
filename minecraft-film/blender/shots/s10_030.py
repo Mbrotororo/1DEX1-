@@ -12,7 +12,7 @@ B (101–168): крупнее, снизу-спереди: он поднимае�
 
 from mathutils import Vector
 
-from mcfilm import fight, look, sfx
+from mcfilm import fight, grip, look, sfx
 
 from shots import s10_common as S10
 
@@ -76,8 +76,10 @@ def build():
         pb = a.rig.pose.bones["arm_up.R"]
         top = a.rig.matrix_world @ pb.head
         return top + Vector((0, 0, 0.17)) - tdir * 0.02
+    quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
     miss = fight.reach(k, "L", list(range(T_HAND, F1 + 1)), shoulder, ease_in=16)
     miss_egg = S10.hug(a, held, list(range(F0, F1 + 1)))
+    quiet.__exit__(None, None, None)
     sfx.at(T_HAND, "step/cloth1", obj=a.rig, vol=0.3, pitch=0.9)
 
     # ------------------------------------------------ камеры
