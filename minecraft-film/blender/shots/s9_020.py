@@ -101,8 +101,10 @@ def build():
     GUARD = fight._add(anim.POSES["guard"], WIDE)
     RAISE = fight._add(GUARD, {"arm_up.R": (-34, 0, -14), "arm_lo.R": (-38, 0, 0),
                                "chest": (2, -8, 0), "head": (-6, 4, 0)})
-    a.pose(F0, fight._add(RAISE, {"head": (-4, -2, 0), "chest": (4, 0, 0)}))
-    a.pose(8, fight._add(RAISE, {"head": (28, 0, 0), "chest": (6, 0, 0)}), easing="EASE_IN_OUT")
+    OUT = {"arm_up.R": (0, 0, 14)}              # топор чуть в сторону (как в конце s9_010)
+    a.pose(F0, fight._add(RAISE, {"head": (-4, -2, 0), "chest": (4, 0, 0), **OUT}))
+    a.pose(8, fight._add(RAISE, {"head": (28, 0, 0), "chest": (6, 0, 0), **OUT}),
+           easing="EASE_IN_OUT")
     CROUCH = fight._add(anim.POSES["crouch"], {
         "chest": (50, 10, 0), "head": (-6, 0, 0),
         "arm_up.R": (-20, 0, -26), "arm_lo.R": (-44, 0, 0),
