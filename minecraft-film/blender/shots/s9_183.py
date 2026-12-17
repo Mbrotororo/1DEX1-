@@ -213,6 +213,7 @@ def build():
     # отпускает в конце взмаха (кисть дальше всего), рука сразу уходит назад —
     # рукоять выходит из кулака за кадр
     free, rest = physics.release(ax, T_TOSS + 1, vel=(2.3, 0.7, 1.9), seed=183030)
+    free["grip_skip"] = [f"{a.rig.name}:arm_lo.R"]     # рукоять выходит из бросившего кулака
     sc.frame_set(F1)
     axe_at = free.matrix_world.translation.copy()
 
