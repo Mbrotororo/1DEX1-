@@ -40,7 +40,6 @@ def build():
     env = S10.yard(F0, F1, "AB", [F0, CUT_B], seed=10080)
     Z, sc, cams = env["Z"], env["scene"], env["cams"]
     ax = S10.AXIS_X
-    south = S10.heading((ax, 0.0), (ax, -10.0))
     kneel_pt = (ax, S10.DEX_KNEEL_Y)
 
     knights = S10.knights_corridor(Z, F0, F1, seed=10080)
@@ -70,10 +69,13 @@ def build():
     chef.life(F0, F1, seed=10082, amount=0.4, blinks=True, gaze=False)
     chef.finish()
 
-    d = S10.dex(frame=F0, loc=(*kneel_pt, Z), turn=south)
+    # стоит к Белому всем корпусом: Белый за ним слева (≈106° от юга), а
+    # голова поворачивается только на 70° — с точки Белого была видна спина
+    d_turn = S10.heading(kneel_pt, S10.WHITE_AT)
+    d = S10.dex(frame=F0, loc=(*kneel_pt, Z), turn=d_turn)
     pinned = S10.badge("Badge_on_chest")
     items.attach(pinned, d.rig, "chest", *S10.BADGE_ON_CHEST)
-    to_w = (S10.heading(kneel_pt, S10.WHITE_AT) - south + 180) % 360 - 180
+    to_w = (S10.heading(kneel_pt, S10.WHITE_AT) - d_turn + 180) % 360 - 180
     look_w = {"head": (2, max(min(-to_w, 70), -70), 0), "chest": (0, max(min(-to_w, 60), -60) * 0.3, 0)}
     d.pose(F0, "idle", extra=look_w)
     d.face(F0, brows="up", mouth=0.2)

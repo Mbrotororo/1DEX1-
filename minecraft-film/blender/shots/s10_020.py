@@ -83,7 +83,11 @@ def build():
     # поднимает и выпрямляется; яйцо у груди
     hold = dict(S10.EGG_HUG, chest=(6, 0, 0), head=(22, 0, 0))
     a.pose(T_HOLD, kneel, extra=hold, easing="EASE_IN_OUT")
-    a.pose(CUT_C + 20, kneel, extra=dict(hold, head=(6, 0, 0), chest=(2, 0, 0)),
+    # выдохнул и чуть поднял голову (облегчение): глаза выходят из-под
+    # чёлки, лицо — из-за верха яйца
+    a.pose(CUT_C + 20, kneel, extra=dict(hold, head=(-8, 0, 0), chest=(2, 0, 0)),
+           easing="EASE_IN_OUT")
+    a.pose(CUT_C + 56, kneel, extra=dict(hold, head=(-10, 0, 0), chest=(0, 0, 0)),
            easing="EASE_IN_OUT")
     a.pose(F1, kneel, extra=S10.HOLD_END, easing="EASE_IN_OUT")
     # лицо: страх → удивление → облегчение → улыбка сквозь слёзы
@@ -91,8 +95,8 @@ def build():
     a.face(T_HESIT, brows="sad", mouth=0.1, lids=0.0)
     a.face(T_TOUCH + 4, brows="up", mouth=0.25)
     a.face(T_LIFT + 6, brows="sad", mouth=0.05, lids=0.15)
-    a.face(CUT_C + 18, brows="sad", mouth=0.12, lids=0.3)
-    a.face(CUT_C + 44, brows="up", mouth=0.18, lids=0.2)
+    a.face(CUT_C + 18, brows="sad", mouth=0.12, lids=0.12)      # глаза открыты: блестят
+    a.face(CUT_C + 44, brows="up", mouth=0.18, lids=0.05)
     a.life(F0, F1, seed=10021, amount=0.25, blinks=True, gaze=False)
     a.finish()
 
@@ -183,15 +187,22 @@ def build():
         (CUT_C - 1, tuple(cb - right * 0.9 + Vector((0, 0, -0.1))), tuple(mid + Vector((0, 0, 0.72))),
          36),
     ], ease="EASE_IN_OUT", shake=0.005, seed=10023)
-    # C: крупно, спереди-справа на уровне лица (над яйцом)
+    # C: крупно, спереди-справа на уровне глаз: голова и верх яйца в кадре.
+    # Не сверху — сверху его лицо закрывают чёлка (второй слой скина) и верх
+    # яйца, и вся голова выходила тёмным квадратом (солнце у него за спиной)
     sc.frame_set(CUT_C + 30)
-    head = a.rig.matrix_world @ a.rig.pose.bones["head"].head
-    # спереди-справа и выше яйца: лицо над яйцом, свет снизу от него
-    cc = head + tdir * 1.15 + right * 0.7 + Vector((0, 0, 0.42))
+    head = a.rig.matrix_world @ a.rig.pose.bones["head"].head      # низ головы
+    cc = head + tdir * 1.75 + right * 0.95 + Vector((0, 0, 0.15))
     look.camera_move(cams["C"], [
-        (CUT_C, tuple(cc + tdir * 0.15), tuple(head + Vector((0, 0, 0.2))), 48),
-        (F1, tuple(cc - tdir * 0.1), tuple(head + Vector((0, 0, 0.18))), 52),
+        (CUT_C, tuple(cc + tdir * 0.1), tuple(head + Vector((0, 0, 0.2))), 50),
+        (F1, tuple(cc - tdir * 0.12 + Vector((0, 0, -0.01))), tuple(head + Vector((0, 0, 0.21))), 54),
     ], ease="EASE_IN_OUT", shake=0.004, seed=10024)
+    # мягкий тёплый свет на лицо спереди (только в C): против солнца лицо чёрное
+    fill = look.point("FaceFill", tuple(head + tdir * 0.9 + right * 0.45 + Vector((0, 0, 0.3))),
+                      color=(1.0, 0.86, 0.7), power=0.0, radius=0.35)
+    for f, e in ((CUT_C - 1, 0.0), (CUT_C, 32.0), (F1, 32.0)):
+        fill.data.energy = e
+        fill.data.keyframe_insert("energy", frame=f)
     print(f"S10_020 дошёл {f_arr}, колено {t_kn + 14}, коснулся {T_TOUCH}, у груди {T_HOLD}; "
           f"промах кистей {miss:.3f} м; яйцо {h_e:.2f}×{w_e:.2f} м (бок на {K_GRAB}: {hw_grab:.2f}); "
           f"колено в ({kneel_at.x:.2f}, {kneel_at.y:.2f})")
