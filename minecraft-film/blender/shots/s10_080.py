@@ -92,7 +92,9 @@ def build():
     # кулак к груди: Белый — к сердцу (левая сторона груди), 1DEX1 — тоже,
     # рядом с гербом (он посередине)
     miss = _taps(w, "R", TAPS_W, lambda f, y: S10.local_pt(w, (0.15, y, 1.22), f), T_SMILE)
-    miss = max(miss, _taps(d, "R", TAPS_D, lambda f, y: S10.local_pt(d, (0.19, y, 1.2), f),
+    # 1DEX1 — левым кулаком: правая рука шла бы к сердцу через всю грудь и
+    # предплечьем — сквозь герб посередине
+    miss = max(miss, _taps(d, "L", TAPS_D, lambda f, y: S10.local_pt(d, (0.19, y, 1.2), f),
                            T_D_NOD + 8))
     for t in TAPS_W:
         sfx.at(t, "item/armor/equip_leather3", obj=w.rig, vol=0.3, pitch=0.8)
