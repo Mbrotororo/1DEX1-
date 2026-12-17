@@ -333,7 +333,23 @@ def p140():
     hb = ground(chest + v * 0.85)
     roll = ground(LIE_REST - LIE_RIGHT * 0.62)
     away = (roll - hb).xy.to_3d().normalized()
-    dex = ground(roll + away * 1.6)
+    # отходит по ровному: всё под ногами (±0,35 м) — на высоте, где встал
+    # (раньше уходил в «карман» кратера спиной к стенке — нога в ней)
+    dex = None
+    for k in range(13):
+        for sgn in (1.0, -1.0):
+            ang = math.radians(5.0 * k) * sgn
+            d = Vector((away.x * math.cos(ang) - away.y * math.sin(ang),
+                        away.x * math.sin(ang) + away.y * math.cos(ang), 0.0))
+            q = ground(roll + d * 1.6)
+            if all(abs(gz(q.x + dx, q.y + dy) - roll.z) < 0.01
+                   for dx in (-0.35, 0.0, 0.35) for dy in (-0.35, 0.0, 0.35)):
+                dex = q
+                break
+        if dex is not None:
+            break
+    if dex is None:
+        dex = ground(roll + away * 1.6)
     return chest, hb, roll, dex
 
 
