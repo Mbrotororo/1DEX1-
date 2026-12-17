@@ -248,7 +248,7 @@ def build():
     # снизу наискось через себя влево-вверх (рука — в точку, см. касание 2)
     SLASH = fight._add(anim.POSES["stand"], {**WIDE, "arm_up.R": (-80, 0, 0),
                                              "arm_lo.R": (-8, 0, 0),
-                                             "arm_up.L": (-20, 0, 40), "arm_lo.L": (-30, 0, 0),
+                                             "arm_up.L": (16, 0, 34), "arm_lo.L": (-20, 0, 0),
                                              "chest": (6, -32, 0), "head": (-6, 18, 0),
                                              "leg_up.L": (-30, 0, 0), "leg_lo.L": (30, 0, 0),
                                              "leg_up.R": (10, 0, 0), "leg_lo.R": (20, 0, 0)})
@@ -310,11 +310,11 @@ def build():
                                  "arm_lo.R": (-40, 0, 0)})
     GUARD = ov(HB_LOW, {"arm_up.R": (-110, 0, 50), "arm_lo.R": (-20, 90, 0),
                                 "arm_up.L": (-30, 0, 40), "arm_lo.L": (-20, 0, 0),
-                                "chest": (0, 0, 0), "head": (0, 0, 0),
+                                "chest": (-4, 0, 0), "head": (-16, 0, 0),
                                 "leg_up.L": (-16, 0, 12), "leg_lo.L": (20, 0, 0)})
     BLOCKED = fight._add(GUARD, {"drop": 1.2, "leg_up.R": (-30, 0, 0), "leg_lo.R": (50, 0, 0),
                                  "leg_up.L": (-30, 0, 0), "leg_lo.L": (50, 0, 0),
-                                 "chest": (10, 0, 0), "head": (6, 0, 0)})
+                                 "chest": (4, 0, 0), "head": (-12, 0, 0)})
     RECOIL = ov(HB_LOW, {"arm_up.R": (-30, 0, -40), "arm_lo.R": (-40, 0, 0),
                                  "arm_up.L": (-50, 0, 40), "chest": (-14, 10, 0),
                                  "head": (-6, 14, 0),
@@ -383,8 +383,179 @@ def build():
     hb.finish()
     a.finish()
 
+    # ---- вылет из воронки: пока тело ниже раструба, оно растёт из его
+    # центра (низ тела — не глубже 0,21 м под диском: там дно воронки,
+    # а под ним трава) ----
+    import numpy as np
+    from mcfilm import hitbox
+    lead = 0.21
+    dex_boxes = [b for b in hitbox.boxes(hitbox.bodies()) if b[0] is a.rig]
+    grow = {}
+    for gg in range(F0, G_CATCH):
+        sc.frame_set(gg)
+        z_low = 1e9
+        for _rn, _part, inv, lo, hi in hitbox.frame_parts(dex_boxes):
+            m = np.linalg.inv(inv)
+            for cx in (lo[0], hi[0]):
+                for cy in (lo[1], hi[1]):
+                    for cz in (lo[2], hi[2]):
+                        z_low = min(z_low, float((m @ np.array((cx, cy, cz, 1.0)))[2]))
+        dz = p2.z - z_low
+        if dz <= lead:
+            break
+        grow[gg] = max(0.03, lead / dz)
+    for gg, s_ in sorted(grow.items()):
+        sc.frame_set(gg)
+        loc = Vector(a.rig.location)
+        a.rig.location = p2 + (loc - p2) * s_
+        a.rig.keyframe_insert("location", frame=gg)
+        a.rig.scale = (s_, s_, s_)
+        a.rig.keyframe_insert("scale", frame=gg)
+    if grow:
+        a.rig.scale = (1.0, 1.0, 1.0)
+        a.rig.keyframe_insert("scale", frame=max(grow) + 1)
+    print("S9_160 из воронки: масштаб " + " ".join(f"{k}:{v:.2f}" for k, v in sorted(grow.items())))
+
+    # ---- меч Херобрина: блок поперёк перед лицом (кулак справа впереди лба,
+    # клинок — влево), до и после — поворот в кулаке, где клинок ни в руке,
+    # ни в теле, ни в траве (меч ставим сами: grip_free = 0) ----
+    hb_boxes = [b for b in hitbox.boxes(hitbox.bodies()) if b[0] in (hb.rig, a.rig)]
+    g_g0, g_g1 = gi(T_GUARD), G_IMP + 1
+    H_LOC = Vector((-0.28, -0.42, 1.70))        # (−вправо, −вперёд, вверх) в осях рига
+    # подъём в блок — через руку вперёд (там клинок поворачивается, не задев
+    # голову): дуга от кулака в LOOKUP к точке перед грудью и к блоку
+    g_l0 = gi(T_GUARD - 3.0)
+    p_l0 = fight.hand_point(hb, "R", g_l0)
+    F_LOC = Vector((-0.30, -0.62, 1.25))
+
+    def guard_t(f):
+        sc.frame_set(f)
+        M = hb.rig.matrix_world
+        if f >= g_g0:
+            return M @ H_LOC
+        u = smooth((f - g_l0) / float(g_g0 - g_l0))
+        q0 = p_l0.lerp(M @ F_LOC, u)
+        q1 = (M @ F_LOC).lerp(M @ H_LOC, u)
+        return q0.lerp(q1, u)
+    fight.reach(hb, "R", list(range(g_l0 + 1, g_g1 + 1)), guard_t)
+    wpn = hb.weapon
+    w_pts = np.hstack([hitbox.item_points(wpn), np.ones((len(hitbox.item_points(wpn)), 1))])
+    sc.frame_set(F0)
+    w_loc, w_q0, w_sc = wpn.matrix_basis.decompose()
+
+    def w_basis(ang):
+        return (Matrix.Translation(w_loc) @ Quaternion((1.0, 0.0, 0.0), math.radians(ang)).to_matrix().to_4x4()
+                @ w_q0.to_matrix().to_4x4() @ Matrix.Diagonal((*w_sc, 1.0)))
+
+    # предплечье — повернуть вокруг своей оси (кулак на месте): клинок в
+    # кулаке ходит в плоскости кисти, и только так он ляжет поперёк влево
+    _dl0, _Ll0 = blade_local(wpn)
+    _tip_l = np.array(list(_dl0 * _Ll0) + [1.0])
+    fg = g_g0 + 3
+    want_g = (Vector((1.0, -0.25, 0.1))).normalized()
+    path_lo = 'pose.bones["arm_lo.R"].rotation_euler'
+    fc_tw = hb.fcurve(path_lo, 1, "arm_lo.R")
+
+    def guard_score(f):
+        par = np.array(wpn.matrix_world @ wpn.matrix_basis.inverted())
+        fp = hitbox.frame_parts(hb_boxes)
+        D = np.array(hb.rig.matrix_world.to_3x3() @ want_g)
+        best = 1e9
+        for A in range(-180, 180, 10):
+            M = par @ np.array(w_basis(float(A)))
+            pw = (w_pts @ M.T)[:, :3]
+            dep, _w = hitbox.depth(pw[None], fp, skip={(hb.rig.name, "arm_lo.R")})
+            d = (M @ _tip_l)[:3] - M[:3, 3]
+            best = min(best, 5.0 * (1.0 - float(d @ D) / float(np.linalg.norm(d))) + 20.0 * float(dep[0]))
+        return best
+    sc.frame_set(fg)
+    PB_h = hb.rig.pose.bones
+    y0 = PB_h["arm_lo.R"].rotation_euler[1]
+    tw_best = None
+    for tau in range(-180, 180, 10):
+        PB_h["arm_lo.R"].rotation_euler[1] = y0 + math.radians(tau)
+        bpy.context.view_layer.update()
+        sc_ = guard_score(fg) + 0.002 * abs(tau)
+        if tw_best is None or sc_ < tw_best[0]:
+            tw_best = (sc_, tau)
+    tau = tw_best[1]
+    for kp in fc_tw.keyframe_points:
+        f = kp.co[0]
+        if g_l0 < f <= g_g1:
+            w = 1.0 if f >= g_g0 else smooth((f - g_l0) / float(g_g0 - g_l0))
+            d = math.radians(tau) * w
+            kp.co[1] += d
+            kp.handle_left[1] += d
+            kp.handle_right[1] += d
+    fc_tw.update()
+    print(f"S9_160 блок: предплечье повёрнуто на {tau}° (цена {tw_best[0]:.2f})")
+
+    # поворот в кулаке по кадрам: Витерби по углу (шаг 5°, не быстрее 30° за
+    # кадр): клинок ни в теле, ни в траве; в блоке — поперёк, влево
+    angs = np.arange(-180, 180, 5)
+    rots = [np.array(w_basis(float(A))) for A in angs]
+    _dl, _Ll = blade_local(wpn)
+    _keep = (w_pts[:, :3] - np.array(_dl * (_Ll * BREAK_AT))) @ np.array(_dl) <= 0.0
+    w_pts_h = w_pts[_keep]                     # после слома — только обломок с рукоятью
+    def w_viterbi(frames_w, j_start=None):
+        cost = np.zeros((len(frames_w), len(angs)))
+        for i, f in enumerate(frames_w):
+            sc.frame_set(f)
+            par = np.array(wpn.matrix_world @ wpn.matrix_basis.inverted())
+            fp = hitbox.frame_parts(hb_boxes)
+            want = None
+            if g_g0 <= f <= g_g1:
+                want = np.array((hb.rig.matrix_world.to_3x3() @ Vector((1.0, -0.25, 0.1))).normalized())
+            for j, R in enumerate(rots):
+                M = par @ R
+                pw = ((w_pts if f <= G_IMP else w_pts_h) @ M.T)[:, :3]
+                dep, _w = hitbox.depth(pw[None], fp, skip={(hb.rig.name, "arm_lo.R")})
+                gz = S9.ground(Vector(pw.mean(axis=0))).z
+                c = 20.0 * float(dep[0]) + 20.0 * max(0.0, gz + 0.03 - float(pw[:, 2].min()))
+                if want is not None:
+                    k = np.argmax(np.linalg.norm(pw - M[:3, 3], axis=1))
+                    d = pw[k] - M[:3, 3]
+                    c += 5.0 * (1.0 - float(d @ want) / float(np.linalg.norm(d)))
+                cost[i, j] = c
+        dA = np.abs(((angs[:, None] - angs[None, :]) + 180) % 360 - 180)
+        trans = np.where(dA <= 30, 0.002 * dA, 1e5)
+        acc = cost[0] + 0.0005 * np.abs(angs)
+        if j_start is not None:
+            acc = np.where(np.arange(len(angs)) == j_start, acc, 1e9)
+        back = []
+        for i in range(1, len(frames_w)):
+            tot = acc[:, None] + trans
+            bi = np.argmin(tot, axis=0)
+            back.append(bi)
+            acc = tot[bi, np.arange(len(angs))] + cost[i]
+        j = int(np.argmin(acc))
+        path = [j]
+        for bi in reversed(back):
+            j = int(bi[j])
+            path.append(j)
+        path.reverse()
+        wpn.rotation_mode = "QUATERNION"
+        q_prev = None
+        if j_start is not None:
+            sc.frame_set(frames_w[0])
+            q_prev = wpn.rotation_quaternion.copy()
+        for f, j in zip(frames_w, path):
+            q = w_basis(float(angs[j])).to_quaternion()
+            if q_prev is not None and q.dot(q_prev) < 0:
+                q.negate()
+            q_prev = q
+            wpn.rotation_quaternion = q
+            wpn.keyframe_insert("rotation_quaternion", frame=f)
+        worst_w = max(cost[i, j] for i, (f, j) in enumerate(zip(frames_w, path)))
+        print("S9_160 меч Херобрина в кулаке (кадр:угол): "
+              + " ".join(f"{f}:{int(angs[j])}({cost[i, j]:.2f})"
+                         for i, (f, j) in enumerate(zip(frames_w, path)) if i % 3 == 0)
+              + f"; худшая цена {worst_w:.3f}")
+        return dict(zip(frames_w, path))
+    w_path = w_viterbi(list(range(F0, F1 + 1)))
+
     # ---- ловля топора: правая рука тянется к нему и ждёт ----
-    catch = P.catch_point(g) + side * 0.2 + UP * 0.05
+    catch = P.catch_point(g) + side * 0.35 + UP * 0.12      # справа над головой, не над ней
     fight.reach(a, "R", list(range(gi(T_X + 4.5), G_CATCH + 1)), lambda f: catch, ease_in=4)
 
     # ---- касание 1: топор — в клинок (сдвиг 1DEX1 в воздухе) ----
@@ -426,7 +597,7 @@ def build():
             break
         T = T + err * 0.9
     # проводка: кисть дальше вверх-влево по ходу удара
-    swing = (UP * 0.55 - side * 0.75).normalized()
+    swing = (UP * 0.6 + fwd * 0.35 - side * 0.5).normalized()   # мимо себя, вперёд-вверх
     for k in (1, 2, 3):
         fight.reach(a, "R", [G_SEV + k], lambda f, k=k: T + swing * (0.16 * k), ease_in=1)
     print(f"S9_160 удар 2: рука 1DEX1 в точку, промах {err.length:.3f} м "
@@ -446,6 +617,30 @@ def build():
           f"({d2v.length:.2f} м), промах {(H2 - E2).length:.3f} м (по высоте "
           f"{H2.z - E2.z:+.3f})")
 
+    # ---- отступает на ровное: не на край кратера (обе ступни на одной высоте;
+    # отсюда начинается s9_170) ----
+    lvl = S9.ground(S9.root(hb, G_SEV)).z
+
+    def flat(q):
+        return all(abs(S9.gz(q.x + dx, q.y + dy) - lvl) < 0.01
+                   for dx in (-0.35, 0.0, 0.35) for dy in (-0.35, 0.0, 0.35))
+    for f_b, tb in ((G_SEV + 12, t_hb + 18),):
+        r_b = S9.root(hb, f_b)
+        if flat(r_b):
+            continue
+        cands = [r_b + Vector((0.1 * i, 0.1 * j, 0.0)) for i in range(-8, 9) for j in range(-8, 9)]
+        q = min((c for c in cands if flat(c)), key=lambda c: (c - r_b).length)
+        hb.place(f_b, (q.x, q.y, lvl), turn=tb)
+        print(f"S9_160 отступ (кадр {f_b}): с края кратера на ровное, сдвиг {(q - r_b).xy.length:.2f} м")
+
+    # после удара по локтю — ступни на траве (шаг вперёд на склоне)
+    up2 = a.lift_contact(G_SEV + 4, F1, smooth=2)
+    print(f"S9_160 ступни после удара: подъём до {up2 * 100:.1f} см")
+
+    # после слома 1DEX1 и Херобрин сдвинуты (касания) — обломок в кулаке
+    # ставим заново (с того же угла в кадре удара)
+    w_viterbi(list(range(G_IMP, F1 + 1)), j_start=w_path[G_IMP])
+
     # ================= топор в полёте: в ладонь =================
     sc.frame_set(G_CATCH)
     mh = held_matrix(a.axe_hand, 70.0)
@@ -464,10 +659,11 @@ def build():
         rot = Quaternion(spin_ax, -w_spin * (T_CATCH - t)) @ q_h
         key_mw(fly, gg, Matrix.Translation(p) @ rot.to_matrix().to_4x4())
     fly["grip_free"] = 0
+    fly["grip_skip"] = [f"{a.rig.name}:arm_lo.R"]      # ловит этой рукой
 
     # ================= клинок ломается =================
     tip = S5.break_item(hb.weapon, p_break_l, d_l, name="Herobrine_w_tip")
-    v_tip = side * 1.3 - ax * 0.6 + UP * 1.3
+    v_tip = side * 1.6 + ax * 0.2 + UP * 1.3      # влево-вверх от его лица
     tip_free, tip_rest = physics.release(tip, G_IMP, vel=tuple(v_tip),
                                          spin=tuple((ax + UP).normalized() * 15.0), seed=160020)
     tip_free["grip_free"] = 0
@@ -492,6 +688,7 @@ def build():
     hilt.parent = arm
     hilt.matrix_parent_inverse = pm.inverted()
     hilt["grip_free"] = 0
+    hilt["grip_skip"] = [f"{hb.rig.name}:arm_lo.R"]    # выпал из этого кулака
     # рука с обломком — одно тело: форма из обеих сеток, полёт заново
     to_arm = pm.inverted() @ hilt.matrix_world
     pts = [v.co.copy() for v in arm.data.vertices] + \

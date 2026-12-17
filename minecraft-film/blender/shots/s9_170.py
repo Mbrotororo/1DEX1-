@@ -77,8 +77,8 @@ def build():
                       "leg_up.L": (-30, 0, 8), "leg_lo.L": (20, 0, 0)})
     FLY = ov(HIT, {"chest": (-22, 0, 0), "head": (-10, 0, 0),
                    "arm_up.R": (-110, 0, 30), "arm_up.L": (-120, 0, 30),
-                   "leg_up.R": (-60, 0, -10), "leg_lo.R": (40, 0, 0),
-                   "leg_up.L": (-50, 0, 10), "leg_lo.L": (30, 0, 0)})
+                   "leg_up.R": (-34, 0, -10), "leg_lo.R": (56, 0, 0),
+                   "leg_up.L": (-26, 0, 10), "leg_lo.L": (48, 0, 0)})
     hb.pose(F0, GLARE)
     hb.pose(T_PORTAL - 2, fight._add(GLARE, {"head": (-6, 0, 0)}), easing="EASE_IN_OUT")
     hb.pose(T_PORTAL + 6, OPEN, easing="EASE_IN_OUT")
@@ -125,9 +125,9 @@ def build():
     a.place(T_KICK - 4, tuple(p_kick0), turn=t_d)       # ключи подшага (см. d_kick)
     a.place(T_KICK, tuple(p_kick0), turn=t_d)
     a.pose(T_KICK, KICK, easing="EASE_IN")
-    a.pose(T_KICK + 3, KICK, easing="EASE_OUT")
-    a.pose(T_KICK + 7, CHAMBER, easing="EASE_IN_OUT")
-    a.pose(T_KICK + 11, STANCE, easing="EASE_IN_OUT")
+    a.pose(T_KICK + 1, KICK, easing="EASE_OUT")
+    a.pose(T_KICK + 3, CHAMBER, easing="EASE_IN_OUT")
+    a.pose(T_KICK + 10, STANCE, easing="EASE_IN_OUT")
     a.place(T_KICK + 11, tuple(p_kick0), turn=t_d)
     # смотрит на руку в траве — и обратно на воронку
     arm_at = S9.FOREARM_REST.translation
@@ -141,10 +141,14 @@ def build():
     # разбег и прыжок рыбкой в воронку (как в s9_150)
     G = S9.G_F
     n_leap = T_X - T_LEAP
-    vh, vz = 0.24, 0.20
+    vh = 0.24
     h_com = 0.95
-    com0 = pc - k * (vh * n_leap) - UP * (vz * n_leap - 0.5 * G * n_leap * n_leap)
+    # толчок с травы: центр масс на высоте присевшего, вертикальная скорость —
+    # чтобы за n_leap кадров попасть в центр воронки (раньше ноги в земле)
+    com0 = pc - k * (vh * n_leap)
     p_take = S9.ground(com0 - k * 0.15)
+    com0.z = p_take.z + 0.9
+    vz = (pc.z - com0.z + 0.5 * G * n_leap * n_leap) / n_leap
     f_run = a.walk(T_RUN, [tuple(p_kick0), tuple(p_take)], speed=5.0, ease=0.15)
     f_run = min(f_run, T_LEAP - 2)
     a.place(T_LEAP - 2, tuple(p_take), turn=t_d)
@@ -214,12 +218,75 @@ def build():
             return dk - back * (1.0 - P.smooth((f - (T_KICK - 4)) / 4.0))
         if f < T_RUN:
             return dk
-        return Vector()                        # разбег — от новой точки (ключи с T_RUN)
+        # разбег — от новой точки к точке толчка (без скольжения в начале)
+        return dk * (1.0 - P.smooth((f - T_RUN) / float(T_LEAP - 2 - T_RUN)))
     P.shift_root(a, d_kick)
+
+    # ---- нога не сквозь него: углы бедра и голени на кадре удара (носок в
+    # грудь, голень над тазом — колено выше стопы), коробки как у check_bodies ----
+    import bpy
+    from mcfilm import hitbox
+    from shots import s9_186 as P186
+    P186._BODIES["bl"] = hitbox.boxes(hitbox.bodies())
+    PBa = a.rig.pose.bones
+    legs_a = ("leg_up.R", "leg_lo.R")
     sc.frame_set(T_KICK)
-    foot = toe()
-    print(f"S9_170 нога в грудь: сдвиг {dk.length:.2f} м, промах {(foot - C).length:.3f} м "
-          f"(по высоте {foot.z - C.z:+.3f}); между корнями "
+    u0 = PBa["leg_up.R"].rotation_euler.copy()
+    l0 = PBa["leg_lo.R"].rotation_euler.copy()
+    SOLE = (-0.117, 0.0, 0.0)                 # середина подошвы правой ноги (покой)
+
+    def sole():
+        return P186.wpt(a, "leg_lo.R", SOLE)
+    C_s = c_mid + face * 0.13                  # перед торса (полглубины груди + зазор)
+    # для каждой пары углов 1DEX1 подходит (сдвиг по траве) так, чтобы носок
+    # пришёлся в грудь; цена — промах по высоте и глубина ноги в нём
+    best = None
+    loc0 = a.rig.location.copy()
+    for ux in range(-140, -59, 5):
+        for uz in range(-30, 11, 10):
+            for lx in range(0, 101, 10):
+                a.rig.location = loc0
+                PBa["leg_up.R"].rotation_euler = (math.radians(ux), u0[1], math.radians(uz))
+                PBa["leg_lo.R"].rotation_euler = (math.radians(lx), l0[1], l0[2])
+                bpy.context.view_layer.update()
+                t_ = sole()
+                dxy = Vector(((C_s - t_).x, (C_s - t_).y, 0.0))
+                a.rig.location = loc0 + dxy
+                bpy.context.view_layer.update()
+                dep = P186.depth(a, legs_a, hb)
+                # подошва — на перед торса, не ниже низа груди на 25 см
+                c = (max(0.0, (C_s.z - 0.25) - t_.z) + 0.3 * max(0.0, C_s.z - t_.z)
+                     + 20.0 * max(0.0, dep - 0.008) + 0.3 * dxy.length)
+                if best is None or c < best[0]:
+                    best = (c, ux, uz, lx, dep, dxy.copy(), C.z - t_.z)
+    a.rig.location = loc0
+    PBa["leg_up.R"].rotation_euler = u0
+    PBa["leg_lo.R"].rotation_euler = l0
+    d_ex = best[5]
+
+    def d_extra(f):
+        if f <= T_GO:
+            return Vector()
+        if f <= T_KICK - 6:
+            return d_ex * P.smooth((f - T_GO) / (T_KICK - 6 - T_GO))
+        if f < T_RUN:
+            return d_ex
+        return d_ex * (1.0 - P.smooth((f - T_RUN) / float(T_LEAP - 2 - T_RUN)))
+    P.shift_root(a, d_extra)
+    for f in (T_KICK, T_KICK + 1):
+        a.bone_rot("leg_up.R", f, (best[1], math.degrees(u0[1]), best[2]))
+        a.bone_rot("leg_lo.R", f, (best[3], math.degrees(l0[1]), math.degrees(l0[2])))
+    for fc in a._fc.values():
+        fc.update()
+    print(f"S9_170 нога: бедро ({best[1]}, {best[2]}), голень {best[3]}, в нём {best[4] * 100:.1f} см; "
+          f"подшагнул ещё на {d_ex.length:.2f} м, по высоте {best[6]:+.3f}")
+    # в разбеге и толчке — ступни на траве
+    up_r = a.lift_contact(T_RUN, T_LEAP + 1, smooth=1)
+    print(f"S9_170 разбег: ступни на траве, подъём до {up_r * 100:.1f} см")
+    sc.frame_set(T_KICK)
+    foot = sole()
+    print(f"S9_170 нога в грудь: сдвиг {dk.length:.2f} м, подошва от низа груди по высоте "
+          f"{foot.z - C_s.z:+.3f} м, от переда торса {(foot - C_s).xy.length:.3f} м; между корнями "
           f"{(S9.root(a, T_KICK) - S9.root(hb, T_KICK)).xy.length:.2f} м")
 
     # ---- Херобрина уносит в воронку ----
@@ -259,6 +326,47 @@ def build():
                     radius=0.5)
 
     # ---- воронка за спиной Херобрина ----
+    # ---- в воронку: тело сжимается к её центру — за плоскость не дальше
+    # 0,35 м (там раструб, дальше — кратер), к кадру, когда прячется, — в точку ----
+    import numpy as np
+    n_p = Vector(((pc - d0).x, (pc - d0).y, 0.0)).normalized()
+    bxs = hitbox.boxes(hitbox.bodies())
+
+    def swallow(actor, f0, f_hide, lead=0.35):
+        mine = [b for b in bxs if b[0] is actor.rig]
+        f_in, out = None, {}
+        for f in range(f0, f_hide + 1):
+            sc.frame_set(f)
+            d = -1e9
+            for _rn, _part, inv, lo, hi in hitbox.frame_parts(mine):
+                m = np.linalg.inv(inv)
+                for cx in (lo[0], hi[0]):
+                    for cy in (lo[1], hi[1]):
+                        for cz in (lo[2], hi[2]):
+                            q = Vector((m @ np.array((cx, cy, cz, 1.0)))[:3])
+                            d = max(d, (q - pc).dot(n_p))
+            if f_in is None and d > lead:
+                f_in = f - 1
+            if f_in is None:
+                continue
+            s_lin = max(0.0, 1.0 - (f - f_in) / float(f_hide - f_in))
+            out[f] = max(0.02, min(s_lin, lead / d if d > lead else 1.0))
+        for f, s_ in sorted(out.items()):
+            sc.frame_set(f)
+            loc = Vector(actor.rig.location)
+            actor.rig.location = pc + (loc - pc) * s_
+            actor.rig.keyframe_insert("location", frame=f)
+            actor.rig.scale = (s_, s_, s_)
+            actor.rig.keyframe_insert("scale", frame=f)
+        if f_in is not None:
+            actor.rig.scale = (1.0, 1.0, 1.0)
+            actor.rig.keyframe_insert("scale", frame=f_in)
+        return f_in, out
+    for who, actor, f0, fh in (("Херобрин", hb, T_KICK, T_IN + 2), ("1DEX1", a, T_LEAP, T_X + 3)):
+        f_in, out = swallow(actor, f0, fh)
+        print(f"S9_170 {who} в воронку: с кадра {f_in}, масштаб "
+              + " ".join(f"{f}:{v:.2f}" for f, v in sorted(out.items())))
+
     S5.portal("BackP", tuple(pc), S9.heading(pc, d0), T_PORTAL, f_close=T_X + 2, radius=1.05,
               depth=0.9, spin=0.6, seed=170013, light=900.0)
 
