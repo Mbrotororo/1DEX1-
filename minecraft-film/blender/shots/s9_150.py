@@ -64,9 +64,10 @@ def geo():
     p2 = S9.ground(hb0 + ax * 1.0 - side * 0.3) + UP * 0.25
     t = math.radians(P2_TILT)
     n2 = -ax * math.cos(t) + UP * math.sin(t)
-    back = hb0 + ax * 0.12 - side * 0.05 + UP * 1.0
+    back = hb0 + ax * 0.21 - side * 0.05 + UP * 1.0     # топор у спины, не в ней
     out2 = back - n2 * (back - p2).dot(n2)
-    p_stag = S9.ground(hb0 - ax * 0.35)
+    # качнуло вперёд и вбок — не к первой воронке (голова была в её раструбе)
+    p_stag = S9.ground(hb0 - ax * 0.15 + side * 0.2)
     return dict(dex0=dex0, hb0=hb0, ax=ax, side=side, p1=p1, p2=p2, n2=n2, back=back,
                 out2=out2, p_stag=p_stag, t_d=S9.heading(dex0, hb0), t_h=S9.heading(hb0, dex0))
 
@@ -138,8 +139,13 @@ def build():
     n_leap = T_X - T_LEAP
     vh, vz = LEAP_V
     h_com = 0.95                                  # центр масс над ступнями
-    com0 = p1 - ax * (vh * n_leap) - UP * (vz * n_leap - 0.5 * G * n_leap * n_leap)
+    # толчок с земли (центр масс — на высоте присевшего), вертикальная
+    # скорость — чтобы за n_leap кадров попасть в центр воронки (раньше
+    # точка толчка по LEAP_V выходила на 1,1 м под землёй)
+    com0 = p1 - ax * (vh * n_leap)
     p_take = S9.ground(com0 - ax * 0.15)
+    com0.z = p_take.z + 0.9
+    vz = (p1.z - com0.z + 0.5 * G * n_leap * n_leap) / n_leap
     f_run = a.walk(T_RUN, [tuple(dex0), tuple(p_take)], speed=5.0, ease=0.15)
     f_run = min(f_run, T_LEAP - 2)
     a.place(T_LEAP - 2, tuple(p_take), turn=t_d)
@@ -185,7 +191,7 @@ def build():
                               "arm_up.L": (-30, 0, 50), "arm_up.R": (-40, 0, -50),
                               "arm_lo.L": (-10, 0, 0), "leg_up.L": (-26, 0, 0),
                               "leg_lo.L": (30, 0, 0)})
-    STAG = fight._add(HB_LOW, {"chest": (26, 0, 0), "head": (10, 0, 0),
+    STAG = fight._add(HB_LOW, {"chest": (16, 0, 0), "head": (6, 0, 0),
                                "arm_up.L": (-20, 0, 24), "leg_up.L": (-30, 0, 0),
                                "leg_lo.L": (40, 0, 0), "drop": 0.3})
     hb.pose(T_HIT, HIT, easing="EASE_OUT")
@@ -214,11 +220,53 @@ def build():
 
     hb.finish()
     a.finish(ground=False)
+    # стоя и в толчке — ступни на траве (поза после броска и присед не в ней)
+    # (высоту на кадрах броска закрепляем как есть: новые ключи подъёма иначе
+    # меняют ручки кривой — и тело сдвигается к уже летящему топору)
+    fz_ = a.fcurve("location", 2, "root")
+    for f in range(F0, T_THROW + 5):
+        a.key("location", 2, f, fz_.evaluate(f), "BEZIER", "root")
+    fz_.update()
+    up_ = a.lift_contact(T_THROW + 5, T_LEAP + 1, smooth=1)
+    print(f"S9_150 ступни на траве: подъём до {up_ * 100:.1f} см")
+
+    # ================= затягивает в воронку =================
+    # тело сжимается к центру воронки: голова и кулаки — не дальше 0,3 м за
+    # её плоскостью (глубина раструба 0,6; дальше — Херобрин), к T_X + 3 — в
+    # точку (тогда и прячется)
+    import bpy
+    from shots import s9_186 as P186
+    sc = bpy.context.scene
+    lead = 0.22
+    f_in = None
+    shrink = {}
+    for f in range(T_LEAP, T_X + 4):
+        sc.frame_set(f)
+        PB = a.rig.pose.bones
+        pts = [a.rig.matrix_world @ PB["head"].matrix @ Vector((0, 0.5, 0)),
+               P186.fist(a, "R"), P186.fist(a, "L")]
+        d = max((q - p1).dot(ax) for q in pts)
+        if f_in is None and d > lead:
+            f_in = f - 1
+        if f_in is None:
+            continue
+        s_lin = max(0.0, 1.0 - (f - f_in) / float(T_X + 3 - f_in))
+        shrink[f] = max(0.02, min(s_lin, lead / d if d > lead else 1.0))
+    for f, s_ in sorted(shrink.items()):
+        sc.frame_set(f)
+        loc = Vector(a.rig.location)
+        a.rig.location = p1 + (loc - p1) * s_
+        a.rig.keyframe_insert("location", frame=f)
+        a.rig.scale = (s_, s_, s_)
+        a.rig.keyframe_insert("scale", frame=f)
+    if f_in is not None:
+        a.rig.scale = (1.0, 1.0, 1.0)
+        a.rig.keyframe_insert("scale", frame=f_in)
+    print(f"S9_150 затягивает: с кадра {f_in}, масштаб "
+          + " ".join(f"{f}:{v:.2f}" for f, v in sorted(shrink.items())))
 
     # ================= топор в полёте =================
-    import bpy
     from mcfilm import tex
-    sc = bpy.context.scene
     sc.frame_set(T_THROW)
     m0 = a.axe_hand.matrix_world.copy()
     fly = items.build("diamond_axe", obj_name="AxeFly")
@@ -229,8 +277,11 @@ def build():
     spin_ax = ax.cross(UP).normalized()
     # 1) к первой воронке
     n1 = T_IN - T_THROW
+    # брошенный: предплечье бросавшего не считаем (как у других бросков);
+    # с руки уходит быстро (дальше — тише), не висит у руки и головы
+    fly["grip_skip"] = [f"{a.rig.name}:arm_lo.R"]
     for k in range(n1 + 1):
-        u = k / n1
+        u = 1.0 - (1.0 - k / n1) ** 1.5
         p = p0.lerp(p1, u) + UP * (0.2 * 4 * u * (1 - u))
         rot = Matrix.Rotation(-2 * math.pi * 1.2 * u, 4, spin_ax) @ r0
         key_mw(fly, T_THROW + k, Matrix.Translation(p) @ rot)
