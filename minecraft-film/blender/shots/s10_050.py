@@ -31,7 +31,20 @@ T_WALK = 8
 SPEED = 1.0
 START_Y = -14.9                   # между второй и третьей парой рыцарей
 BOWED = {"chest": (22, 0, 0), "head": (30, 0, 0)}
-RAISE = {"arm_up.R": (-166, 0, 6), "arm_lo.R": (-8, 0, 0), "chest": (-3, 0, 0)}
+# корпус чуть назад (−9°), голова наклонена влево — прочь от поднятой руки:
+# обломок древка торчит из кулака назад ~19 см и шёл ему в висок. В начале
+# замаха корпус ещё и влево (RAISE_IN), к концу — прямо: с наклоном на обратном
+# пути древко задевало его же плечо
+RAISE = {"arm_up.R": (-166, 0, 6), "arm_lo.R": (-8, 0, 0), "chest": (-9, 0, 0),
+         "head": (0, 0, -16)}
+RAISE_IN = dict(RAISE, chest=(-9, 0, -5))
+# подъём и опускание трезубца — дугой снаружи: склонённая голова 1DEX1 прямо
+# перед его правым плечом на высоте плеча, и прямая дуга вперёд проводила кулак
+# через неё. Ключи проверены по ригу: кисть всё время на 11–35 см снаружи от
+# плеча (Y < 0 у руки вперёд и Z > 0 у поднятой — наружу, у опущенной — Z < 0)
+ARC = [{"arm_up.R": (-130, -30, 20), "arm_lo.R": (-10, 0, 0), "chest": (-7, 0, 0)},   # вверх-наружу
+       {"arm_up.R": (-82, -35, -8), "arm_lo.R": (-12, 0, 0), "chest": (-6, 0, 0)},    # вбок-вперёд
+       {"arm_up.R": (-38, -10, -25), "arm_lo.R": (-14, 0, 0), "chest": (-4, 0, 0)}]   # вниз сбоку
 UP = Vector((0.0, 0.0, 0.125))    # острие — над верхом плеча (2 px над осью плеча + зазор)
 OUT = 0.06                        # и чуть снаружи от шеи
 HIGH = 0.55                       # над плечом перед касанием
@@ -102,9 +115,13 @@ def build():
     t_tap2 = w0 + 58
     w1 = w0 + 82                                            # снова поднят
     c.pose(t_raise, "hold")
-    c.pose(w0, "idle", extra=RAISE, easing="EASE_IN_OUT")
+    for i, key in enumerate(reversed(ARC)):                 # подъём: вниз сбоку → вверх
+        c.pose(t_raise + 5 * (i + 1), "idle", extra=key)
+    c.pose(w0, "idle", extra=RAISE_IN, easing="EASE_OUT")
     c.pose(w1, "idle", extra=RAISE)
-    c.pose(w1 + 18, "hold", easing="EASE_IN_OUT")
+    for i, key in enumerate(ARC):                           # опускание: вверх → вниз сбоку
+        c.pose(w1 + 6 + 5 * i, "idle", extra=key)
+    c.pose(w1 + 22, "hold", easing="EASE_OUT")
     c.pose(F1, "hold")
     c.face(t_raise, brows="down", mouth=0.0)
     c.life(F0, F1, seed=10052, amount=0.25, blinks=True, gaze=False)
@@ -113,7 +130,7 @@ def build():
     items.regrip(c.weapon, t_raise, 0)
     items.regrip(c.weapon, w0 - 2, 134)
     items.regrip(c.weapon, w1 + 2, 134)
-    items.regrip(c.weapon, w1 + 18, 0)
+    items.regrip(c.weapon, w1 + 22, 0)
     sfx.at(t_raise + 6, "item/armor/equip_chain3", obj=c.rig, vol=0.4, pitch=0.9)
 
     quiet = grip.light_eval().__enter__()        # ткань и частицы — потом
@@ -147,8 +164,15 @@ def build():
 
     # кисть Командора: у правого плеча 1DEX1 — к себе внутрь (древко сверху-слева),
     # у левого — наружу, на восток (древко ложится на плечо сбоку, не перед лицом)
+    # пока трезубец опускается с высоты (w0 … w0+18), кисть — снаружи, справа
+    # от его головы: у обломка торчит из кулака назад ~19 см древка, и при
+    # кисти «внутрь» он шёл Командору в лицо. Внутрь — только у самого плеча
     def out_w(f):
         a_, b_ = t_tap1 + 13, t_tap2 - 13
+        if f <= w0 + 18:
+            return 0.7
+        if f <= t_tap1 - 6:
+            return 0.7 - 1.05 * _ss((f - w0 - 18) / max(t_tap1 - 6 - w0 - 18, 1))
         if f <= a_:
             return -0.35
         if f >= b_:
@@ -184,6 +208,6 @@ def build():
         (F1, (ax - 4.1, mid_y + 0.1, Z + 1.3), (ax, mid_y, Z + 1.3), 32),
     ], ease="EASE_IN_OUT", shake=0.005, seed=10055)
     print(f"S10_050 дошёл {f_arr}, колено {t_kn + 18}, касания {t_tap1}/{t_tap2}, "
-          f"трезубец опущен {w1 + 18} (F1 {F1}); промах острия {miss:.3f} м (кадр {miss_f}), кисти на яйце "
+          f"трезубец опущен {w1 + 22} (F1 {F1}); промах острия {miss:.3f} м (кадр {miss_f}), кисти на яйце "
           f"{hug:.3f} м")
     return dict(frames=(F0, F1))
