@@ -334,6 +334,7 @@ def reach_clear(a, side, frames, cands_fn, avoid, *, w_miss=3.0, extra=None):
 
     worst_m = worst_d = 0.0
     chosen = {}
+    reach_clear.per_frame = {}              # кадр → (промах, глубина) выбранной точки
     for f in frames:
         sc.frame_set(f)
         his = []
@@ -364,6 +365,7 @@ def reach_clear(a, side, frames, cands_fn, avoid, *, w_miss=3.0, extra=None):
         a.bone_rot(f"arm_lo.{side}", f, (lo[0], lo[1], lo[2]))
         worst_m, worst_d = max(worst_m, miss), max(worst_d, d)
         chosen[f] = t
+        reach_clear.per_frame[f] = (miss, d)
     for fc in a._fc.values():
         fc.update()
     return worst_m, worst_d, chosen

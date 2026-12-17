@@ -540,6 +540,43 @@ def pose_tip(a, weapon, frame):
     return (weapon.matrix_world @ weapon_tip_local(weapon)).copy()
 
 
+def hand_on_shoulder(k, side, a, frames, *, approach=0):
+    """После finish() обоих: ладонь k (рука side) — на правом плече a сверху.
+    Из точек над плечом (выше, снаружи — от головы, вперёд-назад) на каждом
+    кадре берётся та, где рука меньше всего входит в его тело (те же коробки,
+    что у check_bodies): с точкой «ось плеча + 17 см» предплечье шло через
+    его голову и плечо. approach — за сколько первых кадров рука приходит
+    сверху-снаружи (до этого — её поза). → (промах, глубина), м."""
+    from mcfilm import fight
+    sc = bpy.context.scene
+    f_hand = frames[0] + approach
+
+    def cands(f):
+        sc.frame_set(f)
+        P = a.rig.pose.bones
+        j = a.rig.matrix_world @ P["arm_up.R"].head
+        out = (j - a.rig.matrix_world @ P["arm_up.L"].head)
+        out.z = 0.0
+        out.normalize()
+        fwd = Vector((-out.y, out.x, 0.0))          # его «вперёд» (правая — по часовой)
+        u = max(0.0, (f_hand - f) / max(approach, 1))
+        lift = out * (0.28 * u) + Vector((0.0, 0.0, 0.32 * u))
+        res = []
+        # снаружи от оси плеча на 12–20 см: голова, повёрнутая к ней, углом
+        # коробки выходит над плечо на ~35 см от середины
+        for z in (0.26, 0.30, 0.34):
+            for o in (0.12, 0.16, 0.20):
+                for b in (-0.08, -0.03, 0.02):
+                    res.append(j + Vector((0.0, 0.0, z)) + out * o + fwd * b + lift)
+        return res
+
+    miss, depth, _ = fight.reach_clear(k, side, frames, cands, [a], w_miss=2.0)
+    bad = [(f, round(m_, 3), round(d_, 3)) for f, (m_, d_) in fight.reach_clear.per_frame.items()
+           if d_ > 0.015 or m_ > 0.04]
+    print(f"HAND_ON_SHOULDER {k.rig.name}: кадры с промахом > 4 см или в теле > 1,5 см: {bad[:40]}")
+    return miss, depth
+
+
 BADGE = "props/order_badge.png"
 BADGE_PX = 0.011                       # герб 10×12 px → 11×13 см
 # герб на груди 1DEX1 — посередине, чуть выше середины груди (оси рига в покое:
