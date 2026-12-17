@@ -121,14 +121,17 @@ def build():
     RAISE = fight._add(GUARD, {"arm_up.R": (-34, 0, -14), "arm_lo.R": (-38, 0, 0),
                                "chest": (2, -8, 0), "head": (-6, 4, 0)})
     a.pose(T_RAISE[1], RAISE, easing="EASE_IN_OUT")
-    a.pose(T_KICK + 20, fight._add(RAISE, {"head": (6, 0, 0)}), easing="EASE_IN_OUT")
+    # топор держит чуть в сторону: когда смотрит вниз, голова не идёт в лезвие
+    OUT = {"arm_up.R": (0, 0, 14)}
+    a.pose(T_KICK + 20, fight._add(RAISE, {"head": (6, 0, 0), **OUT}), easing="EASE_IN_OUT")
     # чурбан катится к нему: смотрит вниз на него — и снова в упор
-    a.pose(T_STOP - 6, fight._add(RAISE, {"head": (30, 0, 0), "chest": (6, 0, 0)}),
+    a.pose(T_STOP - 6, fight._add(RAISE, {"head": (30, 0, 0), "chest": (6, 0, 0), **OUT}),
            easing="EASE_IN_OUT")
-    a.pose(T_STOP + 8, fight._add(RAISE, {"head": (28, 0, 0), "chest": (6, 0, 0)}),
+    a.pose(T_STOP + 8, fight._add(RAISE, {"head": (28, 0, 0), "chest": (6, 0, 0), **OUT}),
            easing="EASE_IN_OUT")
-    a.pose(T_CHOP[0] + 4, fight._add(RAISE, {"head": (-4, 0, 0)}), easing="EASE_IN_OUT")
-    a.pose(F1, fight._add(RAISE, {"head": (-4, -2, 0), "chest": (4, 0, 0)}), easing="EASE_IN_OUT")
+    a.pose(T_CHOP[0] + 4, fight._add(RAISE, {"head": (-4, 0, 0), **OUT}), easing="EASE_IN_OUT")
+    a.pose(F1, fight._add(RAISE, {"head": (-4, -2, 0), "chest": (4, 0, 0), **OUT}),
+           easing="EASE_IN_OUT")
     a.rig["grip_pref_R"] = [float(F0), 0.0, float(T_RAISE[1]), 30.0]
     a.face(F0, brows="sad", mouth=0.0, lids=0.4)
     a.face(T_HEAD[1], brows="angry", mouth=0.0, lids=0.15)

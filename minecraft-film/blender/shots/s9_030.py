@@ -132,6 +132,8 @@ def build():
     sfx.at(T_RUN, "entity/player/attack/sweep", obj=a.rig, vol=0.2, pitch=0.6)
 
     hb.finish()
+    # в конце нырка (тело уже лёгло) ноги не задевают траву
+    hb.lift_contact(T_DIVE, T_GONE, smooth=1)
     a.finish()
 
     # вторая воронка — у него за спиной, в глубине кадра C
