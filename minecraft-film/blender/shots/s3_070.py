@@ -48,22 +48,27 @@ def build():
     lance = cr.weapon
     lance["grip_free"] = 0                    # хват ведём сами (раскрутка)
     cr.pose(F0, "hold")
-    # рука вверх — копьё над головой крутится «вертолётом»
-    up = {"arm_up.R": (-172, 0, 10), "arm_lo.R": (-6, 0, 0), "head": (-14, 0, 0),
+    # рука вверх и в сторону — копьё крутится над головой наклонным кругом:
+    # круг поднимается над головой и опускается вправо, мимо Агента. Рука
+    # прямо вверх не годится — она коротка, круг шёл бы сквозь голову (поза и
+    # наклон копья — перебором: ни голова, ни Агент, ни земля не задеты)
+    up = {"arm_up.R": (-150, 0, 65), "arm_lo.R": (-6, 0, 0), "head": (-14, 0, 0),
           "arm_up.L": (-20, 0, 20), "arm_lo.L": (-30, 0, 0)}
     cr.pose(T_SPIN[0] - 10, "hold", extra={"head": (-6, 0, 0)})
     cr.pose(T_SPIN[0], up, easing="EASE_OUT")
     cr.pose(T_SPIN[1], up)
-    cr.place(T_SPIN[1], turn=S3.face_fire(cdx, cdy))
-    cr.place(T_THRUST - 4, turn=turn_ag)
+    # крутит, повернувшись к Агенту: Агент справа от него, а наклонённый
+    # круг копья опускается вправо — лицом к Агенту круг уходит в сторону
+    cr.place(T_SPIN[0] - 12, turn=S3.face_fire(cdx, cdy))
+    cr.place(T_SPIN[0], turn=turn_ag)
     # выпад: шаг вперёд, рука вперёд, копьё горизонтально к носу Агента
     lunge = {"chest": (10, -10, 0), "head": (-4, 8, 0),
              # Багровый стоит на блок выше Агента: рука чуть вниз — остриё у носа
-             "arm_up.R": (-64, 0, 2), "arm_lo.R": (-2, 0, 0),
+             "arm_up.R": (-44, 0, -6), "arm_lo.R": (-2, 0, 0),
              "arm_up.L": (-40, 0, 40), "arm_lo.L": (-20, 0, 0),
              "leg_up.R": (-36, 0, 0), "leg_lo.R": (34, 0, 0),
              "leg_up.L": (22, 0, 0), "leg_lo.L": (8, 0, 0), "drop": 1.2}
-    cr.pose(T_THRUST - 8, dict(up, **{"arm_up.R": (-120, 0, 10)}), easing="EASE_IN")
+    cr.pose(T_THRUST - 8, dict(up, **{"arm_up.R": (-120, 0, 40)}), easing="EASE_IN")
     cr.pose(T_THRUST, lunge, easing="EASE_OUT")
     cr.pose(T_FREEZE - 2, lunge)
     S3.hold_still(cr, T_FREEZE, 14)
@@ -74,18 +79,22 @@ def build():
     # потом — вдоль руки, остриё к носу
     tilt = float(lance.get("grip_tilt", 40.0))
     _key_item(lance, T_SPIN[0] - 10, 0.0)
-    _key_item(lance, T_SPIN[0], 0.0, axis=(0.0, 1.0, 0.0), pre=tilt)
+    spin_pre = tilt + 5.0
+    _key_item(lance, T_SPIN[0], 0.0, axis=(0.0, 1.0, 0.0), pre=spin_pre)
     n = T_SPIN[1] - T_SPIN[0]
     total = 6 * 360.0
     for i in range(1, n + 1):
         u = i / n
         ease = u * u * (3 - 2 * u)
-        _key_item(lance, T_SPIN[0] + i, total * ease, axis=(0.0, 1.0, 0.0), pre=tilt)
+        _key_item(lance, T_SPIN[0] + i, total * ease, axis=(0.0, 1.0, 0.0), pre=spin_pre)
         if i % 8 == 0:
             sfx.at(T_SPIN[0] + i, "synth/whoosh", obj=cr.rig, vol=0.45, pitch=1.2)
     _key_item(lance, T_THRUST - 8, total, axis=(0.0, 1.0, 0.0), pre=tilt + 40)
-    _key_item(lance, T_THRUST, total, axis=(0.0, 1.0, 0.0), pre=tilt + 82)
-    _key_item(lance, T_FREEZE + 14, total, axis=(0.0, 1.0, 0.0), pre=tilt + 82)
+    # копьё длиннее, чем от кулака до лица Агента: прямо вперёд — остриё в
+    # голове. Поэтому оно повёрнуто в кулаке на 35° в сторону, остриё у самого
+    # лица, не в нём (перебор: рука −44°, копьё +50°, вбок 35°)
+    _key_item(lance, T_THRUST, 35.0, axis=(0.0, 0.0, 1.0), pre=tilt + 50)
+    _key_item(lance, T_FREEZE + 14, 35.0, axis=(0.0, 0.0, 1.0), pre=tilt + 50)
     sfx.at(T_THRUST - 2, "item/spear/lunge", obj=cr.rig, vol=0.6)
     sfx.at(T_THRUST, "synth/whoosh", obj=cr.rig, vol=0.9, pitch=0.8)
 

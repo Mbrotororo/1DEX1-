@@ -35,10 +35,54 @@ def map_xy(px, py):
 
 GATE = map_xy(49.5, 50.0)         # внутренние ворота
 TRIDENT = map_xy(35.0, 37.0)      # ледяной трезубец в зале Ордена
+# где встаёт Херобрин (dx, dy): к западу от пня (блок dx 3,5..4,5), как Агент
+# в s3_020; трезубца касается ЛЕВОЙ рукой — она ровно над ним
+HB_STAND = (3.15, -1.36)
 
 
 def _near(prev, new):
     return prev + ((new - prev + 180) % 360 - 180)
+
+
+def _agent_steps_aside(M):
+    """Агент стоит у пня (как в толпе: смотрит на карту), а когда Херобрин
+    встаёт — отходит на шаг к северу и уступает ему место у карты (иначе
+    Херобрин встаёт прямо в него)."""
+    adx, ady = S3.SPOTS["agent"]
+    apos = S3.at(adx, ady)
+    face0 = S3.face_fire(adx, ady)
+    ag = V.build("agent", loc=apos, turn=face0, frame=F0)
+    base = "hold" if ag.weapon is not None and ag.weapon.parent_bone else "idle"
+    ag.pose(F0, base)
+    # как у толпы: на кадре 20 все смотрят на карту
+    ang = math.degrees(math.atan2(M.x - apos[0], -(M.y - apos[1])))
+    rel = max(-70, min(70, ((ang - face0 + 180) % 360) - 180))
+    ag.bone_rot("head", 20, (0, 0, 0))
+    ag.bone_rot("head", 30, (-4, -rel * 0.8, 0), easing="EASE_IN_OUT")
+    ag.bone_rot("chest", 23, (0, 0, 0))
+    ag.bone_rot("chest", 34, (0, -rel * 0.25, 0), easing="EASE_IN_OUT")
+    # Херобрин встал — шаг в сторону
+    t_go = T_HB_UP + 14
+    # сначала шаг на северо-запад, прочь от пня: при развороте на месте
+    # рука с арбалетом входила в пень
+    path = S3.climb_path([(adx, ady), (2.75, -1.2), S3.EXTRA_FLAT[1]])
+    to = V.anim.Anim.heading(path[3][0] - apos[0], path[3][1] - apos[1])   # по первому отрезку
+    ag.bone_rot("head", t_go - 6, (-4, -rel * 0.8, 0))
+    ag.bone_rot("head", t_go + 2, (0, 0, 0), easing="EASE_IN_OUT")
+    ag.bone_rot("chest", t_go - 6, (0, -rel * 0.25, 0))
+    ag.bone_rot("chest", t_go + 2, (0, 0, 0), easing="EASE_IN_OUT")
+    ag.place(t_go - 4, turn=face0)
+    ag.place(t_go + 4, turn=_near(face0, to))
+    t_in = ag.walk(t_go + 4, path, speed=1.0, hold_item=base == "hold")
+    # повернулся к карте и смотрит, как Херобрин к ней подходит
+    to_map = V.anim.Anim.heading(M.x - path[-1][0], M.y - path[-1][1])
+    ag.place(t_in + 4, turn=ag._turn)
+    ag.place(t_in + 16, turn=_near(ag._turn, to_map))
+    ag.pose(t_in + 16, base, extra={"head": (10, 0, 0)}, easing="EASE_IN_OUT")
+    ag.life(F0, F1, seed=110 + 10, amount=0.6, blinks=True, gaze=False)
+    V.alive(ag, F0, 16, seed=110 + 20)
+    ag.finish()
+    return ag
 
 
 def build():
@@ -50,11 +94,13 @@ def build():
     gate = M + Vector((*GATE, 0))
     trident = M + Vector((*TRIDENT, 0))
     present = list(S3.ORDER)
-    cast = S3.crowd((F0, F1), present, seed=110, herobrine=False, look_at=(20, tuple(M)))
+    cast = S3.crowd((F0, F1), present, seed=110, herobrine=False, look_at=(20, tuple(M)),
+                    skip=("agent",))
+    ag = _agent_steps_aside(M)
 
     # --- Грей у пня, с северной стороны, лицом к карте (на юг) ---
     face = V.unmasked_skin("skins/12_ser_grey.png", "grey_unmasked")
-    gpos = S3.at(S3.STUMP[0] + 0.1, S3.STUMP[1] + 0.68)
+    gpos = S3.at(*S3.EXTRA_FLAT[0])          # к северу от блока пня, не в нём
     g = V.build("grey", name="Grey", loc=gpos, turn=0.0, skin=face, frame=F0)
     helm = V.helmet(g.ch, "skins/12_ser_grey.png")
     # шлем лежит на земле у пня (меш шлема — в осях персонажа, на высоте
@@ -64,9 +110,15 @@ def build():
     helm.location = (M.x + 0.78, M.y + 0.42, (M.z - 1.006) - 24 * PX + 0.75 * PX)
     helm.rotation_euler = (0, 0, math.radians(25))
     g.pose(F0, "hold")
-    point_gate = {"chest": (30, 0, 0), "head": (18, 0, 0),
-                  "arm_up.L": (-64, 0, -12), "arm_lo.L": (-8, 0, 0)}
+    # наклон к карте, кулак над воротами (не в карте: верх пня — Z+1);
+    # подобрано перебором поз (кулак 0,67 м вперёд, 1,15 м над землёй)
+    point_gate = {"chest": (40, 0, 0), "head": (20, 0, 0),
+                  "arm_up.L": (-118, 0, 6), "arm_lo.L": (-6, 0, 0)}
     g.pose(T_POINT, "hold")
+    # рука идёт вверх согнутой у груди, потом вытягивается над картой: прямая
+    # снизу прошла бы через край пня
+    g.pose(T_POINT + 6, "hold", extra={"chest": (8, 0, 0), "arm_up.L": (-40, 0, 0),
+                                       "arm_lo.L": (-120, 0, 0)})
     g.pose(T_POINT + 14, "hold", extra=point_gate, easing="EASE_IN_OUT")
     g.pose(T_LEVER - 4, "hold", extra=point_gate)
     # рычаг: кулак поднят — и резко вниз
@@ -84,76 +136,86 @@ def build():
     mdir = (Vector(moon.location) - Vector(gpos)) if moon else Vector((1, 1, 0.3))
     t_moon = _near(0.0, V.anim.Anim.heading(mdir.x, mdir.y))
     g.place(T_MOON, turn=0.0)
-    g.pose(T_MOON, "hold")
+    # на развороте кулак с копьём прижат к груди: вытянутый задел бы пень
+    CLOSE_R = {"arm_up.R": (30, 0, 3), "arm_lo.R": (-10, 0, 0)}     # кулак чуть за бедром
+    g.pose(T_MOON, "hold", extra=CLOSE_R)
     g.place(T_MOON + 16, turn=t_moon)
     elev = math.degrees(math.atan2(mdir.z, math.hypot(mdir.x, mdir.y)))
-    g.pose(T_MOON + 18, "hold", extra={"arm_up.L": (-(90 + elev), 0, -4), "arm_lo.L": (0, 0, 0),
-                                       "head": (-elev * 0.8, 0, 0)}, easing="EASE_IN_OUT")
-    g.pose(T_MOON + 36, "hold", extra={"arm_up.L": (-(90 + elev), 0, -4), "arm_lo.L": (0, 0, 0),
-                                       "head": (-elev * 0.8, 0, 0)})
-    g.pose(T_MOON + 62, "hold", extra={"arm_up.L": (-176, 0, -2), "arm_lo.L": (0, 0, 0),
+    g.pose(T_MOON + 18, "hold", extra={**CLOSE_R, "arm_up.L": (-(90 + elev), 0, -4),
+                                       "arm_lo.L": (0, 0, 0), "head": (-elev * 0.8, 0, 0)},
+           easing="EASE_IN_OUT")
+    g.pose(T_MOON + 36, "hold", extra={**CLOSE_R, "arm_up.L": (-(90 + elev), 0, -4),
+                                       "arm_lo.L": (0, 0, 0), "head": (-elev * 0.8, 0, 0)})
+    g.pose(T_MOON + 62, "hold", extra={**CLOSE_R, "arm_up.L": (-176, 0, -2), "arm_lo.L": (0, 0, 0),
                                        "head": (-42, 0, 0)}, easing="EASE_IN_OUT")
-    g.pose(T_BACK - 2, "hold", extra={"arm_up.L": (-176, 0, -2), "head": (-40, 0, 0)})
+    g.pose(T_BACK - 2, "hold", extra={**CLOSE_R, "arm_up.L": (-176, 0, -2), "head": (-40, 0, 0)})
     g.place(T_BACK, turn=t_moon)
     g.place(T_BACK + 16, turn=0.0)
-    g.pose(T_BACK + 16, "hold", easing="EASE_IN_OUT")
+    g.pose(T_BACK + 16, "hold", extra=CLOSE_R, easing="EASE_IN_OUT")
+    g.pose(T_BACK + 24, "hold", easing="EASE_IN_OUT")
 
     # --- Херобрин: сидит, встаёт, подходит к карте с запада, касается трезубца ---
     hb = S3.seated_herobrine(F0, F1)
     hb.pose(T_HB_UP, "sit", extra=hb.seated)
     hb.pose(T_HB_UP + 16, "idle", easing="EASE_IN_OUT")
     hpos = S3.at(*S3.SPOTS["herobrine"])
-    stand = S3.at(S3.STUMP[0] - 0.86, S3.STUMP[1] - 0.05)
+    stand = S3.at(*HB_STAND)                                  # там, где стоял Агент
     hb.place(T_HB_UP + 18, hpos, turn=180.0)
     hb.place(T_HB_UP + 30, turn=_near(180.0, V.anim.Anim.heading(stand[0] - hpos[0],
                                                                     stand[1] - hpos[1])))
-    t_stop = hb.walk(T_HB_UP + 30, [hpos, stand], speed=1.15)
+    # по земле со ступеньками: заскакивает, а не идёт сквозь край блока
+    t_stop = hb.walk(T_HB_UP + 30, S3.climb_path([S3.SPOTS["herobrine"], HB_STAND]),
+                     speed=1.15)
     hb.place(t_stop + 8, turn=_near(hb._turn, 90.0))
-    touch = {"chest": (26, 0, 0), "head": (24, 0, 0), "arm_up.R": (-66, 0, 10),
-             "arm_lo.R": (-6, 0, 0)}
+    # наклон, кулак над трезубцем (0,67 м вперёд, 1,15 м над землёй — выше
+    # верха пня); подобрано перебором поз
+    touch = {"chest": (40, 0, 0), "head": (20, 0, 0), "arm_up.L": (-118, 0, 0),
+             "arm_lo.L": (-6, 0, 0)}
     t_touch = t_stop + 14
     hb.pose(t_stop + 8, "idle")
+    # край пня в 0,35 м: рука вверх согнутой у груди, потом над картой
+    fold_l = {"chest": (6, 0, 0), "arm_up.L": (-30, 0, 0), "arm_lo.L": (-125, 0, 0)}
+    hb.pose(t_touch, "idle", extra=fold_l, easing="EASE_IN_OUT")
+    hb.pose(t_touch + 7, "idle", extra={"chest": (16, 0, 0), "head": (14, 0, 0),
+                                        "arm_up.L": (-150, 0, 0), "arm_lo.L": (-30, 0, 0)})
     hb.pose(t_touch + 14, "idle", extra=touch, easing="EASE_IN_OUT")
     t_raise = max(T_RAISE, t_touch + 26)
     t_hit = t_raise + 10
-    hb.pose(t_hit - 3, "idle", extra=touch)
-    hb.pose(t_hit + 3, "idle", extra={"chest": (10, 0, 0), "head": (14, 0, 0),
-                                      "arm_up.R": (-30, 0, 16), "arm_lo.R": (-30, 0, 0)},
+    print(f"s3_110: stop={t_stop} touch={t_touch} raise={t_raise} hit={t_hit}")
+    # Грей заносит копьё — Херобрин убирает руку: вверх-назад и согнутой вниз
+    hb.pose(t_raise - 2, "idle", extra=touch)
+    hb.pose(t_raise + 4, "idle", extra={"chest": (16, 0, 0), "head": (16, 0, 0),
+                                        "arm_up.L": (-150, 0, -6), "arm_lo.L": (-30, 0, 0)},
             easing="EASE_OUT")
+    hb.pose(t_hit + 2, "idle", extra=dict(fold_l, head=(14, 0, 0)), easing="EASE_IN_OUT")
+    hb.pose(t_hit + 14, "idle", extra={"chest": (8, 0, 0), "head": (12, 0, 0)},
+            easing="EASE_IN_OUT")
     hb.pose(F1, "idle", extra={"chest": (8, 0, 0), "head": (10, -30, 0)})
     hb.life(F0, T_HB_UP - 2, seed=111, amount=0.35, blinks=False, gaze=False)
     hb.finish()
 
     # --- Грей вонзает копьё в трезубец, глядя на Херобрина ---
-    look_hb = {"head": (8, 50, 0)}
+    # трезубец в метре (ближе к пню не встать): рука вверх, копьё над головой
+    # остриём вверх — и удар сверху наискосок, остриё уходит в трезубец на
+    # 10–15 см (в пень), копьё остаётся в кулаке. Поза и поворот копья в
+    # кулаке (pre) — перебором: остриё в 6 см от трезубца, кулак на 1,8 м
+    from mcfilm import anim
+    from mcfilm.fidget import _key_item
+    look_hb = {"head": (10, 32, 0)}
+    up_r = {"arm_up.R": (-170, 0, 10), "arm_lo.R": (-6, 0, 0), "chest": (0, 0, 0)}
     g.pose(t_raise - 12, "hold", extra=look_hb)
-    g.pose(t_raise, "hold", extra=dict(look_hb, **{"chest": (-6, -10, 0),
-                                                   "arm_up.R": (-168, 0, 12),
-                                                   "arm_lo.R": (-10, 0, 0)}),
-           easing="EASE_IN_OUT")
-    g.pose(t_hit, "hold", extra=dict(look_hb, **{"chest": (30, -14, 0),
-                                                 "arm_up.R": (-52, 0, 18),
-                                                 "arm_lo.R": (-6, 0, 0)}), easing="EASE_IN")
-    g.pose(F1, "hold", extra=dict(look_hb, **{"chest": (24, -12, 0),
-                                              "arm_up.R": (-40, 0, 16),
-                                              "arm_lo.R": (-20, 0, 0)}))
+    g.pose(t_raise, dict(anim.POSES["hold"], **look_hb, **up_r), easing="EASE_IN_OUT")
+    g.pose(t_hit, dict(anim.POSES["hold"], **look_hb, **up_r))
+    g.pose(F1, dict(anim.POSES["hold"], **dict(look_hb, head=(8, 28, 0)), **up_r))
     g.life(F0, T_POINT - 2, seed=112, amount=0.3, blinks=False, gaze=False)
     g.finish()
     V.eyes_glow(g.ch, F0, strength=6.0, start=6.0, dur=1)
-    # копьё в руке до удара, дальше — воткнутое в карту (рукоять наверх)
     spear = g.weapon
-    stuck = items.build("grey_spear", obj_name="GreySpear_stuck")
-    stuck.rotation_mode = "ZYX"
-    stuck.rotation_euler = (0.0, math.radians(90), math.radians(-45 + 12))
-    stuck.location = (trident.x, trident.y, M.z + 1.12)
-    stuck["grip_free"] = 0
-    for ob, shown in ((spear, (1, t_hit - 1)), (stuck, (t_hit, F1 + 1))):
-        for fr, hid in ((shown[0] - 1, True), (shown[0], False), (shown[1], False),
-                        (shown[1] + 1, True)):
-            if fr < 0:
-                continue
-            ob.hide_render = hid
-            ob.keyframe_insert("hide_render", frame=fr)
+    _key_item(spear, t_raise - 12, 0.0)
+    _key_item(spear, t_raise, 0.0, pre=160.0)         # над головой, остриё вверх
+    _key_item(spear, t_hit - 4, 0.0, pre=190.0)
+    _key_item(spear, t_hit, 0.0, pre=300.0)           # удар: остриё в трезубце
+    _key_item(spear, F1, 0.0, pre=300.0)
     sfx.at(t_hit, "item/spear/hit", obj=g.rig, vol=1.0, pitch=0.8)
     sfx.at(t_hit, "synth/thud", vol=0.9, pitch=0.6, flat=True)
 

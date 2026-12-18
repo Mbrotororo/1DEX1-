@@ -41,6 +41,10 @@ SPOTS = {
     "grey":      (4.5, 0.2),         # у карты, с северной стороны пня
 }
 STUMP = (4.2, -1.3)                  # пень-стол с картой (dx, dy) — середина
+# ещё места, где стоят (не из SPOTS): Грей у карты с севера (s3_110),
+# куда отходит Агент, когда Херобрин идёт к карте (s3_110)
+# (пень — блок dx 3,5..4,5, dy -1,5..-0,5: STUMP лежит в нём не по центру)
+EXTRA_FLAT = [(4.05, 0.05), (2.75, -0.3)]
 SWORD = (-1.15, -2.2)                # меч Херобрина воткнут в землю у бревна
 BENCH_Y = -2.95                      # бревно: южный край блока (dy), 3 блока по X
 
@@ -224,7 +228,7 @@ def _spot_levels():
     world.HMOD = None
     try:
         out = []
-        for k, (sdx, sdy) in SPOTS.items():
+        for k, (sdx, sdy) in list(SPOTS.items()) + [(None, e) for e in EXTRA_FLAT]:
             if k == "smile":
                 continue
             px, py = FIRE[0] + sdx, FIRE[1] + sdy
@@ -232,6 +236,50 @@ def _spot_levels():
         return out
     finally:
         world.HMOD = keep
+
+
+def climb_path(pts, step=0.2):
+    """Путь по земле лагеря: [(dx, dy)] от костра → [(x, y, z)] через step м.
+    На ступеньку в блок вверх заскакивает, как в игре: подъём начат за 1,1 м
+    до края и кончен за 0,45 м (иначе передняя нога въезжает в край); вниз —
+    сходит, когда задняя нога уже над нижним блоком: спуск начат через 0,5 м
+    за краем и кончен через 0,85 м (иначе задняя нога на метр в верхнем
+    блоке). Вперёд и назад смотрит по самому пути (не за его концы)."""
+    pp = [(FIRE[0] + a, FIRE[1] + b) for a, b in pts]
+    seg, L = [], 0.0
+    for (x0, y0), (x1, y1) in zip(pp, pp[1:]):
+        ln = math.hypot(x1 - x0, y1 - y0)
+        seg.append((L, ln, x0, y0, x1, y1))
+        L += ln
+
+    def pos(s):
+        s = min(max(s, 0.0), L)
+        for s0, ln, x0, y0, x1, y1 in seg:
+            if s <= s0 + ln:
+                t = (s - s0) / ln if ln > 1e-9 else 0.0
+                return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        return pp[-1]
+
+    def g(s):
+        return ground_z(*pos(s))
+
+    out = []
+    for s0, ln, x0, y0, x1, y1 in seg:
+        n = max(1, round(ln / step))
+        for k in range(n):
+            s = s0 + ln * k / n
+            x, y = pos(s)
+            z = g(s)
+            for j in range(1, 12):
+                a = j * 0.1
+                if s + a <= L + 1e-6:
+                    z = max(z, g(s + a) - max(0.0, a - 0.45) / 0.65)
+                if s - a >= -1e-6:
+                    z = max(z, g(s - a) - max(0.0, a - 0.5) / 0.35)
+            out.append((x, y, z))
+    x, y = pp[-1]
+    out.append((x, y, ground_z(x, y)))
+    return out
 
 
 def flat_spots_hmod(X, Y, H):

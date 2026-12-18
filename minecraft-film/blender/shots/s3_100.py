@@ -18,19 +18,12 @@ F0, F1 = 1, 336
 T_WALK = 8
 # время снятия шлема считается от остановки (t_stop): см. build()
 
-PATH = [(3.0, -8.0), (4.2, -6.2), (5.4, -4.4), (5.5, -2.4), (5.3, -0.6), (4.5, 0.2)]
-
-
-def _dense(pts, step=0.8):
-    """Точки пути с высотой земли через каждые step м."""
-    out = []
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        n = max(1, round(math.hypot(x1 - x0, y1 - y0) / step))
-        for k in range(n):
-            t = k / n
-            out.append(S3.at(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
-    out.append(S3.at(*pts[-1]))
-    return out
+# уступы рельефа (клетки по x, y = n + 0,5): с +3 на +2 при y = -7,5, на +1 при
+# -4,5, на 0 при -1,5 (к востоку от пня). Путь идёт по серединам клеток и
+# пересекает уступы поперёк: вдоль края блока (x = 5,5) одна нога была бы в нём
+# конец — чуть северо-восточнее SPOTS["grey"]: разворот к Херобрину и рука к
+# бедру не задевают угол пня (4,5; -0,5)
+PATH = [(3.0, -8.0), (3.0, -6.3), (5.0, -5.1), (5.0, -0.4), (4.64, 0.34)]
 
 
 def build():
@@ -43,7 +36,7 @@ def build():
     hb = cast["herobrine"]
 
     face = V.unmasked_skin("skins/12_ser_grey.png", "grey_unmasked")
-    pts = _dense(PATH)
+    pts = S3.climb_path(PATH)          # ступеньки в блок — заскакивает, не сквозь край
     g = V.build("grey", name="Grey", loc=pts[0], skin=face, frame=F0,
                 turn=V.anim.Anim.heading(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]))
     helm = V.helmet(g.ch, "skins/12_ser_grey.png")

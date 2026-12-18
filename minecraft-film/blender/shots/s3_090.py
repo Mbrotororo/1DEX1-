@@ -11,7 +11,7 @@ import math
 
 from mathutils import Vector
 
-from mcfilm import sfx, villains as V
+from mcfilm import items, sfx, villains as V
 
 from shots import s0_common as S0
 from shots import s3_common as S3
@@ -23,6 +23,7 @@ T_GONE = 84              # гаснет
 T_CUT = 96
 T_HAND = 104             # Херобрин поднимает руку
 T_DBL_FREEZE = 166
+STAFF_Z = 0.55           # посох Двойника в земле: точка хвата над землёй
 
 
 def build():
@@ -63,9 +64,17 @@ def build():
 
     ddx, ddy = S3.SPOTS["double"]
     dx, dy, dz = S3.at(ddx, ddy)
-    dbl = V.build("double", loc=(dx, dy, dz), turn=180, frame=F0)
-    dbl.pose(F0, "hold", extra={"head": (10, 0, 0), "chest": (6, 0, 0)})
+    # посох воткнут в землю рядом: рука свободна и повторяет жест Херобрина
+    # (с посохом в кулаке тот проходил сквозь его голову и бёдра)
+    dbl = V.build("double", loc=(dx, dy, dz), turn=180, weapon=False, frame=F0)
+    dbl.pose(F0, "idle", extra={"head": (10, 0, 0), "chest": (6, 0, 0)})
     V.mirror_delay(hb, dbl, 12, F0, F1, bones=("head", "chest", "arm_up.R", "arm_lo.R"))
+    staff = items.build("double_staff", obj_name="Double_staff_planted")
+    staff.rotation_mode = "ZYX"
+    staff.rotation_euler = (0.0, math.radians(-90), math.radians(-45))
+    sx_, sy_, sz_ = S3.at(ddx + 0.6, ddy + 0.1)
+    staff.location = (sx_, sy_, sz_ + STAFF_Z)
+    staff["grip_free"] = 0
     V.eyes_glow(dbl.ch, T_CUT, strength=8.0, start=2.0, dur=30)
     S3.hold_still(dbl, T_DBL_FREEZE, 14)
     dbl.finish()

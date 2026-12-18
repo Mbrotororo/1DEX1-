@@ -22,24 +22,41 @@ T_BLINK = 140
 T_FREEZE = 164
 
 
+def _horde_spot_ok(x, y, placed, solid):
+    """Зомби орды встаёт сюда: под ногами ровно (±0,35 м), вокруг тела и
+    вытянутых рук (0,9 м во все стороны — повёрнут к костру) до 2 м над
+    землёй нет ни блока, ни рельефа, до соседа не меньше 1,2 м."""
+    z = S3.ground_z(x, y)
+    for ox in (-0.35, 0.35):
+        for oy in (-0.35, 0.35):
+            if S3.ground_z(x + ox, y + oy) != z:
+                return False
+    for ox in (-0.9, -0.45, 0.0, 0.45, 0.9):
+        for oy in (-0.9, -0.45, 0.0, 0.45, 0.9):
+            for dz in (0.1, 0.7, 1.3, 1.9):
+                if solid.at(x + ox, y + oy, z + dz) is not None:
+                    return False
+    return all(math.hypot(x - px, y - py) >= 1.2 for px, py in placed)
+
+
 def build():
     S3.camp((F0, F1))
     S3.bench()
     dx, dy = S3.SPOTS["infected"]
     ix, iy, iz = S3.at(dx, dy)
     # идёт с востока, из темноты
-    start = (S3.FIRE[0] + 9.0, S3.FIRE[1] + 2.9)
+    # по низине (ряд клеток dy 2,5..3,5 — на блок ниже поляны), посередине
+    # ряда: южнее, над клетками dy < 2,5, поляна выше — рука и нога были бы в ней
+    start = (S3.FIRE[0] + 9.0, S3.FIRE[1] + 3.05)
     cast = S3.crowd((F0, F1), ["agent", "creeper", "reaper"], seed=50,
                     look_at=(40, (start[0], start[1], iz + 1.5)))
 
     inf = V.build("infected", loc=(start[0], start[1], S3.ground_z(*start)),
-                  turn=S3.face_fire(start[0] - S3.FIRE[0], start[1] - S3.FIRE[1]), frame=F0)
+                  turn=-90.0, frame=F0)        # лицом на запад, вдоль низины (рука не над поляной)
     inf.pose(F0, "idle")
-    path = [(start[0], start[1], S3.ground_z(*start))]
-    for t in (0.35, 0.7, 1.0):
-        x = start[0] + (ix - start[0]) * t
-        y = start[1] + (iy - start[1]) * t
-        path.append((x, y, S3.ground_z(x, y)))
+    # по земле со ступеньками: заскакивает, а не идёт сквозь край блока
+    # вдоль низины на запад, потом на юг — на свой блок поперёк края (заскакивает)
+    path = S3.climb_path([(start[0] - S3.FIRE[0], start[1] - S3.FIRE[1]), (dx, 3.05), (dx, dy)])
     f = inf.walk(10, path, speed=1.4, extra={"chest": (8, 0, 0), "head": (6, 0, 0)},
                  override={"arm_up.L": (-70, 0, -6), "arm_lo.L": (-10, 0, 0)})
     inf.pose(f + 4, "idle", extra={"head": (-4, 0, 0), "arm_up.L": (-20, 0, -4)})
@@ -57,7 +74,10 @@ def build():
     # орда: зомби стоят между деревьями на востоке, видны только глаза
     rnd = random.Random(52)
     k = 0
-    for _ in range(300):
+    from mcfilm.solid import Solid
+    solid = Solid()
+    placed = []
+    for _ in range(2000):
         if k >= 22:
             break
         a = math.radians(rnd.uniform(-48, 34))
@@ -66,6 +86,9 @@ def build():
         y = S3.FIRE[1] + r * math.sin(a)
         if any(math.hypot(x - t[0], y - t[1]) < 1.6 for t in S3.TREES):
             continue
+        if not _horde_spot_ok(x, y, placed, solid):
+            continue
+        placed.append((x, y))
         z = S3.ground_z(x, y)
         zo = V.zombie(f"Horde{k}", (x, y, z), turn=S3.face_fire(x - S3.FIRE[0], y - S3.FIRE[1]),
                       eyes_glow=7.0)
