@@ -501,18 +501,65 @@ def cape_tear(a, cape, f_rip, f_drop, land, *, side="L", yaw=0.0, fall=9):
 
 
 # --------------------------------------------------------------------- нежить
+def _horde_fits(pts, placed, solid, gap=1.0):
+    """Место зомби годится: на каждой точке пути пол ровный (±0,3 м), вокруг
+    тела и вытянутых вперёд рук до 2 м над полом нет блоков и рельефа, до
+    соседей (их точек) не меньше gap."""
+    import math as _m
+    for k, (x, y, z) in enumerate(pts):
+        for ox in (-0.3, 0.3):
+            for oy in (-0.3, 0.3):
+                if abs(ground_z(x + ox, y + oy, *_HORDE_WZ) - z) > 0.01:
+                    return False
+        nx, ny = (pts[min(k + 1, len(pts) - 1)][0] - pts[max(k - 1, 0)][0],
+                  pts[min(k + 1, len(pts) - 1)][1] - pts[max(k - 1, 0)][1])
+        ln = _m.hypot(nx, ny) or 1.0
+        fx, fy = nx / ln, ny / ln
+        for ox in (-0.35, 0.0, 0.35):
+            for oy in (-0.35, 0.0, 0.35):
+                for dz in (0.1, 0.6, 1.1, 1.6, 1.95):
+                    if solid.at(x + ox, y + oy, z + dz) is not None:
+                        return False
+        for fwd in (0.5, 0.8):                         # руки вперёд на высоте плеч
+            for dz in (1.2, 1.5):
+                if solid.at(x + fx * fwd, y + fy * fwd, z + dz) is not None:
+                    return False
+        for q in placed:
+            if _m.hypot(q[0] - x, q[1] - y) < gap:
+                return False
+    return True
+
+
+_HORDE_WZ = (None, None)
+
+
 def horde(prefix, n, center, f0, path_fn, *, spread=(4.0, 3.0), speed=(0.6, 0.95), seed=0,
-          glow=True, skeleton_every=0, w=None, Z=None):
+          glow=True, skeleton_every=0, w=None, Z=None, fit=False):
     """Толпа зомби: n штук вокруг center (x, y), каждый идёт по пути
     path_fn(start_xy, rnd) → [(x, y), ...] (z берётся по полу). Возвращает
-    список Anim (у скелетов role="skeleton")."""
+    список Anim (у скелетов role="skeleton").
+    fit=True — место перебирается (до 80 раз), пока под ногами не ровно, рядом
+    нет стены/ступеньки до 2 м и до соседа меньше 1 м (иначе ноги, руки и
+    голова в блоках и друг в друге)."""
+    global _HORDE_WZ
     rnd = random.Random(seed)
     out = []
+    solid = None
+    placed = []
+    if fit:
+        from mcfilm.solid import Solid
+        solid = Solid()
+        _HORDE_WZ = (w, Z)
     for i in range(n):
-        sx = center[0] + rnd.uniform(-spread[0], spread[0])
-        sy = center[1] + rnd.uniform(-spread[1], spread[1])
-        pts2 = path_fn((sx, sy), rnd)
-        pts = [(x, y, ground_z(x, y, w, Z)) for x, y in [(sx, sy)] + list(pts2)]
+        for _try in range(80 if fit else 1):
+            sx = center[0] + rnd.uniform(-spread[0], spread[0])
+            sy = center[1] + rnd.uniform(-spread[1], spread[1])
+            pts2 = path_fn((sx, sy), rnd)
+            pts = [(x, y, ground_z(x, y, w, Z)) for x, y in [(sx, sy)] + list(pts2)]
+            if not fit or _horde_fits(pts, placed, solid):
+                break
+        if fit:
+            placed.extend(pts)
         dx, dy = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
         turn = anim.Anim.heading(dx, dy)
         if skeleton_every and i % skeleton_every == skeleton_every - 1:
@@ -650,15 +697,30 @@ def side_hop(a, frame, q, *, height=0.45, n_air=8, extra=None):
     return f_land + 4
 
 
-def ground_path(pts, w, Z, step=0.5):
-    """Ломаная по земле: точки через step м, z — пол под каждой."""
+def ground_path(pts, w, Z, step=0.5, climb=False):
+    """Ломаная по земле: точки через step м, z — пол под каждой.
+    climb=True — на ступеньку вверх заскакивает, как в игре: подъём
+    начинается за 1,1 м до края и кончается за 0,45 м (иначе передняя нога
+    въезжает в край ступеньки), с края не сходит, пока задняя нога над ним."""
+    if climb:
+        step = min(step, 0.2)
     out = []
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         n = max(1, int(math.dist((x0, y0), (x1, y1)) / step))
+        ln = math.dist((x0, y0), (x1, y1)) or 1.0
+        dx, dy = (x1 - x0) / ln, (y1 - y0) / ln
         for k in range(n):
             t = k / n
             x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
-            out.append((x, y, ground_z(x, y, w, Z)))
+            z = ground_z(x, y, w, Z)
+            if climb:
+                for j in range(1, 12):                    # вперёд до 1,1 м
+                    a = j * 0.1
+                    drop = max(0.0, a - 0.45) / 0.65
+                    z = max(z, ground_z(x + dx * a, y + dy * a, w, Z) - drop)
+                for a in (0.1, 0.2, 0.3):                # задняя нога
+                    z = max(z, ground_z(x - dx * a, y - dy * a, w, Z))
+            out.append((x, y, z))
     x, y = pts[-1]
     out.append((x, y, ground_z(x, y, w, Z)))
     return out
