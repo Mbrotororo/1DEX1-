@@ -215,10 +215,45 @@ def map_prop(name="Map", image="map_castle.png"):
     return ob
 
 
+SPOT_FLAT_R = 0.75                   # вокруг места злодея рельеф ровный (м)
+
+
+def _spot_levels():
+    """Места злодеев: (x, y, уровень клетки) — по рельефу без правок."""
+    keep = world.HMOD
+    world.HMOD = None
+    try:
+        out = []
+        for k, (sdx, sdy) in SPOTS.items():
+            if k == "smile":
+                continue
+            px, py = FIRE[0] + sdx, FIRE[1] + sdy
+            out.append((px, py, float(world.ground(math.floor(px), math.floor(py)))))
+        return out
+    finally:
+        world.HMOD = keep
+
+
+def flat_spots_hmod(X, Y, H):
+    """world.HMOD: клетки в SPOT_FLAT_R от места злодея не выше клетки, где
+    он стоит. Иначе он у края ступеньки в 1 блок — ноги, таз и рука в ней
+    (s3_080: Агент и Крипер до 60 см)."""
+    for px, py, lvl in _SPOTS_LVL:
+        dx = np.maximum(np.maximum(X - px, px - (X + 1.0)), 0.0)
+        dy = np.maximum(np.maximum(Y - py, py - (Y + 1.0)), 0.0)
+        H = np.where(np.hypot(dx, dy) < SPOT_FLAT_R, np.minimum(H, lvl + 0.5), H)
+    return H
+
+
+_SPOTS_LVL = []
+
+
 def camp(frames, *, moon=True, fire=True, fog=0.0035, fire_power=260.0):
     """Мир, лагерь, свет. Возвращает dict(info, fire, moon, sun)."""
     global GZ
     TREES.clear()
+    _SPOTS_LVL[:] = _spot_levels()
+    world.HMOD = flat_spots_hmod
     info = world.build(seed=7, frames=frames, castle_on=True, extra=_camp_extra,
                        fog_density=fog, clouds=False)
     GZ = ground_z(*FIRE)
@@ -305,10 +340,11 @@ def hold_still(a, f, dur):
 def tree_top(t):
     """Верх кроны дерева t (x, y, z низа) — по блокам мира."""
     from mcfilm import blocks as B
-    w = B.BUILT[-1][0] if B.BUILT else None
     x, y, z = t
     top = z
-    if w is not None:
+    # во всех мирах: после лагеря строятся и другие (замок…), и последний
+    # из них — не лагерь (Маска в s3_080 сидела в стволе у его низа)
+    for w, _ob in B.BUILT:
         for (bx, by, bz), (bn, _m) in w.blocks.items():
             if abs(bx + 0.5 - x) < 1.6 and abs(by + 0.5 - y) < 1.6 and bn == "dark_oak_leaves":
                 top = max(top, bz + 1)
