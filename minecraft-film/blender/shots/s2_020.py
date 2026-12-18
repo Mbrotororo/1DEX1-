@@ -61,9 +61,10 @@ def build():
     start = (0.5, 14.0, Z)                          # в проёме двери (стена y 14..15)
     a.place(F0, start, turn=180)
     a.face(F0, brows=0, mouth=0.0)
-    f = a.walk(F0, [start, (0.5, 15.52, Z)], speed=2.3, ease=0.2, turn_rate=360,
+    f = a.walk(F0, [start, (0.5, 15.45, Z)], speed=2.3, ease=0.2, turn_rate=360,
                extra=CLIMB, override=ARM)
-    f = a.hop_to(f, (0.5, 16.62, Z + 1.0), height=0.22, n_air=7, crouch=2, extra=CLIMB,
+    # прыжок повыше: голени проходят над кромкой ступени, а не сквозь неё
+    f = a.hop_to(f, (0.5, 16.62, Z + 1.0), height=0.34, n_air=7, crouch=2, extra=CLIMB,
                  override=ARM)
     f = sets.keep_climb(a, f, -0.2, 1.0, Z, speed=2.3, extra=CLIMB, override=ARM)
     T_A_END = f
@@ -78,7 +79,7 @@ def build():
     T_REST = f
     # правая рука на стену, взгляд вниз, в колодец (колодец слева)
     lean = {**ARM, "chest": (14, 0, 8), "head": (26, 30, 0),
-            "arm_up.R": (-84, 0, -40), "arm_lo.R": (-16, 0, 0)}
+            "arm_up.R": (-84, 0, -37), "arm_lo.R": (-16, 0, 0)}   # ладонь на стене, не в ней
     a.pose(T_REST + 6, "idle", extra=lean, easing="EASE_OUT")
     a.face(T_REST + 6, mouth=0.45)
     a.face(T_REST + 14, mouth=0.2, brows="up")

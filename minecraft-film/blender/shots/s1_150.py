@@ -122,6 +122,12 @@ def build():
     camE = look.camera("CamE", lens=42, loc=(34.3, 10.7, Z + 1.55))
 
     props = sets.kitchen_props(Z)
+    # морковь у края стола лежит прямо под руками Шефа, когда он отбивает окорок:
+    # в этом шоте она чуть западнее, у хлеба (предплечье в неё не бьёт)
+    for ob in props["food"]:
+        if ob.name == "K_carrot":
+            ob.location.x -= 1.0
+            ob.location.y += 0.06
 
     # ================= Шеф =================
     chef = character.build("Chef", "skins/04_shef.png")

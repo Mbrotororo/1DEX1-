@@ -210,10 +210,12 @@ def build():
     n_dv = 9
     for k in range(n_dv + 1):
         t = k / n_dv
-        z = Z + 1.12 * t + 0.5 * 4 * t * (1 - t)
+        # садится животом сразу в ту высоту и наклон, в которых застрял (Z+1,16,
+        # 84°): при 1,12 и 90° голова и руки на кадр уходили в подоконник
+        z = Z + 1.16 * t + 0.5 * 4 * t * (1 - t)
         y = CHEF_WIN[1] + (CHEF_STUCK[1] - CHEF_WIN[1]) * t
         c.place(T_DIVE + 2 + k, (CHEF_WIN[0], y, z), interp="LINEAR")
-        c.tilt(T_DIVE + 2 + k, x=90 * t * t, interp="LINEAR")
+        c.tilt(T_DIVE + 2 + k, x=84 * t * t, interp="LINEAR")
     T_STUCK = T_DIVE + 2 + n_dv
     c.pose(T_DIVE + 4, DIVE)
     c.face(T_DIVE + 3, brows="angry", mouth=1.0)
