@@ -123,7 +123,7 @@ def build():
 
     # --- предметы: меч из руки в руку, на дорожку; пирог двигается и в руку ---
     lay = items.build("wooden_sword", obj_name="Squire_sword_behind")
-    S4.lie(lay, (*BEHIND, top), yaw=20)
+    S4.lie(lay, (*BEHIND, top), yaw=135)     # как в s4_050: лезвие на запад
     _vis(sw_dex, F0, T_SWAP - 1)
     _vis(sw_w, T_SWAP, T_LAY - 1)
     _vis(lay, T_LAY, F1 + 1)
