@@ -45,7 +45,8 @@ def build():
     d = S4.dex(Z)
     start = (23.6, -34.5, top)
     d.place(F0, start, turn=90.0)
-    t = d.walk(30, [start, (29.6, -34.45, top), (S4.DEX_X, -33.75, top)], speed=1.5,
+    # поворот к месту — правее меча на дорожке (через (29.6, …) шаги шли по нему)
+    t = d.walk(30, [start, (30.15, -34.45, top), (S4.DEX_X, -33.75, top)], speed=1.5,
                override=S4.HOLD_PIE)
     d.place(t, turn=d._turn)
     d.place(t + 8, turn=180.0)
@@ -53,8 +54,11 @@ def build():
     # садится: присел, ноги вперёд за край
     T_SIT = t + 12
     d.pose(T_SIT, "crouch", extra=S4.HOLD_PIE, easing="EASE_IN")
-    d.place(T_SIT, (S4.DEX_X, -33.55, top))
+    # присел у самого края: оттуда голени уходят за край, а не сквозь него
+    # (из присяда в 37 см от края шли сквозь кладку до 11 см)
+    d.place(T_SIT, (S4.DEX_X, -33.30, top))
     S4.seat(d, T_SIT + 10, S4.DEX_X, Z, extra=S4.HOLD_PIE)
+    print("s4_010: T_SIT", T_SIT)
     sfx.at(T_SIT + 10, "step/stone1", obj=d.rig, vol=0.5)
     # кладёт пирог между ними
     T_PUT = T_SIT + 24
@@ -81,7 +85,7 @@ def build():
 
     # деревянный меч оруженосца лежит слева от 1DEX1
     sw = items.build("wooden_sword", obj_name="Squire_sword")
-    S4.lie(sw, (*S4.SWORD_AT, top), yaw=-70)
+    S4.lie(sw, (*S4.SWORD_AT, top), yaw=S4.SWORD_YAW)
 
     # --- камеры ---
     mv = Vector(look.sun_vector(S4.MOON_EL, S4.MOON_AZ))

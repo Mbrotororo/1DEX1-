@@ -43,13 +43,15 @@ def build():
     # --- 1DEX1 ---
     d = S4.dex(Z, pie=False)
     lying = items.build("wooden_sword", obj_name="Squire_sword_lying")
-    S4.lie(lying, (*S4.SWORD_AT, top), yaw=-70)
+    S4.lie(lying, (*S4.SWORD_AT, top), yaw=S4.SWORD_YAW)
     held = items.build("wooden_sword", obj_name="Squire_sword")
     items.hold(d.ch, held, "L", tilt=20)
     S4.seat(d, F0, S4.DEX_X, Z, extra={"head": (10, 6, 0)})
     d.pose(T_REACH - 8, S4.SIT, extra={"head": (24, -30, 0)}, easing="EASE_IN_OUT")
-    reach = {"chest": (12, 0, 16), "head": (30, -26, 0),
-             "arm_up.L": (-18, 0, 44), "arm_lo.L": (-10, 0, 0)}
+    # меч лежит позади-слева на дорожке: наклон вбок, рука назад — кулак на
+    # рукояти (перебором; прежний кулак висел в полуметре над ней)
+    reach = {"chest": (0, 0, -15), "head": (30, -26, 0),
+             "arm_up.L": (35, 0, 35), "arm_lo.L": (0, 0, 0)}
     d.pose(T_GRAB, S4.SIT, extra=reach, easing="EASE_IN_OUT")
     # поднял и осмотрел
     look_at = {"head": (16, -10, 0), "arm_up.L": (-58, 0, -6), "arm_lo.L": (-70, 0, 0)}
