@@ -356,6 +356,16 @@ def ghost(ch, alpha=0.45, tint=(0.75, 0.85, 1.0), glow=0.35):
             if bsdf is not None:
                 bsdf.inputs["Emission Color"].default_value = (*tint, 1.0)
                 bsdf.inputs["Emission Strength"].default_value = glow
+                base = bsdf.inputs["Base Color"]
+                if base.is_linked:
+                    # светится сам скин, а не ровная заливка: от неё Призрак
+                    # был сплошным белым пятном без лица и глаз
+                    mad = nt.nodes.new("ShaderNodeVectorMath")
+                    mad.operation = "MULTIPLY_ADD"
+                    nt.links.new(base.links[0].from_socket, mad.inputs[0])
+                    mad.inputs[1].default_value = tuple(1.5 * c for c in tint)
+                    mad.inputs[2].default_value = tuple(0.16 * c for c in tint)
+                    nt.links.new(mad.outputs[0], bsdf.inputs["Emission Color"])
             tr = nt.nodes.new("ShaderNodeBsdfTransparent")
             mix = nt.nodes.new("ShaderNodeMixShader")
             mix.inputs[0].default_value = alpha

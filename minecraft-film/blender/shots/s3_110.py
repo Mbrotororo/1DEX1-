@@ -202,7 +202,7 @@ def build():
     from mcfilm import anim
     from mcfilm.fidget import _key_item
     look_hb = {"head": (10, 32, 0)}
-    up_r = {"arm_up.R": (-170, 0, 10), "arm_lo.R": (-6, 0, 0), "chest": (0, 0, 0)}
+    up_r = {"arm_up.R": (-163, 0, 8), "arm_lo.R": (-6, 0, 0), "chest": (0, 0, 0)}
     g.pose(t_raise - 12, "hold", extra=look_hb)
     g.pose(t_raise, dict(anim.POSES["hold"], **look_hb, **up_r), easing="EASE_IN_OUT")
     g.pose(t_hit, dict(anim.POSES["hold"], **look_hb, **up_r))
@@ -214,19 +214,23 @@ def build():
     _key_item(spear, t_raise - 12, 0.0)
     _key_item(spear, t_raise, 0.0, pre=160.0)         # над головой, остриё вверх
     _key_item(spear, t_hit - 4, 0.0, pre=190.0)
-    _key_item(spear, t_hit, 0.0, pre=300.0)           # удар: остриё в трезубце
-    _key_item(spear, F1, 0.0, pre=300.0)
+    _key_item(spear, t_hit, 0.0, pre=293.0)           # удар: остриё в трезубце
+    _key_item(spear, F1, 0.0, pre=293.0)
     sfx.at(t_hit, "item/spear/hit", obj=g.rig, vol=1.0, pitch=0.8)
     sfx.at(t_hit, "synth/thud", vol=0.9, pitch=0.6, flat=True)
 
     # --- камеры ---
     gz = S3.GZ
-    # A: над плечом Грея — карта, палец на воротах, «рычаг»
+    # A: через карту, лицом к Грею — палец на воротах, «рычаг». Из-за его
+    # плеча (хоть слева, хоть справа) палец закрывала склонённая голова
     camA = S3.camera("CamA", 30)
     S3.camera_move(camA, [
-        (F0, (gpos[0] - 0.9, gpos[1] + 1.4, M.z + 1.25), (gate.x, gate.y, M.z), 32),
-        (T_LEVER, (gpos[0] - 1.1, gpos[1] + 1.2, M.z + 1.35), (gate.x, gate.y, M.z + 0.35), 30),
-        (T_MOON, (gpos[0] - 1.2, gpos[1] + 1.1, M.z + 1.4), (gpos[0], gpos[1] - 0.3, M.z + 0.6), 28),
+        (F0, (gate.x + 0.75, gate.y - 1.15, M.z + 1.15),
+         (gate.x + 0.05, gate.y + 0.25, M.z + 0.25), 30),
+        (T_LEVER, (gate.x + 0.85, gate.y - 1.30, M.z + 1.20),
+         (gate.x + 0.05, gate.y + 0.40, M.z + 0.45), 30),
+        (T_MOON, (gate.x + 0.95, gate.y - 1.45, M.z + 1.25),
+         (gpos[0], gpos[1] - 0.40, M.z + 0.65), 28),
     ], ease="EASE_IN_OUT", shake=0.008, seed=110)
     # B: снизу за спиной Грея — рука на луну, луна и замок в кадре
     md = Vector((mdir.x, mdir.y, 0)).normalized()
@@ -246,16 +250,26 @@ def build():
         (T_BACK + 4, (mid.x + 0.6, mid.y - 4.6, gz + 1.7), (hpos[0] + 0.6, hpos[1], gz + 1.1), 28),
         (t_stop, (mid.x + 1.4, mid.y - 4.0, gz + 1.7), (M.x - 0.5, M.y, M.z + 0.5), 30),
     ], ease="EASE_IN_OUT", shake=0.008, seed=112)
-    # D: карта сверху вблизи — палец на трезубце, копьё входит рядом
+    # E: с востока через карту — рука Херобрина на трезубце и его лицо.
+    # С юга (камера D) склонённая голова закрывала и руку, и трезубец
+    camE = S3.camera("CamE", 32)
+    S3.camera_move(camE, [
+        (t_stop + 6, (trident.x + 1.45, trident.y - 0.10, M.z + 1.00),
+         (trident.x - 0.15, trident.y - 0.10, M.z + 0.30), 30),
+        (t_raise + 2, (trident.x + 1.25, trident.y - 0.05, M.z + 0.92),
+         (trident.x - 0.10, trident.y - 0.08, M.z + 0.22), 32),
+    ], ease="EASE_IN_OUT", shake=0.006, seed=114)
+    # D: карта сверху вблизи — копьё бьёт в трезубец
     camD = S3.camera("CamD", 35)
     S3.camera_move(camD, [
-        (t_stop + 6, (trident.x + 0.25, trident.y - 1.25, M.z + 1.35),
-         (trident.x, trident.y, M.z + 0.05), 34),
+        (t_raise + 2, (trident.x + 0.22, trident.y - 1.17, M.z + 1.30),
+         (trident.x, trident.y, M.z + 0.09), 35),
         (t_hit, (trident.x + 0.2, trident.y - 1.1, M.z + 1.25),
          (trident.x, trident.y, M.z + 0.12), 36),
         (F1, (trident.x + 0.45, trident.y - 1.55, M.z + 1.55),
          (trident.x, trident.y, M.z + 0.6), 30),
     ], ease="EASE_IN_OUT", shake=0.006, seed=113)
-    S3.cuts([(F0, camA), (T_MOON, camB), (T_BACK + 4, camC), (t_stop + 6, camD)])
+    S3.cuts([(F0, camA), (T_MOON, camB), (T_BACK + 4, camC), (t_stop + 6, camE),
+             (t_raise + 2, camD)])
     _ = cast
     return dict(frames=(F0, F1))

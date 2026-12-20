@@ -45,6 +45,10 @@ STUMP = (4.2, -1.3)                  # пень-стол с картой (dx, dy
 # куда отходит Агент, когда Херобрин идёт к карте (s3_110)
 # (пень — блок dx 3,5..4,5, dy -1,5..-0,5: STUMP лежит в нём не по центру)
 EXTRA_FLAT = [(4.05, 0.05), (2.75, -0.3)]
+# полосы от деревьев Тени и Призрака до камер (s3_060), (dx, dy) — без травы:
+# она закрывала обоих в стоп-кадре
+CLEAR_STRIPS = [((-13.5, -8.5), (-11.1, -6.9)), ((-11.1, -6.9), (-9.1, -5.0)),
+                ((3.5, 10.5), (2.9, 8.0)), ((2.9, 8.0), (3.6, 4.9))]
 SWORD = (-1.15, -2.2)                # меч Херобрина воткнут в землю у бревна
 BENCH_Y = -2.95                      # бревно: южный край блока (dy), 3 блока по X
 
@@ -101,6 +105,13 @@ def dark_oak(w, x, y, z, rng, height=None):
     w.set((x + sx, y + sy, top - 2), "dark_oak_log", "x" if sx in (-1, 2) else "y")
 
 
+def _seg_dist(x, y, a, b):
+    """Расстояние от точки до отрезка a—b."""
+    ux, uy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy)))
+    return math.hypot(x - a[0] - ux * t, y - a[1] - uy * t)
+
+
 def _camp_extra(w):
     rng = random.Random(33)
     cx, cy = int(math.floor(C[0])), int(math.floor(C[1]))
@@ -150,15 +161,24 @@ def _camp_extra(w):
         dark_oak(w, x, y, z, rng)
         placed.append((x, y))
         TREES.append((x + 1.0, y + 1.0, float(z)))   # середина ствола 2×2, низ
-    # 4) грибы, папоротники, сухие кусты
+    # 4) грибы, папоротники, сухие кусты — но не там, где стоят злодеи: лист
+    # проходил сквозь голову Заражённого и закрывал камеру (s3_050)
+    stands = [(FIRE[0] + a, FIRE[1] + b) for k, (a, b) in SPOTS.items() if k != "smile"]
+    stands += [(FIRE[0] + a, FIRE[1] + b) for a, b in EXTRA_FLAT]
+    kept_free = set()
     for _ in range(170):
         a = rng.uniform(0, 2 * math.pi)
         r = rng.uniform(3.6, 24.0)
         x, y = int(round(cx + r * math.cos(a))), int(round(cy + r * math.sin(a)))
         z = h(x, y) + 1
-        if w.get((x, y, z)) is not None:
+        if w.get((x, y, z)) is not None or (x, y) in kept_free:
             continue
         k = rng.random()
+        near = min(math.hypot(x + 0.5 - a, y + 0.5 - b) for a, b in stands)
+        strip = min(_seg_dist(x + 0.5 - FIRE[0], y + 0.5 - FIRE[1], *q) for q in CLEAR_STRIPS)
+        if near < (1.6 if 0.62 <= k < 0.74 else 0.95) or strip < 1.4:   # высокий — дальше
+            kept_free.add((x, y))               # rng идёт как раньше: остальной лес тот же
+            continue
         if k < 0.25:
             w.set((x, y, z), "brown_mushroom")
         elif k < 0.37:

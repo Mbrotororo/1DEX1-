@@ -72,7 +72,8 @@ def build():
     staff = items.build("double_staff", obj_name="Double_staff_planted")
     staff.rotation_mode = "ZYX"
     staff.rotation_euler = (0.0, math.radians(-90), math.radians(-45))
-    sx_, sy_, sz_ = S3.at(ddx + 0.6, ddy + 0.1)
+    # слева от него: справа посох закрывал ему лицо в стоп-кадре
+    sx_, sy_, sz_ = S3.at(ddx - 0.6, ddy + 0.1)
     staff.location = (sx_, sy_, sz_ + STAFF_Z)
     staff["grip_free"] = 0
     V.eyes_glow(dbl.ch, T_CUT, strength=8.0, start=2.0, dur=30)
@@ -93,15 +94,16 @@ def build():
         (T_CUT, (c1.x + to_sm.x * 1.0, c1.y + to_sm.y * 1.0, gz + 1.55), (sx, sy, sz + 1.65), 54),
     ], ease="EASE_IN_OUT", shake=0.008, seed=90)
 
-    # камера 2: за плечом Херобрина → вбок, открывается Двойник позади
+    # камера 2: от огня, лицом к обоим: Херобрин, вбок — открывается Двойник
+    # за его плечом (с востока кадр закрывала спина Багрового)
     hx, hy, hz = S3.at(*S3.SPOTS["herobrine"])
     mid = Vector(((hx + dx) / 2, (hy + dy) / 2, 0))
     cam2 = S3.camera("Cam2", 30)
     S3.camera_move(cam2, [
         (T_CUT, (hx + 1.2, hy + 1.6, hz + 1.35), (hx - 0.2, hy - 0.3, hz + 1.1), 30),
-        (T_HAND + 40, (hx + 2.4, hy + 0.4, hz + 1.4), (mid.x, mid.y, hz + 1.3), 30),
-        (T_DBL_FREEZE, (hx + 3.3, hy - 1.2, hz + 1.5), (mid.x - 0.1, mid.y - 0.3, hz + 1.4), 32),
-        (F1, (hx + 3.3, hy - 1.2, hz + 1.5), (mid.x - 0.1, mid.y - 0.3, hz + 1.4), 32),
+        (T_HAND + 40, (hx + 1.7, hy + 1.45, hz + 1.4), (mid.x - 0.1, mid.y + 0.1, hz + 1.2), 30),
+        (T_DBL_FREEZE, (hx + 2.0, hy + 1.3, hz + 1.45), (mid.x - 0.12, mid.y, hz + 1.32), 30),
+        (F1, (hx + 2.0, hy + 1.3, hz + 1.45), (mid.x - 0.12, mid.y, hz + 1.32), 30),
     ], ease="EASE_IN_OUT", shake=0.008, seed=91)
     S3.cuts([(F0, cam1), (T_CUT, cam2)])
     S3.freeze_tint(T_SMILE_FREEZE, V.COLOR["smile"], dur=12)

@@ -57,9 +57,12 @@ def build():
     # по земле со ступеньками: заскакивает, а не идёт сквозь край блока
     # вдоль низины на запад, потом на юг — на свой блок поперёк края (заскакивает)
     path = S3.climb_path([(start[0] - S3.FIRE[0], start[1] - S3.FIRE[1]), (dx, 3.05), (dx, dy)])
-    f = inf.walk(10, path, speed=1.4, extra={"chest": (8, 0, 0), "head": (6, 0, 0)},
+    f = inf.walk(10, path, speed=1.6, extra={"chest": (8, 0, 0), "head": (6, 0, 0)},
                  override={"arm_up.L": (-70, 0, -6), "arm_lo.L": (-10, 0, 0)})
+    # последний шаг — на юг; дальше поворот лицом к камере (крупный план глаз)
+    inf.place(f + 9, turn=V.anim.Anim.heading(-1.25, -0.25))
     inf.pose(f + 4, "idle", extra={"head": (-4, 0, 0), "arm_up.L": (-20, 0, -4)})
+    print(f"s3_050: arrive={f}")
     # смотрит в камеру; моргает только человеческий (правый) глаз
     inf.lids(T_BLINK - 1, 0.0, side="R")
     inf.lids(T_BLINK + 2, 1.0, side="R")

@@ -7,6 +7,7 @@
 
 import math
 
+import bpy
 from mathutils import Vector
 
 from mcfilm import look, sfx, villains as V
@@ -102,17 +103,36 @@ def build():
     mid = (Vector((cx, cy, cz)) + Vector((ax, ay, az))) / 2
     perp = Vector((to_ag.y, -to_ag.x, 0))
     cam = S3.camera("Cam", 30)
+    both = Vector((mid.x, mid.y, head.z)) - to_ag * 0.28     # середина пары, ближе к Багровому
     c0 = mid + perp * 3.4
     S3.camera_move(cam, [
         (F0, tuple(c0 + Vector((0, 0, 1.6)) - to_ag * 0.8), (cx, cy, cz + 1.9), 26),
         (T_SPIN[1], tuple(c0 + Vector((0, 0, 1.7)) - to_ag * 0.4), (cx, cy, cz + 2.0), 26),
-        (T_THRUST, tuple(Vector((mid.x, mid.y, head.z + 0.45)) + perp * 2.6),
-         tuple(head + Vector((0, 0, 0.3)) - to_ag * 0.5), 34),
-        (T_FREEZE, tuple(Vector((mid.x, mid.y, head.z + 0.3)) + perp * 1.9 + to_ag * 0.35),
-         tuple(head + Vector((0, 0, 0.26)) - to_ag * 0.3), 40),
-        (F1, tuple(Vector((mid.x, mid.y, head.z + 0.3)) + perp * 1.9 + to_ag * 0.35),
-         tuple(head + Vector((0, 0, 0.26)) - to_ag * 0.3), 40),
+        # стоп-кадр — оба профиля: Багровый (его представляют) и Агент. Раньше
+        # камера стояла в 1,9 м у лица Агента, Багровый был за краем кадра
+        (T_THRUST, tuple(both + perp * 3.0 + Vector((0, 0, 0.60))),
+         tuple(both + Vector((0, 0, 0.48))), 30),
+        (T_FREEZE, tuple(both + perp * 2.75 + Vector((0, 0, 0.55))),
+         tuple(both + Vector((0, 0, 0.48))), 30),
+        (F1, tuple(both + perp * 2.75 + Vector((0, 0, 0.55))),
+         tuple(both + Vector((0, 0, 0.48))), 30),
     ], ease="EASE_IN_OUT", shake=0.01, seed=70)
+    # огонь у Багрового за спиной — из камеры он чёрный силуэт. Мягкий
+    # красноватый свет со стороны камеры, чтобы было видно, кто это. Светит
+    # только на него и копьё. Пепел прозрачный, на него ограничение света не
+    # действует, поэтому лампа стоит в глубине кадра, между ними: пепел у
+    # объектива остаётся перед ней, повёрнут к ней изнанкой и не светится
+    ld = bpy.data.lights.new("CrimsonFill", "AREA")
+    ld.energy, ld.color, ld.size = 26.0, (1.0, 0.50, 0.44), 1.0
+    lo = bpy.data.objects.new("CrimsonFill", ld)
+    bpy.context.scene.collection.objects.link(lo)
+    only = bpy.data.collections.new("CrimsonFillOnly")
+    for ob in bpy.data.objects:
+        if ob.type == "MESH" and (ob.parent == cr.rig or ob == lance):
+            only.objects.link(ob)
+    lo.light_linking.receiver_collection = only
+    lo.location = both + perp * 1.15 + to_ag * 0.75 + Vector((0, 0, 1.75))
+    lo.rotation_euler = (Vector((cx, cy, cz + 1.2)) - lo.location).to_track_quat("-Z", "Y").to_euler()
     S3.freeze_tint(T_FREEZE, V.COLOR["crimson"])
     _ = cast
     return dict(frames=(F0, F1))
