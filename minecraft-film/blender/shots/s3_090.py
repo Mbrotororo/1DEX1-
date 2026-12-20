@@ -9,6 +9,8 @@
 
 import math
 
+import bpy
+
 from mathutils import Vector
 
 from mcfilm import items, sfx, villains as V
@@ -106,6 +108,41 @@ def build():
         (F1, (hx + 2.0, hy + 1.3, hz + 1.45), (mid.x - 0.12, mid.y, hz + 1.32), 30),
     ], ease="EASE_IN_OUT", shake=0.008, seed=91)
     S3.cuts([(F0, cam1), (T_CUT, cam2)])
+
+    # Двойник стоит в темноте спиной к огню: от камеры у костра он был чёрным
+    # силуэтом с одним глазом. Лампа светила и на пепел (на прозрачные частицы
+    # ограничение света не действует), поэтому он сам чуть светится —
+    # тёплым, как отсвет костра (поверх скина у него чёрный слой: без
+    # добавки он так и остался бы чёрным). Копии материалов — только у него
+    for ob in [dbl.ch.mesh] + [o for o in bpy.data.objects
+                               if o.parent == dbl.rig and o.type == "MESH"]:
+        for i, m in enumerate(ob.data.materials):
+            if m is None or not m.use_nodes or "eye" in m.name or "glow" in m.name:
+                continue
+            bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is None or not bsdf.inputs["Base Color"].is_linked:
+                continue
+            g = m.copy()
+            g.name = m.name + "_lit"
+            nt = g.node_tree
+            bs = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+            mul = nt.nodes.new("ShaderNodeVectorMath")
+            mul.operation = "MULTIPLY_ADD"
+            nt.links.new(bs.inputs["Base Color"].links[0].from_socket, mul.inputs[0])
+            mul.inputs[1].default_value = (1.0, 0.62, 0.42)
+            mul.inputs[2].default_value = (0.05, 0.031, 0.021)   # чёрный слой скина
+            nt.links.new(mul.outputs[0], bs.inputs["Emission Color"])
+            # ярче на гранях, повёрнутых от камеры: объём, а не плоская заливка
+            # (экспозиция ночи высокая: 1,6 без этого давало бежевый картон)
+            lw = nt.nodes.new("ShaderNodeLayerWeight")
+            lw.inputs["Blend"].default_value = 0.5
+            k = nt.nodes.new("ShaderNodeMath")
+            k.operation = "MULTIPLY_ADD"
+            nt.links.new(lw.outputs["Facing"], k.inputs[0])
+            k.inputs[1].default_value = 0.30
+            k.inputs[2].default_value = 0.04
+            nt.links.new(k.outputs[0], bs.inputs["Emission Strength"])
+            ob.data.materials[i] = g
     S3.freeze_tint(T_SMILE_FREEZE, V.COLOR["smile"], dur=12)
     S3.freeze_tint(T_DBL_FREEZE, V.COLOR["double"])
     return dict(frames=(F0, F1))
