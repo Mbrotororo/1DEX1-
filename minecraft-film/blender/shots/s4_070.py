@@ -14,6 +14,7 @@ import os
 from mcfilm import anim, character, items, look, paths, props3d, sets, sfx, villains as V
 
 from shots import s4_common as S4
+from shots.s4_050 import CRENEL
 
 F0, F1 = 1, 192
 T_RING = 8
@@ -28,6 +29,27 @@ def build():
     Z = env["Z"]
     top = Z + S4.WALK
     body, _br = S4.bell(Z)
+    lay = items.build("wooden_sword", obj_name="Squire_sword_behind")
+    S4.lie(lay, (31.85, -34.85, top), yaw=135)          # как в s4_040…060
+
+    # --- Белый так и стоит у бойницы (s4_060): глаза на лесу, на рыцарей —
+    # короткий взгляд через плечо ---
+    fdx, fdy = S4.FOREST[0] - CRENEL[0], S4.FOREST[1] - CRENEL[1]
+    to_forest = anim.Anim.heading(fdx, fdy)
+    to_forest = 180.0 + (((to_forest - 180.0) + 180) % 360 - 180)
+    w = S4.white(Z)
+    w.place(F0, (CRENEL[0], CRENEL[1], top), turn=to_forest)
+    still = {"head": (10, -6, 0), "chest": (6, 0, 0)}
+    w.pose(F0, "idle", extra=still)
+    w.pose(T_CUT_B + 34, "idle", extra=still)
+    w.pose(T_CUT_B + 42, "idle", extra={"head": (2, 46, 0), "chest": (4, 8, 0)},
+           easing="EASE_OUT")
+    w.pose(T_CUT_B + 60, "idle", extra={"head": (2, 46, 0), "chest": (4, 8, 0)})
+    w.pose(T_CUT_B + 70, "idle", extra=still, easing="EASE_IN_OUT")
+    w.face(F0, brows="angry")
+    w.lids(F0, 0.42)
+    w.life(F0, F1, seed=470, amount=0.2, blinks=True, gaze=False)
+    w.finish()
 
     # --- 1DEX1 у колокола: бьёт ещё раз, оборачивается к замку ---
     d = S4.dex(Z, pie=False)
@@ -53,19 +75,21 @@ def build():
     S4.castle_lights(T_TORCH + 4, step=2, order_from=(S4.BELL[0], S4.BELL[1]))
 
     # --- рыцари бегут по стене на восток и на бегу надевают шлемы ---
+    # гуськом по середине дорожки (у зубцов руки уходили в кладку) и встают
+    # за Белым: x 32,2 / 30,9 / 29,6; меч на полу южнее (y < -34,74)
     armor = {"chest": "iron", "legs": "iron", "boots": "iron"}
     for i, sk in enumerate(KNIGHT_SKINS):
         ch = character.build(f"WallKnight_{i}", os.path.join(paths.DEFAULT_SKINS, "wide",
                                                              f"{sk}.png"), armor=armor)
         items.hold(ch, items.build("iron_sword", obj_name=f"WallKnight_{i}_w"), "R")
         a = anim.Anim(ch)
-        y = -34.45 if i % 2 == 0 else -34.95
+        y = -34.3
         x0 = 19.5 - i * 1.6
         a.place(F0, (x0, y, top), turn=90.0)
         a.pose(F0, "hold")
         t0 = T_CUT_B - 26 + i * 6
         a.place(t0 - 1, (x0, y, top), turn=90.0)
-        t = a.walk(t0, [(x0, y, top), (33.4 - i * 1.4, y, top)], speed=4.6, ease=0.2)
+        t = a.walk(t0, [(x0, y, top), (32.2 - i * 1.3, y, top)], speed=4.6, ease=0.2)
         # надевает: левая рука вскидывает шлем на голову на бегу
         T_ON = t0 + 30
         a.pose(T_ON - 8, "hold", extra={"arm_up.L": (-60, 0, 20), "arm_lo.L": (-80, 0, 0)},
@@ -103,6 +127,10 @@ def build():
     c.face(F1 - 10, brows="angry", mouth=0.3)
     c.life(F0, F1, seed=479, amount=0.3, blinks=False)
     c.finish()
+    # тёплый свет фонаря над окном раздачи: белый скин Шефа под ночным небом
+    # выходил голубым пятном
+    look.point("ChefLantern", (34.5, 8.5, Z + 2.6), color=(1.0, 0.68, 0.42), power=75.0,
+               radius=0.25)
 
     # --- камеры ---
     camA = S4.camera("CamA", 24)
@@ -112,8 +140,10 @@ def build():
     ], ease="EASE_IN_OUT", shake=0.015, seed=470)
     camB = S4.camera("CamB", 28)
     look.camera_move(camB, [
-        (T_CUT_B, (37.3, -34.75, top + 1.55), (26.0, -34.7, top + 1.2), 30),
-        (T_CUT_C, (37.55, -34.75, top + 1.6), (27.5, -34.7, top + 1.15), 30),
+        # с северного края дорожки: Белый слева у бойницы, рыцари бегут на нас
+        # правее него (по оси дорожки он закрывал их собой)
+        (T_CUT_B, (37.0, -33.3, top + 1.7), (27.0, -34.4, top + 1.1), 30),
+        (T_CUT_C, (37.25, -33.3, top + 1.75), (28.5, -34.4, top + 1.05), 30),
     ], ease="EASE_IN_OUT", shake=0.02, seed=471)
     camC = S4.camera("CamC", 30)
     look.camera_move(camC, [

@@ -10,7 +10,7 @@
 
 import math
 
-from mcfilm import anim, look, props3d, sfx
+from mcfilm import anim, items, look, props3d, sfx
 
 from shots import s4_common as S4
 from shots.s4_050 import CRENEL
@@ -27,6 +27,9 @@ def build():
     Z = env["Z"]
     top = Z + S4.WALK
     body, _br = S4.bell(Z)
+    # деревянный меч так и лежит, где его положили в s4_040
+    lay = items.build("wooden_sword", obj_name="Squire_sword_behind")
+    S4.lie(lay, (31.85, -34.85, top), yaw=135)
 
     fdx, fdy = S4.FOREST[0] - CRENEL[0], S4.FOREST[1] - CRENEL[1]
     to_forest = anim.Anim.heading(fdx, fdy)
