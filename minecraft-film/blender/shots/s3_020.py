@@ -34,28 +34,47 @@ def build():
     dx, dy = S3.SPOTS["agent"]
     ag = V.build("agent", loc=S3.at(dx, dy), turn=90, frame=F0)
     ag.pose(F0, "idle", extra={"head": (16, 0, 0)})
+    # Пень (верх Z+1) в 0,35 м перед ним: руки к карте и от неё идут
+    # согнутыми у груди (прямая рука снизу прошла бы через бок пня), над
+    # картой — наклон 30° и рука вперёд: кулак 0,6 м вперёд и 1,16–1,24 м над
+    # землёй, низ кулака над картой (подобрано перебором поз; правая рука —
+    # южнее пня, ей сгибаться не нужно)
+    def fold(chest=10):
+        p = {"chest": (chest, 0, 0), "head": (16, 0, 0),
+             "arm_up.L": (-20, 0, 0), "arm_lo.L": (-130, 0, 0)}
+        return p
     # раскатывает карту обеими руками
-    roll = {"chest": (16, 0, 0), "head": (22, 0, 0),
-            "arm_up.R": (-58, 0, 8), "arm_lo.R": (-20, 0, 0),
-            "arm_up.L": (-58, 0, -8), "arm_lo.L": (-20, 0, 0)}
-    ag.pose(T_UNROLL[0] - 8, roll)
-    ag.pose(T_UNROLL[1], dict(roll, **{"arm_up.R": (-56, 0, -14), "arm_up.L": (-56, 0, 14)}))
+    roll = {"chest": (30, 0, 0), "head": (20, 0, 0),
+            "arm_up.R": (-106, 0, 8), "arm_lo.R": (-6, 0, 0),
+            "arm_up.L": (-106, 0, -8), "arm_lo.L": (-6, 0, 0)}
+    ag.pose(T_UNROLL[0] - 14, fold(), easing="EASE_IN_OUT")     # правая — южнее пня
+    ag.pose(T_UNROLL[0] - 6, roll)
+    ag.pose(T_UNROLL[1], dict(roll, **{"arm_up.R": (-110, 0, -14), "arm_up.L": (-110, 0, 14)}))
     # арбалет вниз, в угол карты
     aim = {"chest": (10, 0, 0), "head": (24, 0, 0),
            "arm_up.R": (-52, 0, 4), "arm_lo.R": (-4, 0, 0),
-           "arm_up.L": (-40, 0, -22), "arm_lo.L": (-30, 0, 0)}
+           # левая так и держит карту (кулак над ней): опустить её к бедру —
+           # значит провести через бок пня
+           "arm_up.L": (-86, 0, -4), "arm_lo.L": (-6, 0, 0)}
     ag.pose(T_SHOT - 16, aim)
     ag.pose(T_SHOT, aim)
     ag.pose(T_SHOT + 3, dict(aim, **{"arm_up.R": (-60, 0, 4)}))       # отдача
     ag.pose(T_SHOT + 12, aim)
     # рисует углём (левой рукой ведёт по карте): стрелка, потом кружок
-    draw = {"chest": (22, 0, 0), "head": (28, 0, 0),
+    draw = {"chest": (30, 0, 0), "head": (24, 0, 0),
             "arm_up.R": (-14, 0, -6), "arm_lo.R": (-10, 0, 0)}
+    last = T_SHOT + 24
     for k, fr in enumerate(range(T_SHOT + 24, T_CIRCLE + 2, 8)):
         sway = 8 if k % 2 else -8
-        reach = -62 - (k % 3) * 4
-        ag.pose(fr, dict(draw, **{"arm_up.L": (reach, 0, -6 + sway), "arm_lo.L": (-18, 0, 0)}),
+        reach = -110 - (k % 3) * 4                   # кулак по карте: 1,2–1,28 м
+        ag.pose(fr, dict(draw, **{"arm_up.L": (reach, 0, -6 + sway), "arm_lo.L": (-6, 0, 0)}),
                 easing="EASE_IN_OUT")
+        last = fr
+    # рука от карты — локтем назад, согнутой (не вниз через бок пня)
+    ag.pose(last + 5, dict(draw, **{"chest": (18, 0, 0), "arm_up.L": (-128, 0, 0),
+                                    "arm_lo.L": (-60, 0, 0)}), easing="EASE_OUT")      # вверх
+    ag.pose(last + 11, dict(draw, **{"chest": (10, 0, 0), "arm_up.L": (20, 0, 0),
+                                     "arm_lo.L": (-120, 0, 0)}), easing="EASE_IN_OUT")
     # выпрямился, смотрит на план — и застыл
     ag.pose(T_FREEZE - 12, "idle", extra={"head": (14, -10, 0), "chest": (2, 0, 0),
                                            "arm_up.R": (-14, 0, 0), "arm_lo.R": (-30, 0, 0)})

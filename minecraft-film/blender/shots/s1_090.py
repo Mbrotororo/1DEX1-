@@ -158,7 +158,7 @@ def build():
     # толчок
     g.pose(hit1 + 5, sets.GREY_DUEL)
     g.pose(hit1 + 9, dict(sets.GREY_DUEL, chest=(0, 22, 0)))
-    gpush = (-1.0, -18.15, Z)
+    gpush = (-1.07, -18.22, Z)        # щит в него, а не рука сквозь его предплечье
     g.place(hit1 + 9, gside)
     g.place(hit1 + 13, gpush)
     g.pose(hit1 + 13, sets.GREY_BASH, easing="EASE_OUT")

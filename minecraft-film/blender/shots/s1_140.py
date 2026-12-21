@@ -149,7 +149,11 @@ def build():
     b.pose(f + 6, "idle", extra={"head": (14, 0, 0)})
     # стучит пальцем по лезвию, короткий кивок
     T_TAP_AXE = f + 10
-    b.pose(T_TAP_AXE - 4, POKE)
+    # рука поднимается согнутой у своей груди и только потом вытягивается к
+    # лезвию — не снизу сквозь левую руку 1DEX1, держащую топор
+    b.pose(T_TAP_AXE - 6, {"arm_up.R": (-48, 0, -2), "arm_lo.R": (-84, 0, 0),
+                           "head": (14, 0, 0)}, easing="EASE_OUT")
+    b.pose(T_TAP_AXE - 3, POKE)
     b.pose(T_TAP_AXE, dict(POKE, **{"arm_up.R": (-68, 0, 6)}), easing="EASE_IN")
     b.pose(T_TAP_AXE + 3, POKE)
     b.pose(T_TAP_AXE + 6, dict(POKE, **{"arm_up.R": (-68, 0, 6)}), easing="EASE_IN")
@@ -201,7 +205,7 @@ def build():
     b.face(T_CHEST + 10, brows=0, mouth=0.16)
     # уходит во двор, на северо-запад
     # сперва шаг назад-влево, прочь от 1DEX1 (не сквозь топор в его руке)
-    b.walk(T_CHEST + 18, [BELIY2 + (Z,), (12.3, -26.2, Z), (10.0, -22.0, Z)], speed=1.5)
+    b.walk(T_CHEST + 18, [BELIY2 + (Z,), (12.2, -26.65, Z), (10.0, -22.0, Z)], speed=1.5)
     b.life(1, F1, seed=141, amount=0.4)
 
     # --- 1DEX1 ---
@@ -278,8 +282,9 @@ def build():
     a.face(T_CHEST, brows=0, mouth=0.05)
     # Белый ушёл: на топор, потом на свою грудь
     # Белый прошёл мимо — 1DEX1 разворачивается к свету (к камере E): лицо видно
-    a.place(T_CHEST + 16, (*DEX, Z), turn=to_beliy1)
-    a.place(T_CHEST + 32, (*DEX, Z), turn=24)
+    # разворот — когда Белый уже отошёл: рука с топором не цепляет его
+    a.place(T_CHEST + 24, (*DEX, Z), turn=to_beliy1)
+    a.place(T_CHEST + 36, (*DEX, Z), turn=24)
     a.pose(T_CHEST + 22, "hold", extra={"head": (10, -12, 0)})
     a.pose(T_CHEST + 30, PRESENT, extra={"head": (14, -4, 0)})
     a.pose(F1 - 12, PRESENT, extra={"head": (18, 4, 0)})     # на свою грудь

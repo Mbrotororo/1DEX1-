@@ -19,11 +19,14 @@ from shots import s4_common as S4
 F0, F1 = 1, 240
 T_STOP = 30
 T_UP = 60
-T_WALK = 92
-T_CUT_B = 120
-T_CUT_C = 150
+T_WALK = 88
+T_CUT_B = 136            # к этому кадру он уже в бойнице: камера B — над его плечом
+T_CUT_C = 160
 T_CUT_D = 204
-CRENEL = (33.5, -35.25)                  # бойница x 33..34 (зубцы на чётных x)
+# бойница x 33..34 (зубцы на чётных x, парапет y -36..-35). Белый стоит
+# в 0,4 м перед ней, на дорожке: ближе руки (хват за плечо, жест на колокол
+# в s4_060) уходили в соседние зубцы
+CRENEL = (33.5, -34.6)
 
 
 def build():
@@ -32,7 +35,7 @@ def build():
     top = Z + S4.WALK
     pie_png = os.path.join(paths.FILM, "props", "pumpkin_pie_bitten2.png")
     lay = items.build("wooden_sword", obj_name="Squire_sword_behind")
-    S4.lie(lay, (31.85, -34.85, top), yaw=20)
+    S4.lie(lay, (31.85, -34.85, top), yaw=135)       # лезвие на запад, мимо его пути
 
     # --- Белый ---
     w = S4.white(Z)
@@ -46,8 +49,17 @@ def build():
            easing="EASE_IN_OUT")                                # ухо к лесу (через плечо)
     # встаёт: присед на дорожке → во весь рост
     w.place(T_UP, (S4.WHITE_X, S4.SIT_Y, S4.sit_z(Z)), turn=180.0)
+    # встаёт как человек: упёрся руками, приподнял таз — ступни поднялись выше
+    # края, перед ним — и только потом подтянул ноги на дорожку (из сидя сразу
+    # в присед голени шли сквозь край дорожки до 12 см)
+    w.place(T_UP + 5, (S4.WHITE_X, S4.SIT_Y, S4.sit_z(Z) + 0.32), turn=180.0)
+    w.pose(T_UP + 5, S4.SIT, extra={"head": (-12, 24, 0), "chest": (14, 0, 0),
+                                    "arm_up.R": (-4, 0, -12), "arm_lo.R": (0, 0, 0),
+                                    "arm_up.L": (-4, 0, 12), "arm_lo.L": (0, 0, 0)},
+           easing="EASE_OUT")
     w.pose(T_UP + 10, "crouch", extra={"head": (-20, 20, 0)}, easing="EASE_IN_OUT")
-    w.place(T_UP + 10, (S4.WHITE_X, -33.65, top))
+    # присед у самого края: голени уходят из-за края вверх, а не сквозь кладку
+    w.place(T_UP + 10, (S4.WHITE_X, -33.30, top))
     w.pose(T_UP + 26, "idle", extra={"head": (-4, 34, 0)}, easing="EASE_OUT")
     sfx.at(T_UP + 8, "step/stone2", obj=w.rig, vol=0.5)
     # к бойнице, лицом к лесу
@@ -55,8 +67,11 @@ def build():
     to_forest = anim.Anim.heading(fdx, fdy)
     to_forest = 180.0 + (((to_forest - 180.0) + 180) % 360 - 180)
     w.place(T_WALK - 2, turn=180.0)
-    t = w.walk(T_WALK, [(S4.WHITE_X, -33.65, top), (CRENEL[0] - 0.3, -34.5, top),
-                        (CRENEL[0], CRENEL[1], top)], speed=1.0, ease=0.4)
+    # в обход своего лука (лежит справа от него), к бойнице — прямо, не наискось
+    # мимо зубца (шёл по луку, рукой задевал зубец)
+    t = w.walk(T_WALK, [(S4.WHITE_X, -33.30, top), (32.2, -34.35, top), (CRENEL[0] - 0.15, -34.45, top),
+                        (CRENEL[0], CRENEL[1], top)], speed=2.0, ease=0.4)
+    print("s4_050: at crenel", t)
     w.place(t, turn=w._turn)
     w.place(t + 14, turn=to_forest)
     w.pose(t + 14, "idle", extra={"head": (6, 0, 0)}, easing="EASE_IN_OUT")
@@ -96,11 +111,16 @@ def build():
     ], ease="EASE_IN_OUT", shake=0.008, seed=450)
     fwd = (math.sin(math.radians(to_forest)), -math.cos(math.radians(to_forest)))
     camB = S4.camera("CamB", 30)
-    # над правым плечом, выше зубцов: зубец не лезет в кадр, лес — внизу за ним
-    b0 = (CRENEL[0] - fwd[0] * 1.3 - 0.25, CRENEL[1] - fwd[1] * 1.3, top + 2.4)
+    # над правым плечом, выше зубцов: зубец не лезет в кадр, лес — внизу за ним.
+    # Камера над соседним зубцом, справа-сзади: прямо над ним затылок закрывал
+    # бойницу, а лес отсюда круто внизу — виден только поверх зубца
+    rgt = (fwd[1], -fwd[0])
+    b0 = (CRENEL[0] - fwd[0] * 1.0 + rgt[0] * 0.6, CRENEL[1] - fwd[1] * 1.0 + rgt[1] * 0.6,
+          top + 2.0)
     look.camera_move(camB, [
-        (T_CUT_B, b0, (S4.FOREST[0], S4.FOREST[1], Z - 18.0), 30),
-        (T_CUT_C, (b0[0] + 0.05, b0[1] + 0.15, b0[2] + 0.05), (S4.FOREST[0], S4.FOREST[1], Z - 20.0), 34),
+        # почти горизонтально: луна вверху, лес внизу кадра, голова Белого слева
+        (T_CUT_B, b0, (S4.FOREST[0], S4.FOREST[1], Z + 8.0), 24),
+        (T_CUT_C, (b0[0] + 0.05, b0[1] + 0.15, b0[2] + 0.05), (S4.FOREST[0], S4.FOREST[1], Z + 6.0), 26),
     ], ease="EASE_IN_OUT", shake=0.006, seed=451)
     camC = S4.camera("CamC", 120)
     fz = pts[0][2]

@@ -53,8 +53,10 @@ def build():
     hb.pose(T_NOD + 14, "idle", extra={"head": (-6, 0, 0)}, easing="EASE_IN_OUT")
     for a in team.values():
         a.finish()
-    S5.horde("ZC", 10, (0.5, -56.5), F0, lambda s, r: [(s[0], s[1] + 0.6)],
-             spread=(7.0, 1.6), speed=(0.15, 0.3), seed=532, w=w, Z=Z)
+    zc = S5.horde("ZC", 10, (0.5, -56.5), F0, lambda s, r: [(s[0], s[1] + 0.6)],
+                  spread=(7.0, 1.6), speed=(0.15, 0.3), seed=532, w=w, Z=Z, fit=True)
+    for z in zc:
+        z.finish()                       # стопы на полу, а не в нём на каждом шаге
 
     # ================= Крипер =================
     cx, cy = LINE["creeper"]
@@ -66,7 +68,9 @@ def build():
     c.face(T_NOD + 8, brows="angry")
     run = dict(speed=4.6, ease=0.12)
     # 1) рывок на мост
-    f = c.walk(T_GO, S5.ground_path([(cx, cy), (-0.6, -50.6), (-0.5, -49.2)], w, Z), **run)
+    # между Агентом и Херобрином, на две ступеньки — заскакивая (climb)
+    f = c.walk(T_GO, S5.ground_path([(cx, cy), (-0.45, -50.6), (-0.7, -49.7), (-0.6, -49.2)],
+                                    w, Z, climb=True), **run)
     arrow("A1", (-0.45, -48.3, Z), f + 1, 0)
     # 2) отскок вправо, не поворачиваясь
     f = S5.side_hop(c, f + 1, (1.3, -48.7, Z), height=0.5,

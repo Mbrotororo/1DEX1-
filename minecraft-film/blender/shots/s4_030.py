@@ -43,13 +43,15 @@ def build():
     # --- 1DEX1 ---
     d = S4.dex(Z, pie=False)
     lying = items.build("wooden_sword", obj_name="Squire_sword_lying")
-    S4.lie(lying, (*S4.SWORD_AT, top), yaw=-70)
+    S4.lie(lying, (*S4.SWORD_AT, top), yaw=S4.SWORD_YAW)
     held = items.build("wooden_sword", obj_name="Squire_sword")
     items.hold(d.ch, held, "L", tilt=20)
     S4.seat(d, F0, S4.DEX_X, Z, extra={"head": (10, 6, 0)})
     d.pose(T_REACH - 8, S4.SIT, extra={"head": (24, -30, 0)}, easing="EASE_IN_OUT")
-    reach = {"chest": (12, 0, 16), "head": (30, -26, 0),
-             "arm_up.L": (-18, 0, 44), "arm_lo.L": (-10, 0, 0)}
+    # меч лежит позади-слева на дорожке: наклон вбок, рука назад — кулак на
+    # рукояти (перебором; прежний кулак висел в полуметре над ней)
+    reach = {"chest": (0, 0, -15), "head": (30, -26, 0),
+             "arm_up.L": (35, 0, 35), "arm_lo.L": (0, 0, 0)}
     d.pose(T_GRAB, S4.SIT, extra=reach, easing="EASE_IN_OUT")
     # поднял и осмотрел
     look_at = {"head": (16, -10, 0), "arm_up.L": (-58, 0, -6), "arm_lo.L": (-70, 0, 0)}
@@ -63,12 +65,21 @@ def build():
     d.pose(T_TAP1 + 5, S4.SIT, extra=dict(tap_r, **{"arm_lo.L": (-72, 0, 0)}))
     d.face(T_TAP1, brows="down", mouth=0.0)
     d.lids(T_TAP1 + 2, 0.5)                          # торжественно прикрыл глаза
-    tap_l = {"arm_up.L": (-158, 0, 12), "arm_lo.L": (-74, 0, 0), "head": (-6, -16, 6),
+    # левое плечо — той же левой рукой: рука вперёд-вверх, меч перехвачен
+    # кромкой назад, ложится на верх руки у плеча (поза и хват — перебором;
+    # рука над головой вела меч сквозь голову, до 20 см)
+    tap_l = {"arm_up.L": (-105, 0, -20), "arm_lo.L": (0, 0, 0), "head": (-6, 0, 14),
              "chest": (-4, 0, 0)}
-    d.pose(T_TAP2 - 8, S4.SIT, extra={"arm_up.L": (-170, 0, 0), "arm_lo.L": (-30, 0, 0),
-                                       "head": (-10, 0, 0)}, easing="EASE_IN_OUT")
+    # с правого плеча — сначала вперёд, от лица, потом вверх
+    d.pose(T_TAP1 + 13, S4.SIT, extra={"arm_up.L": (-80, 0, -10), "arm_lo.L": (-40, 0, 0),
+                                        "head": (-6, 10, 0)}, easing="EASE_IN_OUT")
+    d.pose(T_TAP2 - 8, S4.SIT, extra={"arm_up.L": (-108, 0, -8), "arm_lo.L": (-12, 0, 0),
+                                       "head": (-8, 0, 18)}, easing="EASE_IN_OUT")
     d.pose(T_TAP2, S4.SIT, extra=tap_l, easing="EASE_IN")
-    d.pose(T_TAP2 + 5, S4.SIT, extra=dict(tap_l, **{"arm_lo.L": (-82, 0, 0)}))
+    d.pose(T_TAP2 + 5, S4.SIT, extra=dict(tap_l, **{"arm_up.L": (-102, 0, -20)}))
+    items.regrip(held, T_TAP2 - 8, 0)
+    items.regrip(held, T_TAP2 - 2, -30)
+    items.regrip(held, T_TAP2 + 7, -30)
     for fr in (T_TAP1, T_TAP2):
         sfx.at(fr, "dig/wood1", obj=d.rig, vol=0.35, pitch=1.4)
     d.lids(T_TAP2 + 10, 0.0)
@@ -76,6 +87,7 @@ def build():
     bow = {"chest": (34, 0, 0), "head": (16, 0, 0), "arm_up.R": (-46, 0, 34),
            "arm_lo.R": (-96, 0, 0), "arm_up.L": (-30, 0, 46), "arm_lo.L": (-14, 0, 0)}
     d.pose(T_BOW, S4.SIT, extra=bow, easing="EASE_IN_OUT")
+    items.regrip(held, T_BOW - 6, 0)
     d.pose(T_BOW + 12, S4.SIT, extra=dict(bow, chest=(38, 0, 0)))
     d.face(T_BOW, brows="up", mouth=0.3)
     sfx.at(T_BOW, "synth/whoosh", obj=d.rig, vol=0.1, pitch=0.8)
@@ -89,11 +101,13 @@ def build():
     d.pose(T_SELF, S4.SIT, extra=me, easing="EASE_OUT")
     d.pose(T_SELF + 10, S4.SIT, extra=dict(me, **{"arm_lo.R": (-118, 0, 0)}))
     # мечом — на знамя (донжон: впереди-слева и вверх)
+    # рука и меч — одной линией на знамя и чуть выше: «туда, наверх»
+    # (перебором: прежняя поза вела меч сквозь голову до 20 см)
     to_banner = {"head": (-18, -26, 0), "chest": (-4, -10, 0),
-                 "arm_up.L": (-128, 0, 26), "arm_lo.L": (-6, 0, 0),
+                 "arm_up.L": (-120, 0, -40), "arm_lo.L": (-30, 0, 0),
                  "arm_up.R": (-6, 0, -4), "arm_lo.R": (-20, 0, 0)}
     d.pose(T_BANNER, S4.SIT, extra=to_banner, easing="EASE_OUT")
-    d.pose(T_BANNER + 18, S4.SIT, extra=dict(to_banner, **{"arm_up.L": (-131, 0, 26)}))
+    d.pose(T_BANNER + 18, S4.SIT, extra=dict(to_banner, **{"arm_up.L": (-123, 0, -40)}))
     d.face(T_BANNER, brows="up", mouth=0.2)
     # снова на Белого: брови домиком, плечи вверх
     ask = {"head": (2, 38, 4), "arm_up.L": (-24, 0, 16), "arm_lo.L": (-46, 0, 0),

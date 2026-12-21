@@ -41,6 +41,14 @@ SPOTS = {
     "grey":      (4.5, 0.2),         # у карты, с северной стороны пня
 }
 STUMP = (4.2, -1.3)                  # пень-стол с картой (dx, dy) — середина
+# ещё места, где стоят (не из SPOTS): Грей у карты с севера (s3_110),
+# куда отходит Агент, когда Херобрин идёт к карте (s3_110)
+# (пень — блок dx 3,5..4,5, dy -1,5..-0,5: STUMP лежит в нём не по центру)
+EXTRA_FLAT = [(4.05, 0.05), (2.75, -0.3)]
+# полосы от деревьев Тени и Призрака до камер (s3_060), (dx, dy) — без травы:
+# она закрывала обоих в стоп-кадре
+CLEAR_STRIPS = [((-13.5, -8.5), (-11.1, -6.9)), ((-11.1, -6.9), (-9.1, -5.0)),
+                ((3.5, 10.5), (2.9, 8.0)), ((2.9, 8.0), (3.6, 4.9))]
 SWORD = (-1.15, -2.2)                # меч Херобрина воткнут в землю у бревна
 BENCH_Y = -2.95                      # бревно: южный край блока (dy), 3 блока по X
 
@@ -97,6 +105,13 @@ def dark_oak(w, x, y, z, rng, height=None):
     w.set((x + sx, y + sy, top - 2), "dark_oak_log", "x" if sx in (-1, 2) else "y")
 
 
+def _seg_dist(x, y, a, b):
+    """Расстояние от точки до отрезка a—b."""
+    ux, uy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy)))
+    return math.hypot(x - a[0] - ux * t, y - a[1] - uy * t)
+
+
 def _camp_extra(w):
     rng = random.Random(33)
     cx, cy = int(math.floor(C[0])), int(math.floor(C[1]))
@@ -146,15 +161,24 @@ def _camp_extra(w):
         dark_oak(w, x, y, z, rng)
         placed.append((x, y))
         TREES.append((x + 1.0, y + 1.0, float(z)))   # середина ствола 2×2, низ
-    # 4) грибы, папоротники, сухие кусты
+    # 4) грибы, папоротники, сухие кусты — но не там, где стоят злодеи: лист
+    # проходил сквозь голову Заражённого и закрывал камеру (s3_050)
+    stands = [(FIRE[0] + a, FIRE[1] + b) for k, (a, b) in SPOTS.items() if k != "smile"]
+    stands += [(FIRE[0] + a, FIRE[1] + b) for a, b in EXTRA_FLAT]
+    kept_free = set()
     for _ in range(170):
         a = rng.uniform(0, 2 * math.pi)
         r = rng.uniform(3.6, 24.0)
         x, y = int(round(cx + r * math.cos(a))), int(round(cy + r * math.sin(a)))
         z = h(x, y) + 1
-        if w.get((x, y, z)) is not None:
+        if w.get((x, y, z)) is not None or (x, y) in kept_free:
             continue
         k = rng.random()
+        near = min(math.hypot(x + 0.5 - a, y + 0.5 - b) for a, b in stands)
+        strip = min(_seg_dist(x + 0.5 - FIRE[0], y + 0.5 - FIRE[1], *q) for q in CLEAR_STRIPS)
+        if near < (1.6 if 0.62 <= k < 0.74 else 0.95) or strip < 1.4:   # высокий — дальше
+            kept_free.add((x, y))               # rng идёт как раньше: остальной лес тот же
+            continue
         if k < 0.25:
             w.set((x, y, z), "brown_mushroom")
         elif k < 0.37:
@@ -215,10 +239,89 @@ def map_prop(name="Map", image="map_castle.png"):
     return ob
 
 
+SPOT_FLAT_R = 0.75                   # вокруг места злодея рельеф ровный (м)
+
+
+def _spot_levels():
+    """Места злодеев: (x, y, уровень клетки) — по рельефу без правок."""
+    keep = world.HMOD
+    world.HMOD = None
+    try:
+        out = []
+        for k, (sdx, sdy) in list(SPOTS.items()) + [(None, e) for e in EXTRA_FLAT]:
+            if k == "smile":
+                continue
+            px, py = FIRE[0] + sdx, FIRE[1] + sdy
+            out.append((px, py, float(world.ground(math.floor(px), math.floor(py)))))
+        return out
+    finally:
+        world.HMOD = keep
+
+
+def climb_path(pts, step=0.2):
+    """Путь по земле лагеря: [(dx, dy)] от костра → [(x, y, z)] через step м.
+    На ступеньку в блок вверх заскакивает, как в игре: подъём начат за 1,1 м
+    до края и кончен за 0,45 м (иначе передняя нога въезжает в край); вниз —
+    сходит, когда задняя нога уже над нижним блоком: спуск начат через 0,5 м
+    за краем и кончен через 0,85 м (иначе задняя нога на метр в верхнем
+    блоке). Вперёд и назад смотрит по самому пути (не за его концы)."""
+    pp = [(FIRE[0] + a, FIRE[1] + b) for a, b in pts]
+    seg, L = [], 0.0
+    for (x0, y0), (x1, y1) in zip(pp, pp[1:]):
+        ln = math.hypot(x1 - x0, y1 - y0)
+        seg.append((L, ln, x0, y0, x1, y1))
+        L += ln
+
+    def pos(s):
+        s = min(max(s, 0.0), L)
+        for s0, ln, x0, y0, x1, y1 in seg:
+            if s <= s0 + ln:
+                t = (s - s0) / ln if ln > 1e-9 else 0.0
+                return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        return pp[-1]
+
+    def g(s):
+        return ground_z(*pos(s))
+
+    out = []
+    for s0, ln, x0, y0, x1, y1 in seg:
+        n = max(1, round(ln / step))
+        for k in range(n):
+            s = s0 + ln * k / n
+            x, y = pos(s)
+            z = g(s)
+            for j in range(1, 12):
+                a = j * 0.1
+                if s + a <= L + 1e-6:
+                    z = max(z, g(s + a) - max(0.0, a - 0.45) / 0.65)
+                if s - a >= -1e-6:
+                    z = max(z, g(s - a) - max(0.0, a - 0.5) / 0.35)
+            out.append((x, y, z))
+    x, y = pp[-1]
+    out.append((x, y, ground_z(x, y)))
+    return out
+
+
+def flat_spots_hmod(X, Y, H):
+    """world.HMOD: клетки в SPOT_FLAT_R от места злодея не выше клетки, где
+    он стоит. Иначе он у края ступеньки в 1 блок — ноги, таз и рука в ней
+    (s3_080: Агент и Крипер до 60 см)."""
+    for px, py, lvl in _SPOTS_LVL:
+        dx = np.maximum(np.maximum(X - px, px - (X + 1.0)), 0.0)
+        dy = np.maximum(np.maximum(Y - py, py - (Y + 1.0)), 0.0)
+        H = np.where(np.hypot(dx, dy) < SPOT_FLAT_R, np.minimum(H, lvl + 0.5), H)
+    return H
+
+
+_SPOTS_LVL = []
+
+
 def camp(frames, *, moon=True, fire=True, fog=0.0035, fire_power=260.0):
     """Мир, лагерь, свет. Возвращает dict(info, fire, moon, sun)."""
     global GZ
     TREES.clear()
+    _SPOTS_LVL[:] = _spot_levels()
+    world.HMOD = flat_spots_hmod
     info = world.build(seed=7, frames=frames, castle_on=True, extra=_camp_extra,
                        fog_density=fog, clouds=False)
     GZ = ground_z(*FIRE)
@@ -305,10 +408,11 @@ def hold_still(a, f, dur):
 def tree_top(t):
     """Верх кроны дерева t (x, y, z низа) — по блокам мира."""
     from mcfilm import blocks as B
-    w = B.BUILT[-1][0] if B.BUILT else None
     x, y, z = t
     top = z
-    if w is not None:
+    # во всех мирах: после лагеря строятся и другие (замок…), и последний
+    # из них — не лагерь (Маска в s3_080 сидела в стволе у его низа)
+    for w, _ob in B.BUILT:
         for (bx, by, bz), (bn, _m) in w.blocks.items():
             if abs(bx + 0.5 - x) < 1.6 and abs(by + 0.5 - y) < 1.6 and bn == "dark_oak_leaves":
                 top = max(top, bz + 1)
