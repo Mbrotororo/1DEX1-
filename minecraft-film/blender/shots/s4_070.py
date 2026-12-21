@@ -31,7 +31,7 @@ def build():
 
     # --- 1DEX1 у колокола: бьёт ещё раз, оборачивается к замку ---
     d = S4.dex(Z, pie=False)
-    at = (S4.BELL[0] - 0.62, -34.55, top)
+    at = (S4.BELL[0] - 0.62, S4.BELL[1], top)
     d.place(F0, at, turn=90.0)
     d.pose(F0, "idle", extra={"head": (-20, 0, 0), "arm_up.R": (-60, 0, -20)})
     hit = {"arm_up.R": (-150, 0, -10), "arm_lo.R": (-12, 0, 0), "head": (-22, 0, 0),
