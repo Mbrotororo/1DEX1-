@@ -189,7 +189,7 @@ def hall(B):
           (s.block("polished_blackstone", refl=1.1), 1.5)]
     lava = s.block("lava", light=(1.0, .36, .07), e=2.7, anim=True)
     mag = s.block("magma", light=(.45, .11, .02), e=.9)
-    pi, bi, ic = s.block("packed_ice#5c7090", refl=1.6), s.block("blue_ice#5c7090", refl=1.6), s.block("packed_ice#46586f", refl=1.6)
+    pi, bi, ic = s.block("packed_ice#a08d7c", refl=1.6), s.block("blue_ice#a08d7c", refl=1.6), s.block("packed_ice#7c6e64", refl=1.6)
     W = (-14, 14, -13, 10)
     ins = (X > W[0]) & (X < W[1]) & (Y > W[2]) & (Y < W[3])
     s.mix(Z < 0, *fl, seed=1, sc=2.2, grain=.65)
@@ -348,8 +348,7 @@ def ruins(B, crater=False):
         x0, y0, R = CRATER
         r = np.hypot(X - x0, Y - y0) + .7 * (s.noise(1.3, 95) - .5) * 2
         s.g[(r < R) & (Z < 0) & (Z > -1)] = 0
-        s.g[(r < R - .9) & (Z < 0) & (Z > -2)] = 0
-        for ring_, m, up in ((R + .15, 16, .05), (R + .95, 15, .0), (R - .8, 9, -.62)):
+        for ring_, m, up in ((R + .15, 16, .05), (R + .95, 15, .0), (R - .55, 11, -.72)):
             for i in range(m):                                       # вздыбленные плиты вокруг
                 a = 2 * np.pi * (i + rg.uniform(-.25, .25)) / m
                 t = rg.uniform(14, 34) if up > -.1 else rg.uniform(-10, 24)

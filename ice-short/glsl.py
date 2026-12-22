@@ -80,7 +80,8 @@ uniform vec4 LP[14]; uniform vec4 LC[14];
 """ + SKYF + """
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-vec3 wpos(vec2 uv,float d){ vec4 h=IVP*vec4(vec3(uv,d)*2.-1.,1); return h.xyz/h.w; }
+vec4 w00, wdx, wdy, wdz; void wini(){ w00=IVP*vec4(-1,-1,-1,1); wdx=IVP[0]*2.; wdy=IVP[1]*2.; wdz=IVP[2]*2.; }
+vec3 wpos(vec2 uv,float d){ vec4 h=w00+wdx*uv.x+wdy*uv.y+wdz*d; return h.xyz/h.w; }
 float sh(vec3 p,float rnd,float rad,int n){
   vec4 a=SV0*vec4(p,1); vec3 c=a.xyz*.5+.5; bool near=all(greaterThan(c.xy,vec2(.01)))&&all(lessThan(c.xy,vec2(.99)))&&c.z<1.;
   if(!near){ a=SV1*vec4(p,1); c=a.xyz*.5+.5; if(any(lessThan(c.xy,vec2(.002)))||any(greaterThan(c.xy,vec2(.998)))||c.z>1.) return 1.; }
@@ -90,7 +91,7 @@ float sh(vec3 p,float rnd,float rad,int n){
   return s/float(n); }
 float hg(float c,float g){ return (1.-g*g)/(4.*PI*pow(1.+g*g-2.*g*c,1.5)); }
 void main(){
-  float d=textureLod(D,u,0.).r; vec3 p=wpos(u,d), v=p-eye; float dist=length(v); vec3 V=v/dist;
+  wini(); float d=textureLod(D,u,0.).r; vec3 p=wpos(u,d), v=p-eye; float dist=length(v); vec3 V=v/dist;
   float r=fract(ign(gl_FragCoord.xy)+k*.61803399), r2=fract(ign(gl_FragCoord.yx+17.3)+k*.7548777);
   vec3 col; float mu=dot(V,L); bool sky=d>=1.;
   if(sky){ col=pano(V,0.); dist=900.;
@@ -99,11 +100,11 @@ void main(){
     vec4 a=textureLod(A,u,0.), b=textureLod(B,u,0.), g=textureLod(C,u,0.); int id=int(a.a*255.+.5); vec3 al=pow(a.rgb,vec3(2.2)); vec3 n=normalize(b.xyz); float nl=max(dot(n,L),0.);
     if(id==7) col=al*b.w;
     else{
-      float s=nl>0.?sh(p+n*.02+L*.012,r,.03,4):0.;
+      float s=nl>0.?sh(p+n*.02+L*.012,r,.03,3):0.;
       float ao=1.; if(dist<45.){ ao=0.; float R=clamp(.40/dist*res.y*.9,3.,110.);
-        for(int i=0;i<6;i++){ float an=2.*PI*(r+float(i)*.381966), rr=sqrt((float(i)+r2)/6.)*R; vec2 q=u+vec2(cos(an),sin(an))*rr/res; vec3 w=wpos(q,textureLod(D,q,0.).r)-p; float l=dot(w,w);
+        for(int i=0;i<4;i++){ float an=2.*PI*(r+float(i)*.381966), rr=sqrt((float(i)+r2)/4.)*R; vec2 q=u+vec2(cos(an),sin(an))*rr/res; vec3 w=wpos(q,textureLod(D,q,0.).r)-p; float l=dot(w,w);
           ao+=max(dot(w,n)-.012,0.)/(sqrt(l)+.02)*smoothstep(.34,.0,l); }
-        ao=clamp(1.-ao/6.*1.6,.10,1.); }
+        ao=clamp(1.-ao/4.*1.6,.10,1.); }
       ao*=g.a;
       vec3 amb=mix(gndC,skyC,n.z*.5+.5)*ao+g.rgb*g.rgb*blk*mix(.55,1.,ao);
       vec3 sp=vec3(0); float gl=id==6?.55:id==11?.4:id==3?.10:.10;
@@ -123,8 +124,8 @@ void main(){
     } }
   // --- объём: дымка с лучами и свечение вокруг огней
   float far=min(dist,70.), T=1.; vec3 add=vec3(0);
-  if(haze>0.){ float dt=far/float(steps), ph=hg(mu,.55)*.9+hg(mu,.1)*.5; for(int i=0;i<steps;i++){ float s=(float(i)+r)*dt; vec3 q=eye+V*s; float dn=haze*(.4+1.4*exp(-max(q.z,0.)/3.));
-      if(shafts>0.) dn*=.6+.8*textureLod(N3,q*.05+vec3(t*.01,0,-t*.006),0.).r; float vis=sh(q,r2,.02,1), ex=dn*dt, w=1.-exp(-ex); add+=T*w*(sunC*vis*ph*shafts+skyC*.12+gndC*.10); T*=exp(-ex); }
+  if(haze>0.){ float dt=far/float(steps), ph=hg(mu,.55)*.9+hg(mu,.1)*.5; float nz=shafts>0.?.6+.8*textureLod(N3,(eye+V*far*r2*r2)*.05+vec3(t*.01,0,-t*.006),0.).r:1.; for(int i=0;i<steps;i++){ float s=(float(i)+r)*dt; vec3 q=eye+V*s; float dn=haze*(.4+1.4*exp(-max(q.z,0.)/3.));
+      dn*=nz; float vis=sh(q,r2,.02,1), ex=dn*dt, w=1.-exp(-ex); add+=T*w*(sunC*vis*ph*shafts+skyC*.12+gndC*.10); T*=exp(-ex); }
     for(int i=0;i<nL;i++){ vec3 w=LP[i].xyz-eye; float b0=dot(w,V), h=sqrt(max(dot(w,w)-b0*b0,.03)); add+=LC[i].rgb*haze*.10*(atan((far-b0)/h)+atan(b0/h))/h; } }
   if(!sky){ float f=1.-exp(-pow(max(dist-12.,0.)*fogD,1.3)); vec3 h=mix(fogC,pano(normalize(vec3(V.xy,.06)),4.)*.8,fogP); col=mix(col,h,f); }
   o=vec4(col*T+add,min(dist,400.));
@@ -143,18 +144,18 @@ float n3(vec3 p){ return textureLod(N3,p,0.).r; }
 vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
 float crack(vec3 p){ vec3 i=floor(p), f=p-i; float a=9., b=9.; for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){ vec3 g=vec3(x,y,z), q=g+h33(i+g)-f; float d=dot(q,q); if(d<a){ b=a; a=d; } else if(d<b) b=d; } return sqrt(b)-sqrt(a); }
 void main(){ vec3 V=normalize(vw-eye); vec3 N=normalize(vn); if(dot(N,V)>0.) discard; float dist=distance(vw,eye);
-  vec3 q=vl*2.1+vm.x*7.; vec3 bm=vec3(n3(q*.35),n3(q*.35+.33),n3(q*.35+.66))-.5; vec3 Nb=normalize(N+bm*.55);
+  vec3 q=vl*2.1+vm.x*7.; vec3 bm=vec3(n3(q*.35),n3(q*.35+.33),n3(q*.35+.66))-.5; vec3 Nb=normalize(N+bm*.34);
   vec2 uv=gl_FragCoord.xy/res; vec3 nv=mat3(V4)*Nb; float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23))+k*3.7)*43758.5);
   vec2 off=-nv.xy*vm.w*(.8+.4*j)/(1.+dist*.12); vec4 bg=textureLod(CP,uv+off,0.); if(bg.a<dist-.3) bg=textureLod(CP,uv,0.);
-  float f=.04+.96*pow(1.-max(dot(Nb,-V),0.),5.); vec3 env=pano(vec3(reflect(V,Nb).xy,abs(reflect(V,Nb).z)),2.);
+  float f=.04+.96*pow(1.-max(dot(Nb,-V),0.),5.); vec3 env=min(pano(vec3(reflect(V,Nb).xy,abs(reflect(V,Nb).z)),3.),vec3(1.1));
   float vein=n3(vl*.55+vm.x)*.6+n3(vl*1.9+vm.x)*.4; vein=smoothstep(.42,.80,vein);
-  vec3 lit=skyC*.8+gndC*.4+sunC*(.10+.32*max(dot(Nb,L),0.)); vec3 sp=sunC*pow(max(dot(Nb,normalize(L-V)),0.),120.)*5.;
-  for(int i=0;i<nL;i++){ vec3 w=LP[i].xyz-vw; float l2=dot(w,w); if(l2>LP[i].w*LP[i].w) continue; float l=sqrt(l2), z=l/LP[i].w; z=1.-z*z*z*z; float a=z*z/(l2+.06); w/=l; lit+=LC[i].rgb*a*(.25+.4*max(dot(Nb,w),0.)); sp+=LC[i].rgb*a*pow(max(dot(Nb,normalize(w-V)),0.),90.)*3.; }
-  vec3 ice=vec3(.62,.82,.96); float e=min(vb.x,min(vb.y,vb.z)); float ed=1.-smoothstep(0.,.045,e);
+  vec3 lit=skyC*.8+gndC*.4+sunC*(.10+.32*max(dot(Nb,L),0.)); vec3 sp=sunC*pow(max(dot(Nb,normalize(L-V)),0.),160.)*1.4;
+  for(int i=0;i<nL;i++){ vec3 w=LP[i].xyz-vw; float l2=dot(w,w); if(l2>LP[i].w*LP[i].w) continue; float l=sqrt(l2), z=l/LP[i].w; z=1.-z*z*z*z; float a=z*z/(l2+.06); w/=l; lit+=LC[i].rgb*a*(.25+.4*max(dot(Nb,w),0.)); sp+=min(LC[i].rgb*a,vec3(2.))*pow(max(dot(Nb,normalize(w-V)),0.),120.)*1.3; }
+  vec3 ice=vec3(.62,.82,.96); float e=min(vb.x,min(vb.y,vb.z)); float ed=(1.-smoothstep(0.,.020+.004*dist,e))*(vm.y>0.?.45:1.);
   float ve=clamp(vm.z*(.35+1.1*vein)+ed*.35,0.,1.);
   vec3 c=bg.rgb*mix(vec3(1),ice,.55)*(1.-f)*(1.-ve)+ice*lit*ve*.85+env*f*1.3+sp+ice*lit*ed*.5;
-  if(vm.y>0.){ float cr=crack(vl*2.3+vm.x), cr2=crack(vl*5.1+3.); float g=n3(vl*.33+vm.x*.31+.2); float on=smoothstep(1.-vm.y*1.15,1.-vm.y*1.15+.10,g);
-    float w=.018+.030*vm.y; float s=(1.-smoothstep(w*.3,w,cr))*on+(1.-smoothstep(0.,w,cr2))*on*.22; c+=crC*s*(.5+1.5*vm.y*vm.y); c+=crC*exp(-cr*9.)*on*.10*vm.y; }
+  if(vm.y>0.){ float cr=crack(vl*1.7+vm.x), cr2=crack(vl*4.3+3.); float g=n3(vl*.33+vm.x*.31+.2); float on=smoothstep(1.-vm.y*1.15,1.-vm.y*1.15+.10,g);
+    float w=(.008+.012*vm.y)*clamp(dist*.28,.45,1.4); float s=(1.-smoothstep(w*.3,w,cr))*on+(1.-smoothstep(0.,w,cr2))*on*.22; c+=crC*s*(.5+1.5*vm.y*vm.y); c+=crC*exp(-cr*9.)*on*.10*vm.y; }
   o=vec4(c,dist); }"""
 
 # ---------------------------------------------------------------- дым
@@ -183,6 +184,8 @@ RIB_FS = HEAD + "in vec4 vc; in vec2 vu; out vec4 o; void main(){ float a=vc.a*p
 
 COPY = HEAD + "in vec2 u; out vec4 o; uniform sampler2D T; void main(){ o=textureLod(T,u,0.); }"
 
+ACC = HEAD + "in vec2 u; out vec4 o; uniform sampler2D T; uniform float w; void main(){ o=textureLod(T,u,0.)*w; }"
+
 # ---------------------------------------------------------------------- небо: северное сияние
 AURORA = HEAD + """
 in vec2 u; out vec4 o; uniform sampler3D N3; uniform float seed, pink; uniform vec2 uvo, uvs; const float PI=3.14159265;
@@ -191,10 +194,10 @@ float fb(vec3 p){ return n3(p)*.5+n3(p*2.03+.17)*.27+n3(p*4.1+.41)*.15+n3(p*8.3+
 float cur(vec2 p){ vec2 w=vec2(n3(vec3(p*.10,.2)),n3(vec3(p*.10+.4,.7)))-.5; p+=w*1.9; float a=n3(vec3(p*vec2(.16,.085),.31)); float r=1.-abs(a-.5)*2.; r=pow(max(r,0.),9.); float f=n3(vec3(p*vec2(1.3,.35),.6)); return r*(.55+.75*f)*smoothstep(.25,.6,n3(vec3(p*.05+.3,.9))); }
 void main(){ vec2 w=uvo+u*uvs; float az=(w.x-.5)*2.*PI, el=w.y*w.y*PI*.5; vec3 V=vec3(sin(az)*cos(el),cos(az)*cos(el),sin(el)); float z=max(V.z,0.);
   float side=.5+.5*sin(az+pink);                                                    // 1 — розовая сторона, 0 — бирюзовая
-  vec3 c=mix(vec3(.010,.020,.045),vec3(.006,.009,.026),smoothstep(0.,.7,z)); c+=mix(vec3(.012,.085,.095),vec3(.11,.028,.085),side)*exp(-z*4.2);
-  float nb=fb(V*.55+seed), nb2=fb(V*.9+seed+.5); c+=mix(vec3(.02,.12,.16),vec3(.22,.05,.17),clamp(side*1.3-.15+(nb2-.5),0.,1.))*pow(smoothstep(.38,.85,nb),1.6)*(.4+.9*exp(-z*1.6));
+  vec3 c=mix(vec3(.010,.020,.045),vec3(.006,.009,.026),smoothstep(0.,.7,z)); c+=mix(vec3(.012,.085,.095),vec3(.11,.028,.085),side)*exp(-z*4.2)*.62;
+  float nb=fb(V*.55+seed), nb2=fb(V*.9+seed+.5); c+=mix(vec3(.02,.12,.16),vec3(.22,.05,.17),clamp(side*1.3-.15+(nb2-.5),0.,1.))*pow(smoothstep(.38,.85,nb),1.8)*(.4+.9*exp(-z*1.6))*.55;
   vec3 s=vec3(0); float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
-  for(int i=0;i<70;i++){ float q=(float(i)+j)/70.; float h=1.+q*1.35; vec2 p=V.xy/(z+.16)*h*2.3+seed*9.; float d=cur(p); vec3 g=mix(vec3(.10,1.,.55),vec3(.10,.62,.95),smoothstep(0.,.45,q)); g=mix(g,vec3(.95,.22,.72),smoothstep(.12,.75,q+side*.55-.18)); s+=g*d*exp(-q*2.7)*smoothstep(0.,.05,q); }
+  for(int i=0;i<70;i++){ float q=(float(i)+j)/70.; float h=1.+q*1.35; vec2 p=V.xy/(z+.16)*h*2.3+seed*9.; float d=cur(p); vec3 g=mix(vec3(.05,1.,.45),vec3(.04,.50,.95),smoothstep(0.,.45,q)); g=mix(g,vec3(.95,.10,.62),smoothstep(.12,.75,q+side*.55-.18)); s+=g*d*exp(-q*2.7)*smoothstep(0.,.05,q); }
   c+=s/70.*7.5*smoothstep(.0,.16,z)*(1.-.45*smoothstep(.6,1.,z));
   float cl=smoothstep(.50,.78,fb(vec3(V.xy/(z+.10)*.055,seed+.3)))*smoothstep(0.,.10,z)*exp(-z*1.8); c=mix(c,c*.35+mix(vec3(.018,.030,.045),vec3(.045,.024,.045),side),cl*.75);
   o=vec4(c,1); }"""
@@ -208,7 +211,7 @@ void main(){ vec3 c=texture(T,u).rgb*4.; c+=(texture(T,u+vec2(px.x,0)).rgb+textu
 DOF = HEAD + """in vec2 u; out vec4 o; uniform sampler2D T; uniform vec2 res; uniform float focus, ap, mx;
 float coc(float d){ return clamp(ap*abs(1./focus-1./max(d,.05)),0.,mx); }
 void main(){ vec4 c=textureLod(T,u,0.); float c0=coc(c.a); vec3 s=c.rgb; float w=1.; float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283;
- for(int i=1;i<64;i++){ float r=sqrt(float(i)/64.)*mx, a=float(i)*2.399963+j; vec2 q=u+vec2(cos(a),sin(a))*r/res; vec4 t=textureLod(T,q,0.); float cc=coc(t.a); if(t.a>c.a+.1) cc=min(cc,c0*1.2+.5); float k=smoothstep(r-1.,r+1.,cc)/max(cc*cc,1.); s+=min(t.rgb,vec3(24))*k*max(c0*c0,1.); w+=k*max(c0*c0,1.); }
+ for(int i=1;i<64;i++){ float r=sqrt(float(i)/64.)*mx, a=float(i)*2.399963+j; vec2 q=u+vec2(cos(a),sin(a))*r/res; vec4 t=textureLod(T,q,0.); float cc=coc(t.a); if(t.a>c.a+.1) cc=min(cc,c0*1.2+.5); float k=smoothstep(r-1.,r+1.,cc)/max(cc*cc,1.); s+=min(t.rgb,vec3(24./max(1.,cc*.6)))*k*max(c0*c0,1.); w+=k*max(c0*c0,1.); }
  o=vec4(s/w,c.a); }"""
 # смаз склейки: рывок камеры (dir) и «въезд» (zoom)
 WHIP = HEAD + """in vec2 u; out vec4 o; uniform sampler2D T; uniform vec2 dir, zc; uniform float zoom;

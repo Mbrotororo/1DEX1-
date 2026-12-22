@@ -174,7 +174,7 @@ def motes(t, eye, fwd, n=120, col=(.6, .8, 1.), k=1.0, size=(.002, .006), box=7.
     c = np.asarray(eye) + np.asarray(fwd) * box * .5 - box / 2
     p = (p - c) % box + c
     a = r.uniform(.3, 1.6, n) * k
-    o = p[:, 2] > .03
+    o = (p[:, 2] > .03) & (np.linalg.norm(p - np.asarray(eye), axis=1) > 1.1)
     q = np.hstack([p, r.uniform(*size, (n, 1)), np.zeros((n, 4)), np.array(col) * a[:, None], np.zeros((n, 1))])
     return q[o]
 
@@ -268,7 +268,7 @@ def puffs(t, t0, p, *, n=40, r=.3, speed=1.6, up=.5, life=1.4, size=(.16, .7), c
 EDGE = dict(axe=(.55, 1.02, .10), sword=(.30, 1.36, .04), katana=(.35, 1.45, .03), scythe=(.55, .88, .45), lance=(.9, 1.55, .0))
 
 
-def trail(tr, kind, t, col, *, dur=.085, n=16, gain=1.0, vmin=5., vmax=15.):
+def trail(tr, kind, t, col, *, dur=.085, n=36, gain=1.0, vmin=5., vmax=15., path=1.5):
     """Светлый след за клинком — только на быстрых взмахах."""
     ts = t - np.linspace(0, dur, n)
     W = move.solve(tr.at(ts))["W"]
@@ -277,6 +277,7 @@ def trail(tr, kind, t, col, *, dur=.085, n=16, gain=1.0, vmin=5., vmax=15.):
     b = (W @ np.array([0, y1, z, 1.]))[:, :3]
     v = np.linalg.norm(np.diff(b, axis=0), axis=1) / (dur / (n - 1))
     al = np.clip((np.concatenate([v[:1], v]) - vmin) / (vmax - vmin), 0, 1) * (1 - np.arange(n) / (n - 1)) ** 1.4 * gain
+    al *= np.clip(1 - np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(b, axis=0), axis=1))]) / path, 0, 1) ** 1.2 * np.clip(28. / np.maximum(np.concatenate([v[:1], v]), 1.), 0, 1)     # не длиннее полутора метров
     if al.max() < .02:
         return np.zeros((0, 9))
     out = []
@@ -304,12 +305,16 @@ def ring(t, t0, p, *, r=7., life=.45, col=(1.5, 2.2, 3.2), n=72, w=.03, k=6., ti
     """Расходящееся светлое кольцо — ударная волна."""
     a = t - t0
     if a < 0 or a > life:
-        return np.zeros((0, 12))
+        return np.zeros((0, 9))
     R = r * (1 - np.exp(-k * a))
     f = (1 - a / life) ** 1.6
-    an = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    an = np.linspace(0, 2 * np.pi, n + 1)
     u = np.stack([np.cos(an), np.sin(an), 0 * an], 1)
-    d = np.stack([-np.sin(an), np.cos(an), 0 * an], 1) * (2 * np.pi * R / n * 1.1)
     if tilt is not None:
-        u, d = u @ tilt.T, d @ tilt.T
-    return np.hstack([np.asarray(p) + u * R, np.full((n, 1), w * (1 + 3 * a / life)), d, np.zeros((n, 1)), np.broadcast_to(np.array(col, float) * f, (n, 3)), np.zeros((n, 1))])
+        u = u @ tilt.T
+    b = R * .30 + w * 6
+    o, i = np.asarray(p) + u * (R + w), np.asarray(p) + u * max(R - b, 0)
+    q = np.stack([i[:-1], o[:-1], o[1:], i[:-1], o[1:], i[1:]], 1).reshape(-1, 3)
+    v = np.tile([0, 1, 1, 0, 1, 0], n)
+    m = len(q)
+    return np.hstack([q, np.broadcast_to(np.array(col, float) * .55, (m, 3)), np.full((m, 1), f), np.zeros((m, 1)), v[:, None]])

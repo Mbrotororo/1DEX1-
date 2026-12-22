@@ -7,9 +7,10 @@ from gear import weapons
 B, T0 = 0.490265, 1.923                                             # 122,38 BPM; бит 0 — вход баса
 FPS, DUR = 60, 30.2
 bt = lambda b: T0 + b * B                                           # noqa: E731
+ACTS = []                                                           # бойцы собираемого шота (film.make)
 SKIN = {}                                                           # имя → слой (заполняет рендер)
 CAST = dict(dex=("dex", "axe", None, 0.), hero=("hero", "sword", None, 7.), ten=("ten", "katana", "ten", 6.), reap=("reap", "scythe", "reap", 5.), red=("red", "lance", "red", 5.))
-TRC = {k: tuple(2.6 * c for c in v[4]) for k, v in weapons().items()}
+TRC = {k: tuple(1.5 * c for c in v[4]) for k, v in weapons().items()}
 
 HALL = dict(name="hall", sky="hall", sun=(1.15, 1.6, 2.2), skyc=(.030, .044, .075), gnd=(.030, .020, .020), fogc=(.030, .016, .016), haze=.011, fog=.010, fogp=0., blk=1.9,
             shafts=2.6, stars=0., ssr=1.0, yaw=0., crack=(.45, .85, 1.1))
@@ -47,6 +48,7 @@ class Act:
         if weapon is not True:
             self.wpn = weapon
         self.eyes = eyes
+        ACTS.append(self)
 
     def layer(self, t, ts):
         if self.skin == "dex":
@@ -56,10 +58,10 @@ class Act:
         return SKIN[f"{self.skin}_{self.face(t) if callable(self.face) else self.face}"]
 
 
-def shot(t, ts, S, L, c, acts=(), *, lights=(), smoke=(), glow=(), debris=(), ice=None, post=None, motes=1.0, ribbons=()):
+def shot(t, ts, S, L, c, acts=(), *, lights=(), smoke=(), glow=(), debris=(), ice=None, post=None, motes=1.0, ribbons=(), fill=1.0, fillc=None, side=.5):
     """Собирает кадр для rend.Engine. ts — мировое время, t — экранное."""
     fr = dict(t=float(t), ts=float(ts), set=S, L=L, cam=c, post=post or {}, ice=ice or {}, sol=None, weapons=[], tex=None)
-    sm, gl, rb, lt = [np.asarray(q) for q in smoke if len(q)], [np.asarray(q) for q in glow if len(q)], [np.asarray(q) for q in ribbons if len(q)], list(lights)
+    sm, gl, rb, lt = [np.asarray(q) for q in smoke if len(q)], [np.asarray(q) for q in glow if len(q) and np.shape(q)[1] == 12], [np.asarray(q) for q in [*ribbons, *glow] if len(q) and np.shape(q)[1] == 9], list(lights)
     if acts:
         p = move.join([a.tr.at(ts) for a in acts])
         fr["sol"] = sol = move.solve(p)
@@ -84,7 +86,17 @@ def shot(t, ts, S, L, c, acts=(), *, lights=(), smoke=(), glow=(), debris=(), ic
                 q = (sol["W"][i] @ np.array([0, .8, .0, 1.]))[:3]
                 lt.append((q, 3.0, (.75, .10, .06), .3))
         fr["tex"] = tex
+        fr["gz"] = p["gz"]
+        fr["who"] = [a.who for a in acts]
+        fr["held"] = [(i, a.wpn) for i, a in enumerate(acts) if a.wpn and tex[i, 3] < .5]
     f = c["tgt"] - c["eye"]
+    if fill:                                                        # мягкий заполняющий свет от камеры: лица не чёрные
+        q = min(np.linalg.norm(f), 7.)
+        r = np.cross(f, (0, 0, 1.)) / max(np.hypot(f[0], f[1]), 1e-3)
+        p = c["tgt"] - f / np.linalg.norm(f) * q * .85 + r * q * side + np.array([0, 0, .45 * q])
+        w = np.sum((p - c["tgt"]) ** 2)
+        k = (.62, .74, .95) if S["name"] != "hall" else (.50, .60, .85)
+        lt.append((p, 2.6 * w ** .5, tuple(np.array(fillc or k) * fill * w * 1.25), .35))
     if motes:
         col = (.95, .55, .25) if S["name"] == "hall" else (.55, .85, .95)
         gl.append(fx.motes(ts, c["eye"], f / np.linalg.norm(f), col=col, k=motes))

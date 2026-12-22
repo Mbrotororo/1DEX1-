@@ -25,9 +25,9 @@ class Engine:
         self.phill, self.pice = P(G.HILL_VS, G.HILL_FS), P(G.ICE_VS, G.ICE_FS)
         self.psmoke, self.pglow, self.prib = P(G.SMOKE_VS, G.SMOKE_FS), P(G.GLOW_VS, G.GLOW_FS), P(G.RIB_VS, G.RIB_FS)
         F = lambda f: P(G.FULL, f)                                  # noqa: E731
-        self.plight, self.pcopy, self.psky = F(G.LIGHT), F(G.COPY), F(G.AURORA)
+        self.plight, self.pcopy, self.psky, self.pacc = F(G.LIGHT), F(G.COPY), F(G.AURORA), F(G.ACC)
         self.pdown, self.pup, self.pdof, self.pwhip, self.ppost = F(G.DOWN), F(G.UP), F(G.DOF), F(G.WHIP), F(G.POST)
-        self.full = {p: c.vertex_array(p, []) for p in (self.plight, self.pcopy, self.psky, self.pdown, self.pup, self.pdof, self.pwhip, self.ppost)}
+        self.full = {p: c.vertex_array(p, []) for p in (self.plight, self.pcopy, self.psky, self.pdown, self.pup, self.pdof, self.pwhip, self.ppost, self.pacc)}
         self._res()
         self._targets()
 
@@ -151,7 +151,7 @@ class Engine:
             v, u = np.mgrid[0:128, 0:512]
             az, el = (u / 512 - .5) * 2 * np.pi, (v / 128) ** 2 * np.pi / 2
             f = np.exp(-(az / .95) ** 2) * np.exp(-(el / .55) ** 2)
-            a = f[..., None] * np.array([2.6, .85, .16]) + np.exp(-((el - 1.35) / .35) ** 2)[..., None] * np.array([.9, 1.35, 1.9]) + np.array([.028, .034, .052])
+            a = f[..., None] * np.array([2.6, .85, .16]) + np.exp(-((el - 1.35) / .35) ** 2)[..., None] * np.array([.45, .68, .95]) + np.array([.028, .034, .052])
             a = a.astype("f2")
         else:
             seed, pink = dict(green=(.31, .6), pink=(.77, 1.7), teal=(.52, -1.2))[kind]
@@ -283,7 +283,10 @@ class Engine:
         self.afb.clear()
         th = np.random.default_rng(int(times[0] * 1e4) % (2 ** 31)).random()
         ssr = S.get("ssr", 1.0)
-        seq = [(0, times[0], True)] * (ssr > 0) + [(s, t, False) for s, t in enumerate(times)]        # пробный проход — для отражений
+        near = getattr(self, "_last", (None, 0))
+        near = near[0] is shot and 0 < times[0] - near[1] < .03
+        self._last = (shot, times[-1])
+        seq = [(0, times[0], True)] * (ssr > 0 and not near) + [(s, t, False) for s, t in enumerate(times)]        # пробный проход — для отражений
         for s, t, pre in seq:
             fr = shot(t) if N > 1 else mid
             cam = fr["cam"]
@@ -336,7 +339,7 @@ class Engine:
             self._bind(self.g0, self.g1, self.g2, self.gd, pano, self.cp, self.sd[0], self.sd[1], self.N3)
             sset(self.plight, A=0, B=1, C=2, D=3, PANO=4, PREV=5, S0=6, S1=7, N3=8, IVP=mat(np.linalg.inv(VPn)), VP=VP, SV0=mat(SV[0]), SV1=mat(SV[1]), fogC=tuple(s2["fogc"]),
                  haze=s2["haze"], fogD=s2["fog"], fogP=s2.get("fogp", 0.), texel0=2 * r0, texel1=2 * r1, stars=s2.get("stars", 0.), blk=s2.get("blk", 1.), ssr=0. if pre else ssr,
-                 shafts=s2.get("shafts", 1.), steps=S.get("steps", 6), **com)
+                 shafts=s2.get("shafts", 1.), steps=S.get("steps", 4), **com)
             self.full[self.plight].render(vertices=3)
             # копия под лёд, дым и отражения
             self.cfb.use()
@@ -379,14 +382,14 @@ class Engine:
             c.enable(moderngl.BLEND)
             c.blend_func = moderngl.ONE, moderngl.ONE
             self.hdr.use(0)
-            self.full[self.pcopy].render(vertices=3)
+            sset(self.pacc, T=0, w=1. / N)
+            self.full[self.pacc].render(vertices=3)
             c.disable(moderngl.BLEND)
         return self.post(mid, N)
 
     def post(self, fr, N):
         c = self.ctx
         c.disable(moderngl.DEPTH_TEST | moderngl.BLEND)
-        self.acc.write((np.frombuffer(self.acc.read(), F4) / N).astype(F4).tobytes())
         src, cam = self.acc, fr["cam"]
         lin = (moderngl.LINEAR, moderngl.LINEAR)
         if cam.get("ap", 0) > 0:
