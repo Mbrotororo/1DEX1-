@@ -65,6 +65,68 @@ def claws(k, side="RL"):
     return o
 
 
+def grab(k=1., side="R"):
+    """Пальцы вокруг головы человека: k 0 — раскрыты шире, 1 — держит."""
+    o = {}
+    for s in side:
+        w = 1 if s == "R" else -1
+        for i in range(3):
+            o[f"f{s}{i}a"], o[f"f{s}{i}b"] = (4 * (i - 1), w * (88 - 14 * k), 0), (0, w * (-50 - 26 * k), 0)
+        o[f"t{s}a"], o[f"t{s}b"] = (0, w * (-86 + 12 * k), 0), (0, w * (48 + 30 * k), 0)
+    return o
+
+
+PALM = {"R": np.array([-8.4, 0, 9.2, 1.]), "L": np.array([8.4, 0, 9.2, 1.])}
+
+
+def reach(kw, S, p, tip=None, wide=None, palm=None, seed=None, w=1.):
+    """Рука Хозяина в точку мира p. tip — куда смотрят пальцы, wide — вдоль чего они в ряд, palm — точка ладони в пикселях.
+    kw — аргументы boss(); → углы руки {arm, fore, hand} для ang."""
+    from scipy.optimize import least_squares
+    kw = dict(kw)
+    base = dict(STAND)
+    base.update(kw.get("ang") or {})
+    ids = [BI[q + S] for q in ("arm", "fore", "hand")]
+    pv = [np.array(BOSS[i][2]) for i in ids]
+    M0 = boss(**kw)
+    chest = M0[BI["chest"]]
+    q = PALM[S] if palm is None else np.append(np.array(palm, float), 1)
+    p = np.array(p, float)
+    un = lambda v: None if v is None else np.array(v, float) / np.linalg.norm(v)      # noqa: E731
+    tip, wide = un(tip), un(wide)
+
+    def f_(x):
+        m = chest @ about(pv[0], R3(x[0], x[1], x[2])) @ about(pv[1], R3(x[3], 0, 0)) @ about(pv[2], R3(x[4], x[5], x[6]))
+        e = [((m @ q)[:3] - p) * 10]
+        k = np.linalg.norm(m[:3, 2])
+        if tip is not None:
+            e.append((-m[:3, 2] / k - tip) * 1.6 * w)
+        if wide is not None:
+            v = m[:3, 1] / k
+            e.append((v * np.sign(v @ wide + 1e-9) - wide) * .8 * w)
+        return np.concatenate(e + [(x - x0) * np.array([1, 1, 1, .4, 1, 1, 1]) * .0016])
+    s = 1 if S == "R" else -1
+    x0 = np.array([-40., s * 8., 0., -30., 0., 0., 0.]) if seed is None else np.array(seed, float)
+    lo, hi = np.array([-190., -100., -95., -140., -55., -50., -100.]), np.array([70., 100., 95., 0., 55., 50., 100.])
+    best = None
+    for a in (x0, np.array([-90., s * 20., 0., -50., 0., 0., 0.]), np.array([-150., s * 15., 0., -30., 0., 0., 0.]), np.array([-60., s * 40., s * 40., -80., 0., 0., 0.])):
+        o = least_squares(f_, np.clip(a, lo + 1, hi - 1), bounds=(lo, hi), max_nfev=80)
+        if best is None or o.cost < best.cost - 1e-3:
+            best = o
+    x = best.x
+    return {"arm" + S: tuple(x[:3]), "fore" + S: (x[3], 0, 0), "hand" + S: tuple(x[4:])}
+
+
+def put(M, bone, px, target):
+    """Сдвинуть всё тело так, чтобы точка px кости bone оказалась в target."""
+    M = np.array(M)
+    M[:, :3, 3] += np.array(target, float) - (M[BI[bone]] @ np.append(np.array(px, float), 1))[:3]
+    return M
+
+
+FACE = (0, -4.4, 37.6)                                              # между глаз
+
+
 # ------------------------------------------------------- плащ и фартук
 def cloth(sol, i, p, sway=(2., 3., 4., 5.), fan=(4., 2., 2., 1.), wave=0.):
     """Кости плаща и фартука человека i. sway — отклонение звеньев назад (сверху вниз)."""

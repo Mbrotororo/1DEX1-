@@ -74,4 +74,85 @@ def faces():
     return fr(dict(STUD), cam((0, -7.5, 1.30), (0, 0, 1.12), 23.5), C, L=(-.35, -.75, .55), post=dict(shad=(0, .001, .003)))
 
 
-ALL = dict(archive=archive, lift=lift, duo=duo, faces=faces)
+NIGHT = dict(ROOM, name="flat", sky="city", emk=1., blk=1., skyc=(.030, .030, .036), gnd=(.020, .016, .013), haze=.018, svol=1.2, ssr=.6)
+
+
+GIRL = dict(x=-.4, y=-.27, yaw=180, dip=.62, lrp=95, lrb=95, llp=100, llb=110, lro=4, llo=6, cp=2, alp=60, alo=-14, alb=96)
+
+
+def girl(layer="alex", **kw):
+    """Девушка на полу за диваном, телефон у правого уха."""
+    d = dict(GIRL, **kw)
+    return man("std", d, "phone_on", (.36, .10, .66), (-.10, -.12, .98), (0, 1, 0), layer=E.skin[layer])
+
+
+def call():
+    """Девушка за диваном, лампа над ней, вентиляция напротив."""
+    S = dict(NIGHT)
+    A, wa, _ = girl(hp=-14, hy=-10)
+    sp = [dict(p=(-.4, .9, 3.15), d=(0, 0, -1), a=112, r=9, c=(20, 14, 8), soft=.7), dict(p=(2.2, -12., 5.), d=(-.15, .9, -.28), a=40, r=24, c=(36, 48, 76), soft=.5)]
+    return fr(S, cam((.7, 2.5, .62), (-.38, -.5, .72), 40, 0, 14), [A], wa, spots=sp, lights=[((3.9, -3.7, 1.7), 6., (2.2, 1.45, .75), .3), ((-.68, -.1, .95), .8, (.25, .5, .8), .1)],
+              glow=fx.motes(1., (.7, 2.5, .6), (0, -1, .05), col=(1., .8, .6), k=.6), post=dict(expo=1.05, con=.2, shad=(0, .001, .003)))
+
+
+def crawl(roll=74., look=(0., 0.), out=.15, k=.35):
+    """Хозяин в трубе: тело лежит, голова набок (рога в стороны), пальцы на краю."""
+    ang = dict(pelvis=(74, 0, 0), belly=(6, 0, 0), chest=(4, 0, 0), head=(-82 + look[0], look[1], roll), thighR=(0, 0, 0), thighL=(0, 0, 0), shinR=(0, 0, 0), shinL=(0, 0, 0), footR=(0, 0, 0), footL=(0, 0, 0))
+    kw = dict(yaw=0, lock=False, ang=ang)
+    at = (3.0, 3.0 + .32 - out, 3.50)
+    M = F.put(F.boss(**kw), "head", F.FACE, at)
+    d = M[0, :3, 3] - F.boss(**kw)[0, :3, 3]
+    kw.update(x=d[0], y=d[1], z=d[2])
+    for s, x in (("R", 2.34), ("L", 3.66)):
+        ang.update(F.reach(kw, s, (x, 3.02, 3.16), tip=(0, -.86, -.5), wide=(1, 0, 0)))
+    ang.update(F.claws(k))
+    return F.boss(**kw)
+
+
+def vent():
+    """Глаза и пальцы в вентиляции над головой девушки."""
+    S = dict(NIGHT, emk=.0, blk=.05, haze=.03)
+    A, wa, _ = girl(hp=-30, hy=22, y=-.17)
+    sp = [dict(p=(-3.4, -9.5, 4.2), d=(.455, .88, -.045), a=30, r=26, c=(260, 340, 500), soft=.5)]
+    return fr(S, cam((1.95, .35, 1.75), (2.72, 3.0, 2.98), 46, 0, 9, 3.0), [A, [dict(model="boss", M=crawl(), tex=(0, 0, 5., 0))]], wa, spots=sp,
+              lights=[((2.0, 1.4, 3.3), 3.0, (.55, .65, .85), .2), ((-.68, -.1, .95), 1.0, (.4, .75, 1.2), .1)], post=dict(expo=1.35, con=.2, shad=(0, .001, .003)))
+
+
+def bath():
+    """Хозяин держит Джони за голову, фонарик 1DEX1 из коридора."""
+    S = dict(NIGHT, emk=.0, blk=.0, haze=.030, svol=1.3)
+    J, wj, sj = man("std", dict(x=3.80, y=9.08, z=.66, yaw=280, foot=0., hp=-6, arp=10, aro=16, arb=26, alp=-8, alo=22, alb=34, lrp=6, lrb=22, llp=-8, llb=34, art=20), None, layer=E.skin["jony_half"], vest=True, eyes=2.)
+    hd = sj["M"][0, 2] @ np.array([0, 0, 32.8, 1.])
+    ang = dict(pelvis=(10, 0, 0), belly=(6, 0, 0), chest=(16, 0, 0), head=(-20, 0, -8), **F.claws(.2, "R"), **F.grab(1., "L"))
+    ang["armR"], ang["foreR"] = (-20, 24, 0), (-34, 0, 0)
+    kw = dict(x=5.0, y=10.75, yaw=288, ang=ang)
+    ang.update(F.reach(kw, "L", hd[:3], tip=(-.30, -.05, -.95), wide=(-1, .1, 0), palm=(7.6, 0, 9.0), w=1.6))
+    b = F.boss(**kw)
+    return fr(S, cam((1.75, 8.62, 1.05), (4.2, 9.62, 1.86), 58, 0, 10), [J, [dict(model="boss", M=b, tex=(0, 0, 5., 0))]],
+              spots=[dict(p=(1.3, 8.25, 1.5), d=(2.6, 1.15, .28), a=50, r=16, c=(6.5, 6.3, 5.8), soft=.7), dict(p=(5.7, 11.6, 3.9), d=(-.62, -.62, -.45), a=90, r=10, c=(12, 17, 26), soft=.8)],
+              lights=[((2.6, 11.0, 2.6), 3.6, (.5, .7, .95), .4)], post=dict(expo=1.1, con=.2, shad=(0, .001, .003)))
+
+
+def rain(t, eye, n=2600, box=14., v=(1.6, .8, -17.), k=1., seed=3):
+    r = np.random.default_rng(seed)
+    v = np.array(v, float)
+    c = np.asarray(eye, float) - box / 2 + np.array([0, 0, 1.5])
+    p = (r.random((n, 3)) * box + v * (t + 9.) * r.uniform(.9, 1.1, (n, 1)) - c) % box + c
+    p = p[np.linalg.norm(p - eye, axis=1) > 1.2]
+    p = p[p[:, 2] > .02]
+    ax = v / np.linalg.norm(v) * .34
+    return np.hstack([p, np.full((len(p), 1), .0022), np.tile(ax, (len(p), 1)), np.zeros((len(p), 1)), np.tile(np.array([.30, .36, .46]) * k, (len(p), 1)), np.zeros((len(p), 1))])
+
+
+def roof(flash=1.):
+    S = dict(ROOM, name="roof", sky="storm", emk=1., blk=.6, off=(0, 0, 200, 1), sun=tuple(np.array([1.5, 1.9, 2.7]) * flash), skyc=(.075, .092, .125), gnd=(.018, .020, .026), fogc=(.030, .036, .050), haze=.012, fog=.010, svol=1., ssr=1.0, skyg=1.0 + 1.6 * flash, shafts=.5, shc1=(0, 0, 1), sh1=20.)
+    b = F.boss(x=-.45, y=5.0, yaw=6, ang=dict(head=(-10, 0, 0), armR=(-40, 34, 0), foreR=(-34, 0, 0), armL=(-40, -34, 0), foreL=(-34, 0, 0), **F.claws(.1)))
+    J, wj, _ = man("std", dict(x=-2.05, y=2.2, yaw=28, hr=7, cp=6, alp=-6, alo=14, alb=20), "jonysword", (.50, .14, .92), (.62, .30, -.60), (0, 1, 0), layer=E.skin["jony_evil"], vest=True, eyes=2.)
+    D, wd, _ = man("std", dict(x=2.15, y=-1.2, yaw=150, cp=6, alp=16, alo=12, alb=40), "axe", (.42, .30, 1.0), (.30, .30, .90), (0, 1, 0), layer=E.skin["dex"], vest=True)
+    e = (1.75, -4.9, .72)
+    L = [((-2.75, 1.7, .55), 2.2, (.8, .2, 1.1), .3), ((-.75, 4.7, 2.7), 2.4, (.35, .38, .45), .3), ((2.6, -2.2, 2.2), 5., (.8, .95, 1.3), .5)]
+    sp = [dict(p=(-9., 15, 12.), d=(.55, -1, -.80), a=52, r=38, c=(230, 290, 420), soft=.8)]
+    return fr(S, cam(e, (-.25, 4.4, 1.72), 40, -1.5, 12, 8.), [[dict(model="boss", M=b, tex=(0, 0, 5., 0))], J, D], wj + wd, L=(-.25, .8, .55), spots=sp, lights=L, glow=np.vstack([rain(1., np.array(e)), fx.bolt((-9., 60., 34.), (-4., 60., -4.), 1., amp=2.6, w=.10, col=(16, 20, 30), n=16, seed=4), fx.bolt((-7.6, 60., 20.), (-13., 60., 6.), 1., amp=1.6, w=.05, col=(7, 9, 14), n=9, seed=8)]), smoke=fog(50, (-6, 4, .05), (6, 11, .4), (.8, 1.7), (.05, .06, .08), .22, 6), post=dict(expo=1.0, con=.2, shad=(0, .001, .004)))
+
+
+ALL = dict(archive=archive, lift=lift, duo=duo, faces=faces, call=call, vent=vent, roof=roof, bath=bath)

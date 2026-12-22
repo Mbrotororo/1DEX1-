@@ -467,6 +467,23 @@ def film_skins():
                 a[y + 5:y + 8, x - 1:x + 9, :3] = 44                 # светлая чёрточка, как на картинке
                 a[y + 9:y + 13, x + 1:x + 7, :3] = 14
         out[n] = (a, e)
+    base = os.path.join(HERE, "..", "minecraft-film", "minecraft_assets", "09_default_skins", "wide")
+    for n in ("alex", "steve", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri"):      # жильцы, агенты и они же искажённые
+        q = np.array(Image.open(os.path.join(base, n + ".png")).convert("RGBA"))
+        a = up(q)
+        out[n] = (a, z(a))
+        y0 = 12 * U
+        lid = tuple(int(c) for c in q[13, 9, :3] * .82)
+        b = a.copy()
+        for c in (9, 13):
+            b[y0:y0 + U, c * U:(c + 2) * U, :3] = lid
+        out[n + "_blink"] = (b, z(b))
+        b, g = a.copy(), z(a)
+        b[8 * U:16 * U, 8 * U:16 * U, :3] = (b[8 * U:16 * U, 8 * U:16 * U, :3] * np.array([.70, .74, .80])).astype(np.uint8)      # бледнее
+        for c in (9, 13):
+            b[y0 - U:y0, c * U:(c + 2) * U, :3] = b[y0 - U:y0, c * U:(c + 2) * U, :3] // 3
+            b[y0:y0 + U, c * U:(c + 2) * U, :3], g[y0:y0 + U, c * U:(c + 2) * U] = 255, 255
+        out[n + "_evil"] = (b, g)
     for n, f in (("director", "02_agent"), ("shade", "06_prizrak")):
         a = up(np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "skins", f + ".png")).convert("RGBA")))
         out[n] = (a, z(a))
@@ -538,6 +555,29 @@ def items():
     add("revolver", rev, .021, (8.2, 1.6), depth=dict(K=2.8, k=3.4, S=2., b=3.6, s=2., w=2.4, v=2.4, r=3.0, g=1.), ln=.33)
     add("pistol", pist, .026, (6., .8), depth=dict(K=2.2, k=2.0), ln=.2)
     add("jonysword", pearl, .042, (5., 3.), (1.0, 0., 1.), depth=dict(P=1.2, p=1., m=1.2, n=1.4, w=1.4, v=1.4), ln=1.05)
+    P2 = dict(k=(20, 21, 24), K=(38, 40, 45), g=(120, 200, 255), G=(170, 225, 255), r=(230, 60, 60), w=(108, 74, 46), v=(84, 56, 34), W=(236, 240, 248), f=(196, 158, 96), F=(214, 178, 114), o=(168, 130, 74), p=(236, 230, 214), R=(176, 34, 40), s=(150, 154, 160), y=(255, 236, 190), d=(70, 74, 80), c=(24, 26, 32))
+    phone = ["kkkkk", "kGgGk", "kgGgk", "kGgGk", "kgGgk", "kGrGk", "kgGgk", "kkKkk"]
+    lamp = [".yyy.", "kKKKk", "kKKKk", ".kKk.", ".kKk.", ".kKk.", ".kKk.", ".kKk.", ".kkk."]
+    cross = ["...w...", "...v...", "...w...", "wvwwwvw", "...v...", "...w...", "...w...", "...v...", "...w...", "...w..."]
+    fold = ["fffFFff.....", "fFfFffFo....", "fFFfFFfFfFfF", "FfFfFfFFfFFf", "fFfRRRRRRfFF", "FFfRppppRfFf", "fFFRppppRFfF", "FfFRRRRRRfFf", "fFfFFfFfFFfF", "FfFfFFfFfFfF", "fFFfFfFFfFfF", "oooooooooooo"]
+    tube = ["kkkk...", "kKKk...", ".kKk...", "..Kk...", "..Kk...", "..Kk...", "..Kk...", ".kKk...", "kKKk...", "kkkk..."]
+
+    def add2(n, rows, px, grip, gl=(0., 0., 1.), **k):
+        v, im = item(rows, P2, px, grip, **k)
+        out[n] = (v, im, gl, .2)
+    add2("phone", phone, .044, (2.5, 1.6), (0., 0., 1.), depth=dict(k=1.1, K=1.1, g=.9, G=.9, r=.9))
+    add2("phone_on", phone, .044, (2.5, 1.6), (0., 1.4, .30), depth=dict(k=1.1, K=1.1, g=.9, G=.9, r=.9))
+    add2("lamp", lamp, .044, (2.5, 2.6), (0., 5., .75), depth=dict(y=2.6, k=3., K=3.4))
+    add2("cross", cross, .036, (3.5, 1.2), depth=dict(w=1.5, v=1.5))
+    add2("folder", fold, .042, (6., 1.2), depth=dict(f=1.3, F=1.3, o=1.3, R=1.4, p=1.4))
+    add2("handset", tube, .036, (2.6, 5.), depth=dict(k=2.4, K=2.4))
+    ck = np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "minecraft_assets", "12_items_all", "cookie.png")).convert("RGBA"))[:16, :16]
+    out["cookie"] = (*gear.item_mesh(ck, (8, 5), .032), (0., 0., 1.), .2)
+    hf = ck.copy()
+    jag = [8, 7, 8, 9, 8, 7, 7, 8, 9, 9, 8, 7, 8, 8, 9, 8]
+    for i in range(16):
+        hf[i, jag[i]:, 3] = 0
+    out["halfcookie"] = (*gear.item_mesh(hf, (4, 6), .032), (0., 0., 1.), .2)
     pal = dict(PAL, b=(70, 66, 64), W=(196, 188, 174), r=(128, 24, 30))        # побитый щит Молчуна
     v, im = item(sh, pal, .052, (6.5, 9.), depth=dict(b=1.9, r=1.5, W=1., G=3.2), seed=9)
     out["shield"] = (v, im, (0., 0., 1.), .5)

@@ -23,7 +23,9 @@ def _sub(s, *ab):
 
 
 CHAR_VS = _sub(G.CHAR_VS, ("uniform mat4 VP;", "uniform mat4 VP; uniform int base;"), ("int i=gl_InstanceID;", "int i=gl_InstanceID+base;"), ("ivec2(21,i)", f"ivec2({NB * 3},i)"), ("ivec2(22,i)", f"ivec2({NB * 3 + 1},i)"))
-SET_FS = _sub(G.SET_FS, ("uniform vec3 eye;", "uniform vec3 eye; uniform float emk;"), ("o1=vec4(n,ve.x);", "o1=vec4(n,ve.y>.5&&ve.y<1.5?ve.x*emk:ve.x);"))
+SET_FS = _sub(G.SET_FS, ("uniform vec3 eye;", "uniform vec3 eye; uniform float emk; uniform vec4 off;"),
+              # лампы: emk; окна города (вид 1.25): волна темноты от точки off.xy радиусом off.z (off.w 1 — гаснут, −1 — загораются)
+              ("o1=vec4(n,ve.x);", "float em=ve.x; if(ve.y>1.2&&ve.y<1.4) em*=off.w==0.?1.:smoothstep(-1.5,1.5,off.w*(distance(vw.xy,off.xy)-off.z)); else if(ve.y>.5&&ve.y<1.1) em*=emk; o1=vec4(n,em);"))
 LIGHT = _sub(
     G.LIGHT,
     ("uniform vec4 LP[14]; uniform vec4 LC[14];", "uniform vec4 LP[14]; uniform vec4 LC[14];\nuniform int nS; uniform mat4 SPM[2]; uniform vec4 SPP[2], SPD[2], SPC[2]; uniform sampler2DShadow SS0, SS1; uniform float svol;"),
@@ -170,7 +172,7 @@ class Engine(rend.Engine):
         w(self.glb, fr.get("glow", ()), 48)
         w(self.rbb, fr.get("ribbon", ()), 36)
 
-    def _solid(self, VP, shadow, e=None, ts=0., emk=1.):
+    def _solid(self, VP, shadow, e=None, ts=0., emk=1., off=(0., 0., 0., 0.)):
         """Всё непрозрачное: персонажи, оружие, обломки, декорация."""
         S = "_s" if shadow else ""
         pc, pi, pd, ps = (getattr(self, k + S) for k in ("pchar", "pitem", "pdeb", "pset"))
@@ -188,9 +190,9 @@ class Engine(rend.Engine):
             q[k].render(vertices=q[3], instances=len(ms))
         self.BT.use(0)
         if self.nd:
-            sset(pd, BT=0, VP=VP, eye=e, emk=1.)
+            sset(pd, BT=0, VP=VP, eye=e, emk=1., off=(0., 0., 0., 0.))
             (self.vdeb_s if shadow else self.vdeb).render(vertices=36, instances=self.nd)
-        sset(ps, BT=0, VP=VP, eye=e, t=ts, emk=emk)
+        sset(ps, BT=0, VP=VP, eye=e, t=ts, emk=emk, off=tuple(map(float, off)))
         self.vs[k].render(vertices=self.vs[2])
 
     def lights(self, fr):
@@ -279,7 +281,7 @@ class Engine(rend.Engine):
             self.gfb.clear(0, 0, 0, 0, depth=1.0)
             c.enable(moderngl.DEPTH_TEST)
             c.disable(moderngl.BLEND)
-            self._solid(VP, False, e, ts, float(s2.get("emk", 1.)))
+            self._solid(VP, False, e, ts, float(s2.get("emk", 1.)), s2.get("off", (0., 0., 0., 0.)))
             self.hfb.use()
             c.disable(moderngl.DEPTH_TEST)
             nl, lp, lc = self.lights(fr)
