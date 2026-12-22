@@ -1,7 +1,7 @@
 """Рендер ролика кусками по 30 кадров (можно прервать и продолжить).
 
 render.py папка [от_с до_с] [подкадры]         — считать
-render.py --shots папка d1,d2,…                — пересчитать только эти шоты в готовых кусках
+render.py --shots папка d1,d2*24,…             — пересчитать только эти шоты в готовых кусках (*24 — подкадры)
 render.py --join папка звук.wav выход.mp4 [crf] — склеить"""
 import os
 import subprocess
@@ -49,7 +49,7 @@ def main():
 
 def shots():
     """Поправили шот — заменить только его кадры, остальное в кусках остаётся как было."""
-    out, names, NS = sys.argv[2], sys.argv[3].split(","), 8
+    out, names = sys.argv[2], {n.partition("*")[0]: int(n.partition("*")[2] or 8) for n in sys.argv[3].split(",")}
     import numpy as np
     import rend
     import film
@@ -74,6 +74,7 @@ def shots():
             im = old[f - c]
             if f in F:
                 t = f / FPS
+                NS = names[film.SHOTS[film.shot_at(t)][0]]
                 im = E.frame(film.make(film.shot_at(t)), [t + (i + .5) / NS * .5 / FPS for i in range(NS)])
                 done += 1
             q.stdin.write(im.tobytes())
