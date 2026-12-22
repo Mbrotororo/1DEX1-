@@ -3,6 +3,7 @@
 Сетка 1 м: грани, мягкий свет от огней (как в игре, но цветной) и затенение в углах
 считаются по блокам. Пол — z = 0, герои смотрят по ±Y."""
 import numpy as np
+from scipy import ndimage
 import gear
 
 DIRS = [((1, 0, 0), (0, 1, 0), (0, 0, 1)), ((-1, 0, 0), (0, -1, 0), (0, 0, 1)), ((0, 1, 0), (-1, 0, 0), (0, 0, 1)),
@@ -313,6 +314,14 @@ def ruins(B, crater=False):
         m = (s.X >= x) & (s.X < x + 2) & (s.Y >= y) & (s.Y < y + 2) & (Z > 0) & (Z < h + s.rng.integers(0, 2, s.n[:2])[:, :, None])
         s.mix(m, (sb, 3), (tb, 3), (sc, 2), seed=50 + y)
         s.g[m & (Z < 1)] = ct
+    p = (s.X == -14) & (s.Y == -9) & (Z > 0) & (Z < 8)               # столб под фонарь: стена тут обвалилась
+    s.g[p] = np.where((Z[p] // 1) % 3 == 1, tb, sb)
+    # куски стен, которые ни на чём не держатся, — убрать (кроме кольца врат)
+    lab, n = ndimage.label(s.g > 0)
+    for k, c in enumerate(ndimage.find_objects(lab), 1):
+        m = lab[c] == k
+        if m.sum() < 10 and c[1].start + s.lo[1] < 16 + 3:
+            s.g[c][m] = 0
     # фонари душ
     for x, y in ((-3.5, 12.4), (3.5, 12.4)):
         s.box((x, y, .5), (.5, .5, .5), top="chiseled_stone_bricks")
@@ -320,6 +329,7 @@ def ruins(B, crater=False):
     for x, y, z in ((-12.4, -8.5, 4.4), (12.4, 3.5, 4.8), (-12.4, 3.5, 4.2), (12.4, -8.5, 5.)):
         s.chain(x, y, z + 2.6, z + .55)
         s.lantern(x, y, z, k=1.0)
+        s.box((np.sign(x) * 12.72, y, z + 2.68), (.52, .14, .14), top="polished_blackstone_bricks")                # балка из стены держит цепь
     rg = s.rng
     names = ["stone_bricks", "cracked_stone_bricks", "andesite", "tuff_bricks", "mossy_stone_bricks"]
     for _ in range(150):                                             # обломки у стен
