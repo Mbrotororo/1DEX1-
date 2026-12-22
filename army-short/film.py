@@ -80,6 +80,7 @@ def hero_run(t, power=1.06, lean=22):
     p["aro"] = np.array([22., 15.])
     p["wp"] = np.array([146 + 5 * s[0], 6.])
     p["wy"] = np.array([-8., -15.])
+    p["hp"] = p["hp"] - np.array([10., 5.])                       # лицом вперёд, а не в землю
     return p
 
 
@@ -188,7 +189,7 @@ def s2(m, d=1):
     xc = (5 * (m + 1) - 25) * A.SX + (m + .5 - 4.5) * A.SM
 
     def f(t, u):
-        x = xc + d * lerp(-.75, .95, u)
+        x = xc + d * lerp(-.45, .70, u)
         cam = dict(eye=(x - d * .9, -2.75, 1.42), tgt=(x + d * .35, .6, 1.48), fov=39, focus=3.1, ap=22, mx=18, roll=-1.5 * d)
         return state(t, cam, 205 if d > 0 else 150, ap=A.idle(t, look=-8 * d), posf=still(0.), clear=.9, st=dict(sun=(1.9, 1.66, 1.38)))
     return f
@@ -287,9 +288,9 @@ def s10(t, u):
     h = hero_run(t)
     h["y"] = y + np.array([.55, -.35])
     ex, fl = bolt(t, bt(24.35), 60., 280., seed=12)
-    cam = dict(eye=lerp((-13, y - 15, 15.5), (-10, y - 13, 12.5), u), tgt=(0, y + 9 - 1.5 * u, 0), fov=52, roll=-5 + 2 * u)
-    return state(t, cam, -40, hero=h, htrail=htr(0, bt(24), dy=(.55, -.35)), hvel=V, ap=A.army_run(t), posf=charge(27., bt(24)), avel=V, tilt=15,
-                 extra=ex, st=dict(flash=fl, span=72., ahead=30., fog=.0040, haze=.0045, sh1=70., shc=(0, y + 24, 0), shwheat=False))
+    cam = dict(eye=lerp((-9.5, y - 9.5, 8.6), (-6.2, y - 7.6, 5.6), u) + shake(t, .02, 4.), tgt=(1.2, y + 9, 1.0), fov=54, roll=-6 + 3 * u)
+    return state(t, cam, -40, hero=h, htrail=htr(0, bt(24), dy=(.55, -.35)), hvel=V, ap=A.army_run(t), posf=charge(25., bt(24)), avel=V, tilt=15,
+                 extra=ex, st=dict(flash=fl, span=72., ahead=30., fog=.0040, haze=.0045, sh1=70., shc=(0, y + 20, 0), shwheat=False))
 
 
 def s11(t, u):
@@ -315,7 +316,7 @@ def close(i):
         h["y"][1 - i] -= 1.1
         sx = (-.42, -.42)[i]
         cam = dict(eye=np.array([HX[i] + sx, y + 2.15 - .25 * u, 1.38]) + shake(t, .013, 7., i), tgt=(HX[i] + sx * .12, y + .25, 1.52), fov=36, focus=1.75, ap=17, mx=18, roll=(3, -3)[i])
-        return state(t, cam, (42, -36)[i], hero=h, htrail=htr(0, t0, dy=(0, -1.1) if i == 0 else (-1.1, 0)), hvel=V, clear=1.1, face=look(True, t),
+        return state(t, cam, (42, -36)[i], hero=h, htrail=htr(0, t0, dy=(0, -1.1) if i == 0 else (-1.1, 0)), hvel=V, clear=1.1, face=(ID["dex"], ID["cat_mad"]),
                      st=dict(sun=(1.95, 1.68, 1.36)))
     return f
 
@@ -332,6 +333,7 @@ def rush(b, x, d=1):
 # --- столкновение в замедлении
 TH = bt(32)                                                      # «БАЦ» — на дропе
 SEP = 2.24                                                       # между 1DEX1 и бойцом в момент удара
+DY2 = np.array([0., -1.2])                                       # второй удар — чуть позади первого
 CX = np.array([-.37, 1.69])                                      # куда по x сместились двое встречных
 LEAP = .34                                                       # длительность прыжка до удара (время мира)
 
@@ -369,7 +371,7 @@ def s13(t, u):
     tau = slow(t)
     ts = TH + tau
     h = hero_run(ts, power=1.1, lean=22)
-    yh = lambda s: -SEP / 2 + V * np.minimum(s - TH, 0) + np.array([0., .12])                # noqa: E731
+    yh = lambda s: -SEP / 2 + V * np.minimum(s - TH, 0) + DY2                # noqa: E731
     h["y"] = yh(ts)
     ya = lambda s: SEP / 2 - V * np.minimum(s - TH, 0)                                       # noqa: E731
     for i in (0, 1):
@@ -380,7 +382,7 @@ def s13(t, u):
         x, y = P0(np.minimum(s, TH))
         x, y = x.copy(), y.copy()
         for q, c in enumerate(CH):
-            x[c], y[c] = CX[q], ya(s) + (0., .12)[q]
+            x[c], y[c] = CX[q], ya(s) + DY2[q]
         return x, y
 
     def over(p):
@@ -388,7 +390,7 @@ def s13(t, u):
             leap_pose(p, c, tau, -1)
         p["hop"][CH] *= .96
     d = t - TH                                                    # после удара
-    hit = np.array([-.69, .03, 2.17])                             # где встретились лезвия
+    hit = np.array([-.69, .08, 2.19])                             # где встретились лезвия
     ex, sp, post = None, None, dict(white=0., black=0.)
     if d > 0:
         n = 420
@@ -397,7 +399,7 @@ def s13(t, u):
         v = r.normal(size=(n, 3))
         v = v / np.linalg.norm(v, axis=1, keepdims=True) * r.uniform(2.5, 15, (n, 1))
         dr = (1 - np.exp(-5. * d)) / 5.
-        c2 = np.where((i % 2)[:, None] == 0, hit, np.array([1.32, -.27, 1.87]))
+        c2 = np.where((i % 2)[:, None] == 0, hit, np.array([1.38, DY2[1], 1.97]))
         q = c2 + v * dr
         q[:, 2] -= 4.9 * d * d
         ex = np.hstack([q, np.full((n, 1), .028) * np.clip(1.25 - d / .55, 0, 1)[None] if np.ndim(d) else np.full((n, 1), .028 * max(1.25 - d / .55, 0)),
@@ -407,11 +409,11 @@ def s13(t, u):
         z = np.zeros(72)
         ring = lambda rr, f: np.stack([rr * np.cos(a) + .35, rr * np.sin(a), z + .9 + .10 * rr, z, z + f, np.cos(a), np.sin(a), z], 1)       # noqa: E731
         dst = lambda rr, f: np.stack([rr * np.cos(a) + .35, rr * np.sin(a), z + 1. + .12 * rr, z + 1, z, z, z, z + f], 1)                  # noqa: E731
-        sp = np.vstack([ring(R, .9), ring(R * .66, .8), ring(R * .33, .7), dst(R, .5), dst(R * .75, .35)])
+        sp = np.vstack([ring(R, .9), ring(R * .66, .8), ring(R * .33, .7), dst(R, .26), dst(R * .75, .16)])
         post = dict(white=float(np.clip(1.0 - d / .15, 0, 1) ** 1.6) * .95, black=float(ease(d, .20, .62)), bloom=.055 + .10 * np.exp(-d * 6))
     pu = 1 - np.exp(-max(d, 0) * 9)
-    ey = lerp((-8.2, -1.0, 1.2), (-6.0, -.75, 1.36), ease(u, 0, 1)) + np.array([.6, 0, .05]) * pu
-    cam = dict(eye=ey + shake(t, .006 + (.075 * np.exp(-d * 6) if d > 0 else 0), 6.), tgt=np.array([0, .10, 1.72]) + shake(t + 1, .05 * np.exp(-d * 6) if d > 0 else 0, 7.),
+    ey = lerp((-8.8, -1.7, 1.2), (-6.0, -.80, 1.36), ease(u, 0, 1)) + np.array([.6, 0, .05]) * pu
+    cam = dict(eye=ey + shake(t, .006 + (.075 * np.exp(-d * 6) if d > 0 else 0), 6.), tgt=lerp((0, -.75, 1.62), (0, .02, 1.72), ease(u, 0, 1)) + shake(t + 1, .05 * np.exp(-d * 6) if d > 0 else 0, 7.),
                fov=38, focus=float(np.hypot(ey[0] + .9, 0)), ap=13, mx=12, roll=2.5 * u)
     return state(ts, cam, -84, el=15., hero=h, htrail=lambda s: (HX, yh(s)), hvel=V, ap=A.army_run(ts, up=.7), posf=posf, avel=V, tilt=15,
                  aover=over, clear=1.2, face=look(True, 5.), extra=ex, sp_extra=sp, post=post, st=dict(sun=(1.95, 1.68, 1.36)))

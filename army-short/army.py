@@ -142,7 +142,7 @@ def chaff(posf, t, eye, *, rate=9., per=2, life=.95, near=70., vel=(0, -1), spee
             pos[:, 2] -= 4.9 * age * age * .8
             pos[:, 0] += .9 * age * age
             sz = size[0] + (size[1] - size[0]) * h(ids + j, i + 9.)
-            sz = sz * np.clip((life - age) / .25, 0, 1)
+            sz = sz * np.clip((life - age) / .25, 0, 1) * np.clip(np.linalg.norm(pos - np.asarray(eye), axis=1) - .9, 0, 1)
             kind = (h(ids + j * 7, i + 3.3) < dirt).astype(float)
             uv0 = np.where(kind > 0, h(ids, i) * .75, .12 + .5 * a)
             uv1 = np.where(kind > 0, h(ids, i + 1.) * .75, .08 + .45 * b)
@@ -152,7 +152,7 @@ def chaff(posf, t, eye, *, rate=9., per=2, life=.95, near=70., vel=(0, -1), spee
     return np.vstack(out) if out else np.zeros((0, 8))
 
 
-def drift(t, eye, fwd, n=260, seed=0, box=16.):
+def drift(t, eye, fwd, n=180, seed=0, box=16.):
     """Летящие по ветру соломинки и пыльца перед камерой."""
     i = np.arange(n)
     c = np.array([eye[0] + fwd[0] * box * .5, eye[1] + fwd[1] * box * .5])
@@ -162,7 +162,7 @@ def drift(t, eye, fwd, n=260, seed=0, box=16.):
     x = (x - c[0] + box / 2) % box + c[0] - box / 2
     y = (y - c[1] + box / 2) % box + c[1] - box / 2
     z = .7 + 2.8 * h(i, 3.) + .22 * np.sin(t * 1.3 + i * 2.1)
-    s = .012 + .022 * h(i, 4.)
+    s = (.012 + .022 * h(i, 4.)) * np.clip(np.sqrt((x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2) - 1.2, 0, 1)
     return np.stack([x, y, z, s, .15 + .5 * h(i, 6.), .1 + .4 * h(i, 7.), t * (3 + 5 * h(i, 8.)) + i, np.zeros(n)], 1)
 
 

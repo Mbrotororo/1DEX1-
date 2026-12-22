@@ -107,7 +107,7 @@ def solve(p, ground=0.0, lock=True):
     M = np.stack([root @ m for m in (hips, chest, head, ar, al, lr, ll)], 1)
     bend = np.radians(np.stack([-p["arb"], -p["alb"], p["lrb"], p["llb"]], 1))
     # оружие: кулак — центр низа предплечья; лезвие вперёд (−Y), сторона топора — вниз по руке
-    hand = M[:, ARM_R] @ _about(n, (-6, 0, 18), _R("x", -p["arb"])) @ _T(n, -6, 0, 13.4)
+    hand = M[:, ARM_R] @ _about(n, (-6, 0, 18), _R("x", -p["arb"])) @ _T(n, -6, 0, 14.05)
     ax = np.zeros((n, 4, 4))
     ax[:, 0, 0] = 1                          # x предмета (толщина) = X руки
     ax[:, 1, 1] = -1                         # y предмета (лезвие) → −Y

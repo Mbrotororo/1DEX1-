@@ -143,7 +143,7 @@ void main(){
   vec3 col; float mu=dot(V,L); bool sky=d>=1., bolt=false;
   if(sky){ col=pano(V,0.); col+=sunC*(pow(max(mu,0.),700.)*.9+pow(max(mu,0.),60.)*.10)*smoothstep(-.01,.03,V.z); dist=2500.; }
   else{
-    vec4 a=textureLod(A,u,0.), b=textureLod(B,u,0.); int id=int(a.a*255.+.5); bolt=id==7&&b.w>2.5; vec3 al=pow(a.rgb,vec3(2.2)); al=al*.86/(1.+al*.18); vec3 n=normalize(b.xyz); float nl=max(dot(n,L),0.);
+    vec4 a=textureLod(A,u,0.), b=textureLod(B,u,0.); int id=int(a.a*255.+.5); bolt=id==7&&b.w>2.5; vec3 al=pow(a.rgb,vec3(2.2)); al=al*.86/(1.+al*.18); vec3 n=normalize(b.xyz); if(id==4) al*=.66; float nl=max(dot(n,L),0.);
     vec3 amb=mix(gndC,skyC,n.z*.5+.5)+sunC*.055*max(dot(n,normalize(vec3(L.xy,.15))),0.);
     if(id==2){                                                       // колосья: просвет и тень по высоте
       float h=b.w; float s=sh(p+L*.05+vec3(0,0,.03),r,.05,3);
@@ -160,7 +160,7 @@ void main(){
       if(p.z<1.2&&id>2) ao*=mix(.42,1.,smoothstep(0.,1.,p.z));
       if(id==1&&dist<140.) ao*=.55;
       col=al*(sunC*nl*s+amb*ao);
-      if(id>=4){ vec3 H=normalize(L-V); float f=pow(1.-max(dot(n,-V),0.),5.), g=id==6?.55:id==5?.50:.16; vec3 rf=reflect(V,n); rf.z=abs(rf.z);
+      if(id>=4){ vec3 H=normalize(L-V); float f=pow(1.-max(dot(n,-V),0.),5.), g=id==6?.55:id==5?.50:.13; vec3 rf=reflect(V,n); rf.z=abs(rf.z);
         vec3 env=pano(rf,5.5)*ao; vec3 sp=mix(vec3(.6),al*1.6+.1,id==4?.2:.75);
         col+=sp*(sunC*s*pow(max(dot(n,H),0.),id==4?26.:46.)*g*1.6+env*(g*.35+f*.45));
         if(id==5) col+=al*b.w*1.25;                                    // узор чуть светится
