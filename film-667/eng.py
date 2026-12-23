@@ -29,7 +29,7 @@ SET_FS = _sub(G.SET_FS, ("uniform vec3 eye;", """uniform vec3 eye; uniform float
 // волна темноты от точки off.xy радиусом off.z: off.w 1 — гаснет, −1 — загорается; ±2 — целыми домами
 float wave(vec2 p){ if(off.w==0.) return 1.; if(abs(off.w)>1.5) p=floor(p/20.)*20.+10.; return smoothstep(-1.5,1.5,sign(off.w)*(distance(p,off.xy)-off.z)); }"""),
               # лампы: emk; город (вид 1.25): волна; мигалки: 1.42 красная, 1.47 синяя
-              ("o1=vec4(n,ve.x);", "float em=ve.x; if(ve.y>1.2&&ve.y<1.4) em*=wave(vw.xy); else if(ve.y>1.4&&ve.y<1.5) em*=step(.5,fract(t*1.9+(ve.y>1.45?.5:0.)))*step(.22,fract(t*7.6)); else if(ve.y>.5&&ve.y<1.1) em*=emk; o1=vec4(n,em);"),
+              ("o1=vec4(n,ve.x);", "float em=ve.x; if(ve.y>1.2&&ve.y<1.4) em*=wave(vw.xy)*(ve.y>1.28?emk:1.); else if(ve.y>1.4&&ve.y<1.5) em*=step(.5,fract(t*1.9+(ve.y>1.45?.5:0.)))*step(.22,fract(t*7.6)); else if(ve.y>.5&&ve.y<1.1) em*=emk; o1=vec4(n,em);"),
               ("sqrt(clamp(vl.rgb,0.,1.))", "sqrt(clamp(vl.rgb*mix(1.,wave(vw.xy),offl),0.,1.))"))
 DEB_VS = _sub(G.DEB_VS, ("ve=vec2(mi.z,", "ve=vec2(abs(mi.z),"))         # свечение < 0 — мокрый блеск (кровь)
 LIGHT = _sub(
@@ -137,7 +137,7 @@ class Engine(rend.Engine):
             b = c.buffer(v.tobytes())
             self.sets[name] = (c.vertex_array(self.pset, [(b, "3f 3f 3f 4f 2f", "p", "n", "uv", "li", "ex")]), c.vertex_array(self.pset_s, [(b, "3f 12x 3f 24x", "p", "uv")]), len(v))
             self.lamps[name], self.solid[name] = s.lamps, s.solid
-            self.BT = self._arr(self.B.stack(), 4, 3)
+            self.BT, self.nB = self._arr(self.B.stack(), 4, 3), len(self.B.img)
         return self.sets[name]
 
     def pano(self, kind):
@@ -199,6 +199,8 @@ class Engine(rend.Engine):
             self._bind(q[4], self.GL)
             sset(pi, T=0, G=1, VP=VP, eye=e, t=ts)
             q[k].render(vertices=q[3], instances=len(ms))
+        if len(self.B.img) != self.nB:                              # появился новый материал — дозагрузить текстуры
+            self.BT, self.nB = self._arr(self.B.stack(), 4, 3), len(self.B.img)
         self.BT.use(0)
         if self.nd:
             sset(pd, BT=0, VP=VP, eye=e, emk=1., off=(0., 0., 0., 0.))

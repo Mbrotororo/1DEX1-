@@ -34,10 +34,10 @@ def cabinet(s, x, y, side, seed, *, h=2.0, tint="8b9298", open_=None):
         s.box((x + side * (.320 + out), y, z + .10), (.006, .09, .045), top="white_concrete")
 
 
-def panel(s, x, y, z, w, d, e, c=(1., .97, .9), k=1.0):
+def panel(s, x, y, z, w, d, e, c=(1., .97, .9), k=1.0, v=1.):
     """Потолочная лампа: светящаяся плита в рамке."""
     s.box((x, y, z), (w / 2 + .06, d / 2 + .06, .05), top="gray_concrete")
-    s.box((x, y, z - .035), (w / 2, d / 2, .035), top="white_concrete", ex=(e, 1.))
+    s.box((x, y, z - .035), (w / 2, d / 2, .035), top="white_concrete", ex=(e, v))
     if k:
         s.lamps.append(((x, y, z - .35), c, k))
 
@@ -111,7 +111,7 @@ def lobby(B):
     panel(s, 0, 10.4, 3.96, 3.6, 1.7, 9., k=0)
     for x in (-8, 0, 8):
         for y in (-10, -4, 2):
-            panel(s, x, y, 3.96, 1.8, .6, 5., k=.9)
+            panel(s, x, y, 3.96, 1.8, .6, 5., k=.9, v=1.32)              # 1.32: гаснут рядами (волна off)
     g = np.random.default_rng(4)
     for x in (-9.5, -6, 6, 9.5):                                    # столы с мониторами
         for y in (-10.5, -6.5, -2.5, 1.5):

@@ -27,6 +27,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 # ------------------------------------------------------------ звук и реплики
+TWO = SS.TWO
+
+
 def scene(name):
     """С какой сцены идут cue() и say()."""
     _S["name"] = name
@@ -888,3 +891,118 @@ def bx(c, h, lay, R=None, wet=.1, tex=.5):
     M[:3, :3] = (np.eye(3) if R is None else R) * (np.array(h, float) * 2)[None]
     M[:3, 3] = c
     return blood.box(M, SS.E.B(lay) if isinstance(lay, str) else lay, wet, tex)
+
+
+def hang(h):
+    """Вниз головой: подошвы на высоте h (число или h(t)). Точка мира (x, y, z) ↔ в осях демона inv(x, y, z)."""
+    def f(t, M, p):
+        X = np.diag([-1., 1, -1, 1])
+        X[:3, 3] = (2 * p[0], 0, h(t) if callable(h) else h)
+        return X @ M
+    return f
+
+
+def ash(t, t0, p, seed=0, n=26, k=1.):
+    """Тень рассыпалась: облако пепла и гаснущие искры. → (дым, искры)"""
+    if not 0 <= t - t0 < 1.6:
+        return np.zeros((0, 12)), np.zeros((0, 12))
+    p = np.array(p, float)
+    return (fx.puffs(t, t0, p, n=n, r=.32, speed=1.3 * k, up=.35, life=1.5, size=(.08, .42), col=(.012, .012, .014), al=.7, seed=seed),
+            fx.sparks(t, t0, p, n=26, d=(0, 0, .6), spread=.8, speed=(1, 4), kind="fire", life=.7, seed=seed, w=.006))
+
+
+def shade(keys, t0=None, t1=None, *, die=None, seed=0, **k):
+    """Тень: чёрный силуэт с белыми глазами; die — когда рассыпается пеплом."""
+    d = None if die is None else (lambda t: float(ss(t, die, die + .42)))
+    e = 3. if die is None else (lambda t: 3. * (1 - float(ss(t, die, die + .1))))
+    return Act("std", keys, t0, t1, skin="shade", eyes=e, diss=d, seed=seed, blink=False, shiver=1.6, name=f"тень{seed}", **k)
+
+
+def walkto(p, q, t0, t1, run=1., **d):
+    """Ключи: пройти или пробежать из p в q."""
+    y = np.degrees(np.arctan2(q[0] - p[0], -(q[1] - p[1])))
+    return [(t0, dict(dict(run=run, foot=1. - min(run, 1.), cp=8 * run, hp=-4), x=p[0], y=p[1], yaw=y, **d)), (t1, dict(x=q[0], y=q[1]), "lin")]
+
+
+def horns(C, W, D, t, tilt=(0., 0., 0.), at=(0., 1.5, 44.)):
+    """Человек на рогах демона D: середина тела висит на голове."""
+    H = unscale(D.M(t)[F.BI["head"]])
+    p = D.bone(t, "head", at)
+    q = (C[0]["M"][A_.CHEST] @ np.array([0, 0, 15., 1.]))[:3]
+    R = H[:3, :3] @ models.rot("z", tilt[2]) @ models.rot("x", tilt[0]) @ models.rot("y", tilt[1])
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = R, p - R @ q
+    return moved(C, T), [(k, T @ m) for k, m in W]
+
+
+def fling(C, W, t, t0, v, w=(1, 0, 0), wz=300., floor=.25, drag=.4):
+    """Тело летит кувырком с момента t0: v — скорость, w — ось, wz — градусов в секунду."""
+    a = max(t - t0, 0.)
+    q = (C[0]["M"][A_.CHEST] @ np.array([0, 0, 13., 1.]))[:3]
+    v = np.array(v, float)
+    k = (1 - np.exp(-drag * a)) / drag
+    tf = (v[2] + np.sqrt(v[2] ** 2 + 2 * 9.8 * max(q[2] - floor, 0))) / 9.8
+    b = min(a, tf)
+    p = q + v * (k, k, 0) + (0, 0, v[2] * b - 4.9 * b * b)
+    an = np.radians(wz) * (b + .12 * (1 - np.exp(-6 * max(a - tf, 0))))
+    w = np.array(w, float) / np.linalg.norm(w)
+    X = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
+    R = np.eye(3) + np.sin(an) * X + (1 - np.cos(an)) * X @ X
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = R, p - R @ q
+    return moved(C, T), [(n, T @ m) for n, m in W], tf + t0
+
+
+def office_chair(M, lay=("gray_concrete#3a3f48", "iron_block#8f959c")):
+    """Офисное кресло на колёсиках из коробочек; M — место (низ колёс, спинка сзади по +y)."""
+    a, b = (SS.E.B(k) for k in lay)
+    D = [bx((0, 0, .49), (.24, .24, .045), a, tex=.5), bx((0, .235, .86), (.21, .035, .30), a, models.rot("x", -6), tex=.5), bx((0, .24, .58), (.035, .02, .12), b), bx((0, 0, .27), (.03, .03, .18), b)]
+    for i in range(5):
+        an = np.radians(72 * i + 18)
+        u = np.array([np.cos(an), np.sin(an), 0])
+        D += [bx(tuple(u * .14 + (0, 0, .09)), (.14, .022, .018), b, models.rot("z", 72 * i + 18)), bx(tuple(u * .27 + (0, 0, .04)), (.022, .03, .04), "black_concrete", models.rot("z", 72 * i + 18))]
+    for s in (-1, 1):
+        D += [bx((s * .27, .04, .70), (.025, .15, .02), b), bx((s * .27, .10, .60), (.018, .02, .10), b)]
+    return xf(D, M)
+
+
+def extinguisher(M):
+    """Огнетушитель: дно в нуле, вверх по z, раструб вперёд по −y."""
+    r, k, w = "red_concrete", "black_concrete", "white_concrete"
+    return xf([bx((0, 0, .21), (.075, .055, .20), r, wet=.5), bx((0, 0, .21), (.055, .075, .20), r, wet=.5), bx((0, -.077, .24), (.045, .002, .06), w), bx((0, 0, .43), (.04, .04, .025), k), bx((0, .05, .475), (.02, .09, .012), k), bx((0, -.07, .46), (.018, .06, .018), k), bx((0, -.18, .45), (.032, .06, .032), k)], M)
+
+
+def fists(so):
+    """Кулаки в мире: (правый, левый)."""
+    return fistm(so, "R")[:3, 3], fistm(so, "L")[:3, 3]
+
+
+def between(so, y, up=(0, 0, 1.)):
+    """Предмет в двух руках: x — от левого кулака к правому, y — куда смотрит, середина между кулаками."""
+    r, l = fists(so)
+    x = (r - l) / np.linalg.norm(r - l)
+    y = np.array(y, float) - x * np.dot(x, y)
+    y /= np.linalg.norm(y)
+    return T4((r + l) / 2, np.stack([x, y, np.cross(x, y)], 1))
+
+
+def twoh(d=(0, 1., .02), g=(.14, .41, 1.30), **k):
+    """Пистолет в двух руках у глаз."""
+    return dict(TWO, **{**dict(hold=(g, d, (0, 0, -1), dict(ew=1.6)), sf=.3), **k})
+
+
+def rows(X, t, lay, wet=.1, tex=.6, stretch=None):
+    """Обломки fx.Bodies → коробочки debris; stretch — доли размера по осям каждого куска."""
+    p, R = X.at(t)[:2]
+    o = []
+    for i in range(len(p)):
+        s = np.array([X.size[i]] * 3) * ((1., .7, .8) if stretch is None else stretch[i])
+        M = np.eye(4)
+        M[:3, :3], M[:3, 3] = np.asarray(R[i]) * s[None], p[i]
+        o.append(blood.box(M, lay[i % len(lay)], wet, tex))
+    return o
+
+
+def lerp_ent(A, B, k):
+    """Люди на полпути между двумя положениями одного тела (для рывка в пару кадров)."""
+    return [dict(b, M=np.array(a["M"], float) * (1 - k) + np.array(b["M"], float) * k) for a, b in zip(A, B)]
