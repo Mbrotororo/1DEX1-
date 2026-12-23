@@ -79,8 +79,8 @@ def grab(k=1., side="R"):
 PALM = {"R": np.array([-8.4, 0, 9.2, 1.]), "L": np.array([8.4, 0, 9.2, 1.])}
 
 
-def reach(kw, S, p, tip=None, wide=None, palm=None, seed=None, w=1.):
-    """Рука Хозяина в точку мира p. tip — куда смотрят пальцы, wide — вдоль чего они в ряд, palm — точка ладони в пикселях.
+def reach(kw, S, p, tip=None, wide=None, palm=None, seed=None, w=1., face=None):
+    """Рука Хозяина в точку мира p. tip — куда смотрят пальцы, wide — вдоль чего они в ряд, palm — точка ладони в пикселях, face — куда смотрит ладонь.
     kw — аргументы boss(); → углы руки {arm, fore, hand} для ang."""
     from scipy.optimize import least_squares
     kw = dict(kw)
@@ -93,7 +93,7 @@ def reach(kw, S, p, tip=None, wide=None, palm=None, seed=None, w=1.):
     q = PALM[S] if palm is None else np.append(np.array(palm, float), 1)
     p = np.array(p, float)
     un = lambda v: None if v is None else np.array(v, float) / np.linalg.norm(v)      # noqa: E731
-    tip, wide = un(tip), un(wide)
+    tip, wide, face = un(tip), un(wide), un(face)
 
     def f_(x):
         m = chest @ about(pv[0], R3(x[0], x[1], x[2])) @ about(pv[1], R3(x[3], 0, 0)) @ about(pv[2], R3(x[4], x[5], x[6]))
@@ -104,6 +104,8 @@ def reach(kw, S, p, tip=None, wide=None, palm=None, seed=None, w=1.):
         if wide is not None:
             v = m[:3, 1] / k
             e.append((v * np.sign(v @ wide + 1e-9) - wide) * .8 * w)
+        if face is not None:
+            e.append((m[:3, 0] / k * (1 if S == "R" else -1) - face) * 1.6 * w)
         return np.concatenate(e + [(x - x0) * np.array([1, 1, 1, .4, 1, 1, 1]) * .0016])
     s = 1 if S == "R" else -1
     x0 = np.array([-40., s * 8., 0., -30., 0., 0., 0.]) if seed is None else np.array(seed, float)
@@ -115,6 +117,64 @@ def reach(kw, S, p, tip=None, wide=None, palm=None, seed=None, w=1.):
             best = o
     x = best.x
     return {"arm" + S: tuple(x[:3]), "fore" + S: (x[3], 0, 0), "hand" + S: tuple(x[4:])}
+
+
+# Лист зажат в щепоти: спереди большой палец, сзади три остальных. Всё в пикселях кисти, для левой руки (правая — зеркало).
+LEAF = dict(x=7.43, y=.35, z=7.3, t=.50, a=-5.)                     # середина толщины, середина ширины, нижний край, толщина, поворот в плоскости
+
+
+def _pads():
+    """Коробки фаланг левой кисти, повёрнутые позой: имя → (низ, верх, цепочка шарниров)."""
+    o = {}
+    for i, y in enumerate((-1.75, 0., 1.75)):
+        o[f"f{i}a"] = ((7.7, y - .8, 6.1), (9.4, y + .8, 9.9))
+        o[f"f{i}b"] = ((7.82, y - .7, 2.9 + .5 * abs(i - 1)), (9.28, y + .7, 6.6))
+    o["ta"], o["tb"] = ((5.5, -2.2, 8.2), (7.2, -.5, 11.4)), ((5.3, -2.2, 5.4), (6.8, -.7, 8.6))
+    return o
+
+
+def press(ang, q):
+    """На сколько пикселей фаланга q («f1b», «tb»…) левой кисти зашла в плоскость листа: + вошла, − зазор."""
+    lo, hi = np.array(_pads()[q])
+    n = q[0] + "L" + q[1:]
+    M = np.eye(4)
+    for b in ([n[:-1] + "a"] if n[-1] == "b" else []) + [n]:
+        M = M @ about(BOSS[BI[b]][2], R3(*ang[b]))
+    g = np.stack(np.meshgrid(*[np.linspace(a, b, 9) for a, b in zip(lo, hi)]), -1).reshape(-1, 3)
+    P = g @ M[:3, :3].T + M[:3, 3]
+    P = P[P[:, 2] < LEAF["z"]]                                      # ниже края листа (к пальцам) — там, где лист есть
+    if not len(P):
+        return -9.
+    return float(LEAF["x"] + LEAF["t"] / 2 - P[:, 0].min()) if q[0] == "f" else float(P[:, 0].max() - (LEAF["x"] - LEAF["t"] / 2))
+
+
+def pinch(S="L", deep=.06):
+    """Поза пальцев, держащих лист: пальцы чуть выгнуты и прижаты к листу подушечками."""
+    from scipy.optimize import brentq
+    a = {}
+    for i in range(3):
+        a[f"fL{i}a"] = (15 * (i - 1), -13 - 2 * abs(i - 1), 0)                                     # веером: крайние видны по бокам листа
+        f = lambda v, i=i: press({**a, f"fL{i}b": (0, v, 0)}, f"f{i}b") - deep                      # noqa: E731
+        a[f"fL{i}b"] = (0, brentq(f, 0, 60), 0)
+    a["tLa"] = (0, 13, 0)
+    a["tLb"] = (0, brentq(lambda v: press({**a, "tLb": (0, v, 0)}, "tb") - deep, -70, 0), 0)
+    if S == "L":
+        return a
+    return {k.replace("L", "R"): (v[0], -v[1], -v[2]) for k, v in a.items()}
+
+
+def leaf(D, S="L"):
+    """Матрица папки, зажатой в кисти S: идёт за костью кисти, номером в сторону большого пальца."""
+    s = 1 if S == "L" else -1
+    M = D[0]["M"][BI["hand" + S]]
+    k = np.linalg.norm(M[:3, 0])
+    a = np.radians(LEAF["a"])
+    m = np.eye(4)
+    up, rt = np.array([0, np.sin(a) * s, -np.cos(a)]), np.array([0, s * np.cos(a), np.sin(a)])
+    m[:3, 0], m[:3, 1], m[:3, 2] = (s, 0, 0), up, rt
+    m[:3, 3] = np.array([s * LEAF["x"], LEAF["y"], LEAF["z"]])
+    m[:3, :3] /= k                                                  # предмет в метрах, кость — в пикселях
+    return M @ m
 
 
 def put(M, bone, px, target):

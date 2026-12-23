@@ -432,34 +432,45 @@ def fallen():
               smoke=fog(30, (-8, -28, .1), (8, -20, .8), (1.0, 2.4), (.05, .05, .06), .22, 6), post=dict(expo=1.25, con=.2, shad=(0, .001, .004)))
 
 
+def burning(D, S="L", t=0., up=(0, 0, 1.), k=1.):
+    """Папка 667 горит в кисти демона: → (оружие, огонёк-частицы, свет, середина папки)."""
+    w = F.leaf(D, S)
+    up = np.array(up, float)
+    u = up * .8 + w[:3, 1] * .35
+    u /= np.linalg.norm(u)
+    W = [("folder_burn", w)]
+    top = w @ np.array([0, 16.2 * .034, 0, 1.])
+    for i, (x, z, s, j) in enumerate(((.012, .0, 1., 0), (-.040, .04, .62, 3))):      # два слоя языков: по краю и поменьше спереди
+        m = np.eye(4)
+        m[:3, 0], m[:3, 1], m[:3, 2] = w[:3, 0], u * s * k, w[:3, 2] * (.90 if i == 0 else -.66)
+        m[:3, 3] = top[:3] + w[:3, 0] * x + w[:3, 2] * z - w[:3, 1] * (.0 if i else .03)
+        W.append((f"flame{(int(t * 14) + j) % guns.FN}", m))
+    g = np.random.default_rng(4)
+    n = 26                                                          # редкие искры над огнём
+    v = g.random(n)
+    p = top[:3] + w[:3, 2] * g.uniform(-.2, .2, (n, 1)) + u * (.25 + v[:, None] * .8) + g.normal(size=(n, 3)) * .06 * (.4 + v[:, None])
+    e = np.hstack([p, g.uniform(.004, .009, (n, 1)), np.zeros((n, 4)), np.array([4., 1.7, .4]) * (1.1 - v)[:, None], np.zeros((n, 1))])
+    f = w[:3, 3] + w[:3, 1] * .32
+    n_ = -w[:3, 0]                                                  # куда смотрит номер
+    L = [(tuple(top[:3] + u * .30 - n_ * .16), 5.5, (3.6, 1.6, .5), .3), (tuple(f + n_ * .80 - w[:3, 1] * .10), 1.5, (.52, .32, .17), .4)]
+    return W, e, L, f
+
+
 def shot():
     """Архив: 1DEX1 отстреливает Хозяину кисть с горящей папкой."""
     S = dict(ROOM, haze=.036, svol=1.7, emk=.0)
-    D = F.demon(0, .55, 5.4, 4, dict(chest=(4, -10, 0), head=(-8, -16, 10), armL=(-50, -40, 0), foreL=(-62, 0, 0), armR=(-24, 20, 0), foreR=(-30, 0, 0), thighR=(-24, 6, 0), shinR=(30, 0, 0), footR=(-8, 0, 0)), grip=.75, eyes=6.)
+    D = F.demon(0, .55, 5.4, 4, dict(chest=(4, -10, 0), head=(-8, -16, 10), armL=(-50, -40, 0), foreL=(-62, 0, 0), armR=(-24, 20, 0), foreR=(-30, 0, 0), thighR=(-24, 6, 0), shinR=(30, 0, 0), footR=(-8, 0, 0), **F.pinch("L")), grip=.75, eyes=6.)
     A, wa, s = man("std", dict(x=-.95, y=1.2, yaw=170, hp=-8, cp=4, hy=-6, **TWO), "pistol_cross", (.12, .40, 1.26), (-.10, 1., .16), (0, 0, -1), ew=1.6, layer=E.skin["dex"], vest=True)
     M = D[0]["M"]
     wr = (M[F.BI["foreL"]] @ np.array([8.6, 0, 11., 1.]))[:3]
-    at = wr + (.20, -.42, .30)
-    z = np.array([-.55, .10, -.55])
-    z /= np.linalg.norm(z)
-    y = np.cross(z, (1., 0, 0))
-    y /= np.linalg.norm(y)
-    R = np.stack([np.cross(y, z), y, z], 1)
+    at = wr + (.34, -.42, .05)
+    R = models.rot("y", 24) @ models.rot("x", 12) @ np.array([[0, 1., 0], [1, 0, 0], [0, 0, -1]])      # пальцы вверх, номер к камере, кисть кувыркается
     P, B = blood.boss_sever(D, "handL", at, R)
     B += blood.spray(wr, (2.0, -1.4, 1.8), 620, spread=.6, t=.17, dt=.15, seed=1, tone="dark")
     B += blood.spray(wr, (.6, -1.0, 1.0), 320, spread=.6, t=.9, dt=.8, seed=2, tone="dark")
     B += blood.spray(at, (.8, -.4, .2), 200, spread=.9, t=.14, dt=.12, seed=3, tone="dark")
     B += blood.pool(wr[0] + .2, wr[1] - .4, .22, seed=4, tone="dark")
-    hand = P[0]["M"][F.BI["handL"]] @ np.array([8.4, 0, 6.8, 1.])
-    w = np.eye(4)
-    w[:3, :3] = models.rot("y", -26) @ models.rot("x", 12) @ np.array([[0, 1., 0], [0, 0, 1.], [1, 0, 0]]).T
-    w[:3, 3] = hand[:3]
-    f = w[:3, 3] + w[:3, 1] * .30
-    g = np.random.default_rng(4)
-    n = 90                                                          # пламя на папке
-    v = g.random(n)
-    fp = f + w[:3, 1] * g.uniform(-.24, .26, (n, 1)) + w[:3, 2] * g.uniform(-.2, .2, (n, 1)) + np.stack([.05 * np.sin(9 * v), 0 * v, v * .55], 1)
-    fire = np.hstack([fp, (.055 * (1 - v) + .012)[:, None], np.zeros((n, 3)), np.zeros((n, 1)), np.array([3.2, 1.25, .28]) * ((1 - v) ** 1.3 * g.uniform(.3, 1., n))[:, None], np.zeros((n, 1))])
+    wf, fire, lf, f = burning(P, t=.3, up=(.30, .1, 1.))
     m = wa[0][1]
     mz, d = (m @ np.array([0, .46, -.03, 1.]))[:3], wr - (m @ np.array([0, .46, -.03, 1.]))[:3]
     u = d / np.linalg.norm(d)
@@ -468,28 +479,22 @@ def shot():
     fl += [[*(mz + v * .09), .016, *(v * .2), 0, 1.4, 3.4, 5.4, 0] for v in (x, -x, y_, -y_)] + [[*(mz + u * .12), .035, *(u * .26), 0, 1.6, 4., 6.5, 0]]      # вспышка крестом
     fl = np.array(fl, float)
     sp = [dict(p=(0.2, 15.5, 4.2), d=(-.02, -1, -.24), a=86, r=30, c=(62, 82, 116), soft=.7), dict(p=(-1.8, -1.4, 3.2), d=(.36, .9, -.22), a=50, r=16, c=(26, 25, 24), soft=.8)]
-    L = [(tuple(f + (0, -.25, .1)), 5., (4.2, 1.9, .6), .3), (tuple(mz + (0, .1, 0)), 4., (.6, 1.8, 3.), .3), ((-.9, -1.2, 2.2), 3.4, (.5, .55, .7), .5)]
+    L = lf + [(tuple(mz + (0, .1, 0)), 4., (.6, 1.8, 3.), .3), ((-.9, -1.2, 2.2), 3.4, (.5, .55, .7), .5)]
     sm = np.vstack([fog(60, (-2.2, 4, .05), (2.2, 15, .5), (.5, 1.2), (.040, .046, .058), .30, 2)])
-    return fr(S, cam((.66, -1.5, 1.30), (.34, 5.4, 1.98), 44, 1, 16, 6.3), [D, P, A], wa + [("folder", w)], spots=sp, lights=L, smoke=sm, debris=np.array(B),
+    return fr(S, cam((.66, -1.5, 1.30), (.34, 5.4, 1.98), 44, 1, 16, 6.3), [D, P, A], wa + wf, spots=sp, lights=L, smoke=sm, debris=np.array(B),
               glow=np.vstack([fire, fl, fx.motes(1., (.55, -1.9, 1.28), (0, 1, .05), col=(1., .7, .4), k=.8)]), post=dict(expo=1.15, con=.18, shad=(0, .001, .004)))
 
 
 def pov():
     """От лица 1DEX1: архив, пистолет с крестом в двух руках, Хозяин с горящей папкой тянется к камере."""
     S = dict(ROOM, haze=.036, svol=1.7, emk=.0)
-    D = F.demon(0, .30, 5.0, 2, dict(chest=(16, -6, 0), head=(-16, -8, 6), armL=(-50, -46, 0), foreL=(-58, 0, 0), armR=(-62, 46, 0), foreR=(-26, 0, 0), thighR=(-30, 6, 0), shinR=(36, 0, 0)), grip=.35, eyes=6.)
+    A = dict(chest=(16, -6, 0), head=(-16, -8, 6), armR=(-62, 46, 0), foreR=(-26, 0, 0), thighR=(-30, 6, 0), shinR=(36, 0, 0))
+    A.update(F.reach(dict(x=.30, y=5.0, yaw=2, ang=A), "L", (1.34, 3.95, 2.40), tip=(.22, -.15, 1), face=(-.28, -1, -.05), palm=(7.43, .35, 7.8), seed=(-17, 23, 23, -117, -49, -37, -28)))
+    D = F.demon(0, .30, 5.0, 2, {**A, **F.pinch("L")}, grip=.35, eyes=6.)
     A, wa, e, _ = me(dict(x=-.05, y=1.0, yaw=180, **TWO), "pistol_cross", (.14, .42, 1.36), (-.12, 1., .16), (0, 0, -1), eye=(0, 3.4, 29.6))
     M = D[0]["M"]
-    hand = M[F.BI["handL"]] @ np.array([8.4, 0, 6.8, 1.])
-    w = np.eye(4)
-    w[:3, :3] = models.rot("y", -14) @ models.rot("x", 10) @ np.array([[0, 1., 0], [0, 0, 1.], [1, 0, 0]]).T
-    w[:3, 3] = hand[:3]
-    f = w[:3, 3] + w[:3, 1] * .30
-    g = np.random.default_rng(4)
-    n = 90
-    v = g.random(n)
-    fp = f + w[:3, 1] * g.uniform(-.24, .26, (n, 1)) + w[:3, 2] * g.uniform(-.2, .2, (n, 1)) + np.stack([.05 * np.sin(9 * v), 0 * v, v * .55], 1)
-    glow = [np.hstack([fp, (.055 * (1 - v) + .012)[:, None], np.zeros((n, 3)), np.zeros((n, 1)), np.array([3.2, 1.25, .28]) * ((1 - v) ** 1.3 * g.uniform(.3, 1., n))[:, None], np.zeros((n, 1))])]
+    wf, fire, lf, f = burning(D, t=.1)
+    glow = [fire]
     B, L = [], []
     for i, (x, z, k) in enumerate(((-2.2, 30.4, "chest"), (2.6, 28.6, "chest"), (.6, 24.6, "belly"))):      # пробоины светятся голубым, из них течёт
         p = (M[F.BI[k]] @ np.array([x, -4.4 if k == "chest" else -2.8, z, 1.]))[:3]
@@ -498,9 +503,24 @@ def pov():
         B += blood.spray(p, (.4 - .5 * i, -2.6, .8), 170, spread=.5, t=.30, dt=.30, seed=10 + i, tone="dark")
     B += blood.pool(.5, 3.7, .30, seed=4, tone="dark") + blood.pool(-.1, 3.2, .16, seed=8, tone="dark")
     sp = [dict(p=(0.2, 15.5, 4.2), d=(-.02, -1, -.24), a=86, r=30, c=(62, 82, 116), soft=.7), dict(p=tuple(wa[0][1][:3, 3] + (0, .2, 0)), d=(.10, 1, .10), a=46, r=14, c=(60, 62, 66), soft=.8)]
-    L += [(tuple(f + (0, -.25, .1)), 5., (4.2, 1.9, .6), .3), (tuple(e + (-.5, -.1, .3)), 2.0, (.5, .58, .75), .5)]
+    L += lf + [(tuple(e + (-.5, -.1, .3)), 2.0, (.5, .58, .75), .5)]
     sm = np.vstack([fog(60, (-2.2, 4, .05), (2.2, 15, .5), (.5, 1.2), (.040, .046, .058), .30, 2)])
-    return fr(S, cam(e, (.14, 4.6, 1.92), 62, 0, 4, 3.4), [D, A], wa + [("folder", w)], spots=sp, lights=L, smoke=sm, debris=np.array(B), glow=np.vstack(glow), post=dict(expo=1.15, con=.18, shad=(0, .001, .004)))
+    return fr(S, cam(e, (.14, 4.6, 1.92), 62, 0, 4, 3.4), [D, A], wa + wf, spots=sp, lights=L, smoke=sm, debris=np.array(B), glow=np.vstack(glow), post=dict(expo=1.15, con=.18, shad=(0, .001, .004)))
+
+
+def folder():
+    """Крупно: папка 667 горит в кисти Хозяина."""
+    f = pov()
+    f = f(1.) if callable(f) else f
+    w = [m for k, m in f["weapons"] if k == "folder_burn"][0]
+    c = w[:3, 3] + w[:3, 1] * .26
+    d = np.array(f["cam"]["eye"], float) - c
+    d /= np.linalg.norm(d)
+    v = d * .86 + np.cross((0, 0, 1.), d) * .42
+    v /= np.linalg.norm(v)
+    q = dict(f, cam=cam(tuple(c + v * 2.5), tuple(c + (-.22, 0, .02)), 32, 0, 5.6, 2.5), chars=f["chars"][:1], weapons=[x for x in f["weapons"] if x[0] == "folder_burn" or x[0].startswith("flame")],
+             lights=f["lights"] + [(tuple(c + v * 1.5 - w[:3, 1] * .3), 2.6, (.34, .30, .28), .4)])
+    return lambda t: q
 
 
 def pov_lift():
