@@ -122,7 +122,9 @@ if __name__ == "__main__":
     W, H = map(int, sys.argv[1].split("x"))
     n, out = int(sys.argv[2]), sys.argv[3]
     import scenes_still
+    import scenes_places
     ALL.update(scenes_still.ALL)
+    ALL.update(scenes_places.ALL)
     E = eng.Engine(W, H)
     scenes_still.E = E
     for k in sys.argv[4:]:

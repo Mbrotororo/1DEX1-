@@ -11,6 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", "ice-short"), os.path.join(HERE, "..", "army-short")]
 import assets                                                       # noqa: E402
 import blood
+import clothes
+import food
 import gear                                                         # noqa: E402
 import guns                                                         # noqa: E402
 from assets import HIPS, CHEST, HEAD, ARM_R, ARM_L, LEG_R, LEG_L, bleed      # noqa: E402
@@ -281,7 +283,7 @@ def skin_face(tone, hair, beard=None, stache=None, eye=(60, 80, 96), brow=None, 
         r(8, 14, 8, 2, beard), r(8, 13, 1, 1, beard), r(15, 13, 1, 1, beard), r(4, 13, 4, 3, beard), r(16, 13, 4, 3, beard), r(16, 0, 8, 3, beard)
         r(10, 14, 4, 1, tuple(int(q * .7) for q in tone), 2)
     if stache:
-        r(9, 13, 6, 1, stache), r(9, 14, 1, 1, stache), r(14, 14, 1, 1, stache)
+        r(9, 14, 6, 1, stache), r(8, 13, 1, 1, stache), r(15, 13, 1, 1, stache), r(8, 14, 1, 1, stache), r(15, 14, 1, 1, stache)
     if scar:
         for x, y in ((14, 10), (14, 12), (13, 13), (13, 14)):
             a[y, x, :3] = (196, 120, 108)
@@ -290,13 +292,16 @@ def skin_face(tone, hair, beard=None, stache=None, eye=(60, 80, 96), brow=None, 
     return a
 
 
+LOOK = dict(master=dict(tone=(206, 164, 140), hair=(176, 174, 172), beard=(196, 194, 190), eye=(70, 104, 130)),
+            cook=dict(tone=(214, 160, 130), hair=(98, 62, 38), stache=(112, 70, 42), bald=True, eye=(70, 50, 36)),
+            teach=dict(tone=(222, 180, 154), hair=(92, 62, 40), eye=(74, 110, 84)),
+            mute=dict(tone=(188, 146, 122), hair=(38, 34, 34), beard=(58, 52, 50), eye=(120, 130, 136), scar=True))                       # лица крестоносцев
+
+
 def crusader(kind):
     """kind: master (Магистр), cook (Повар), teach (Учитель), mute (Молчун); с «_face» — без шлема."""
     kind, _, bare = kind.partition("_")
-    face = dict(master=dict(tone=(206, 164, 140), hair=(176, 174, 172), beard=(196, 194, 190), eye=(70, 104, 130)),
-                cook=dict(tone=(214, 160, 130), hair=(60, 38, 26), stache=(52, 32, 22), bald=True, eye=(70, 50, 36)),
-                teach=dict(tone=(222, 180, 154), hair=(92, 62, 40), eye=(74, 110, 84)),
-                mute=dict(tone=(188, 146, 122), hair=(38, 34, 34), beard=(58, 52, 50), eye=(120, 130, 136), scar=True))[kind]
+    face = LOOK[kind]
     m = Model(dict(master=11, cook=12, teach=13, mute=14)[kind], 1024, 4)
     m.body(skin_face(**face))
     st = dict(master=STEEL, cook=STEEL, teach=BRIGHT, mute=RUST)[kind]
@@ -583,6 +588,13 @@ def film_skins():
         a = up(np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "skins", f + ".png")).convert("RGBA")))
         out[n] = (a, z(a))
     out.update(web_skins())
+    for n, f in clothes.WEAR.items():                               # крестоносцы дома, до сбора
+        a = skin_face(**LOOK[n.split("_")[0]])
+        f(a)
+        b = a.copy()
+        for c in (9, 13):
+            b[12, c:c + 2, :3] = (a[11, 8, :3] * .84).astype(np.uint8)
+        out[n], out[n + "_blink"] = (up(a), z(up(a))), (up(b), z(up(b)))
     return out
 
 
@@ -667,6 +679,10 @@ def items():
     add2("handset", tube, .036, (2.6, 5.), depth=dict(k=2.4, K=2.4))
     ck = np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "minecraft_assets", "12_items_all", "cookie.png")).convert("RGBA"))[:16, :16]
     out["cookie"] = (*gear.item_mesh(ck, (8, 5), .032), (0., 0., 1.), .2)
+    ws = np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "minecraft_assets", "12_items_all", "wooden_sword.png")).convert("RGBA"))[:16, :16]
+    out["woodsword"] = (*gear.item_mesh(ws, (3.2, 3.2), .046), (0., 0., 1.), .7)
+    for n, (v, im) in food.items().items():
+        out[n] = (v, im, (0., 0., 0.), .2)
     hf = ck.copy()
     jag = [8, 7, 8, 9, 8, 7, 7, 8, 9, 9, 8, 7, 8, 8, 9, 8]
     for i in range(16):
