@@ -230,7 +230,7 @@ def k_foam():
     hr, hl = (.16, .34, 1.16), (-.08, .36, 1.00)
     A = Act("std", [(a, dict(x=-.30, y=5.9, yaw=4, sf=.4, Rl=hr, Ll=hl, hp=2)), (36.0, dict(yaw=22)), (36.5, dict(yaw=-24)), (36.8, dict(yaw=-10, cp=-10, cy=30, Rl=(.34, .12, 1.50), Ll=(.10, .20, 1.36))), (th, dict(y=5.5, foot=1., cp=20, cy=-20, Rl=(.10, .48, 1.40), Ll=(-.16, .44, 1.30)), "in"), (37.3, dict(cy=-34, cp=26, Rl=(.06, .42, 1.2), Ll=(-.24, .36, 1.08))), (b, dict(cy=-10, cp=8, Rl=hr, Ll=hl, y=5.9))], a, b, skin="dex", vest=True, seed=2, left=lambda t, so: [neck(so, t)])
     N = [shade([*P.walkto((1.9, .6), (1.15, 3.7), 35.2, 36.1, arp=80, alp=80), (36.5, dict(run=0., cp=-22, hp=-20, arp=110, alp=120, arb=80, alb=80, x=1.4, y=3.2)), (b, dict(x=1.7, y=2.6, cp=-10))], a, b, seed=6),
-         evil(6, [*P.walkto((-1.6, -.6), (-.55, 3.0), 35.2, 36.4, arp=80, alp=70), (36.8, dict(run=0., cp=-20, hp=-20, arp=110, alp=120, arb=80, alb=80, y=2.6)), (b, dict(y=2.0))], 6)]
+         evil(6, [*P.walkto((-2.3, -.6), (-1.35, 3.0), 35.2, 36.4, arp=80, alp=70), (36.8, dict(run=0., cp=-20, hp=-20, arp=110, alp=120, arb=80, alb=80, y=2.6)), (b, dict(y=2.0))], 6)]
     N3 = shade([*P.walkto((-.2, .2), (-.34, 4.40), 35.7, 37.0, arp=80, alp=90)], a, b, seed=7)
     c = Cam((35.5, dict(eye=(-3.5, 6.2, 1.42), tgt=(.3, 4.55, 1.18), fov=50, ap=5, f=(-.3, 5.6, 1.3))), (37.7, dict(eye=(-3.3, 5.9, 1.36), tgt=(.2, 4.6, 1.14), fov=48)), hand=1., seed=11, shake=[(th, .8, 6)])
 
