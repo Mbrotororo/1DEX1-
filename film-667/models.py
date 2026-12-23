@@ -10,6 +10,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", "ice-short"), os.path.join(HERE, "..", "army-short")]
 import assets                                                       # noqa: E402
+import blood
 import gear                                                         # noqa: E402
 import guns                                                         # noqa: E402
 from assets import HIPS, CHEST, HEAD, ARM_R, ARM_L, LEG_R, LEG_L, bleed      # noqa: E402
@@ -473,7 +474,10 @@ def std(skins):
 
 # скины из интернета (skins/web, источники — в skins/web/README.md): имя → (строки глаз, столбцы левого глаза); правый симметричен
 WEB = dict(girl=((13, 14), (9, 10)), husband=((13, 14), (9, 10)), cop=((12,), (9, 10)), anchor=((13, 14), (9, 10)), guard=((13,), (9, 10)), agent1=((12,), (9, 10)), agent2=((11, 12), (9, 10)), agent3=((12,), (9, 10)),
-           agent4=((12,), (9, 10)), man1=((13, 14), (9, 10)), man2=((13, 14), (9, 10)), man3=((13, 14), (9, 10)), man4=((12, 13), (9, 10)), man5=((11, 12), (9, 10)), man6=((13, 14), (9, 10)), man7=((13, 14), (9, 10)), man8=((12, 13), (9, 10)))
+           agent4=((12,), (9, 10)), man1=((13, 14), (9, 10)), man2=((13, 14), (9, 10)), man3=((13, 14), (9, 10)), man4=((12, 13), (9, 10)), man5=((11, 12), (9, 10)), man6=((13, 14), (9, 10)), man7=((13, 14), (9, 10)), man8=((12, 13), (9, 10)),
+           cop2=((12,), (9, 10)), cop3=((12, 13), (9, 10)), cop4=((12,), (9, 10)), cop5=((12,), (9, 10)), cop6=((12,), (9, 10)), cop7=((12,), (9, 10)), cop8=((12,), (9, 10)), cop9=((12,), (9, 10)), cop10=((12,), (9, 10)),
+           cop11=((12, 13), (9, 10)), cop12=((12, 13), (9, 10)), cop13=((12, 13), (9, 10)))
+COPS = ["cop", *(f"cop{i}" for i in range(2, 14))]                  # тринадцать разных полицейских
 SLIM = set()                                                        # у кого тонкие руки (модель Алекс)
 
 
@@ -497,7 +501,7 @@ def web_skins():
             evil[8:16, x:x + 8, :3] = (evil[8:16, x:x + 8, :3] * np.array([.70, .74, .80])).astype(np.uint8)
         for r, c in eye:
             evil[r, c, :3], evil[r, c + 32, 3] = 255, 0
-        for k, a in (("", base), ("_blink", lid), ("_evil", evil)):
+        for k, a in (("", base), ("_blink", lid), ("_evil", evil), *([("_blood", blood.stain(base, len(out)))] if n in COPS else [])):
             b = gear._up(bleed(a))
             b = wide(b) if n in SLIM else b
             e = np.zeros(b.shape[:2], np.uint8)
@@ -540,6 +544,8 @@ def film_skins():
     d = np.array(Image.open(os.path.join(HERE, "..", "army-short", "skins", "1dex1.png")).convert("RGBA"))
     up = lambda a: gear._up(bleed(a))                                # noqa: E731
     out["dex"] = (up(d), z(up(d)))
+    s = up(blood.stain(d, 4, .7))
+    out["dex_blood"] = (s, z(s))
     a = d.copy()
     for x0 in (1, 5):
         a[13, 8 + x0:8 + x0 + 2, :3], a[14, 8 + x0:8 + x0 + 2, :3] = (0xca, 0x93, 0x78), (0x9a, 0x6c, 0x58)

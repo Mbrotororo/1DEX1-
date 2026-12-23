@@ -2,6 +2,7 @@
 import numpy as np
 import moderngl
 import models                                                       # noqa: F401  (пути)
+import blood
 import gear
 import glsl as G
 import rend
@@ -29,6 +30,7 @@ float wave(vec2 p){ if(off.w==0.) return 1.; if(abs(off.w)>1.5) p=floor(p/20.)*2
               # лампы: emk; город (вид 1.25): волна; мигалки: 1.42 красная, 1.47 синяя
               ("o1=vec4(n,ve.x);", "float em=ve.x; if(ve.y>1.2&&ve.y<1.4) em*=wave(vw.xy); else if(ve.y>1.4&&ve.y<1.5) em*=step(.5,fract(t*1.9+(ve.y>1.45?.5:0.)))*step(.22,fract(t*7.6)); else if(ve.y>.5&&ve.y<1.1) em*=emk; o1=vec4(n,em);"),
               ("sqrt(clamp(vl.rgb,0.,1.))", "sqrt(clamp(vl.rgb*mix(1.,wave(vw.xy),offl),0.,1.))"))
+DEB_VS = _sub(G.DEB_VS, ("ve=vec2(mi.z,", "ve=vec2(abs(mi.z),"))         # свечение < 0 — мокрый блеск (кровь)
 LIGHT = _sub(
     G.LIGHT,
     ("uniform vec4 LP[14]; uniform vec4 LC[14];", "uniform vec4 LP[14]; uniform vec4 LC[14];\nuniform int nS; uniform mat4 SPM[2]; uniform vec4 SPP[2], SPD[2], SPC[2]; uniform sampler2DShadow SS0, SS1; uniform float svol;"),
@@ -52,8 +54,8 @@ class Engine(rend.Engine):
         self.pchar, self.pchar_s = P(CHAR_VS, G.CHAR_FS), P(CHAR_VS, G.CHAR_SH_FS)
         self.pitem, self.pitem_s = P(G.ITEM_VS, G.ITEM_FS), P(G.ITEM_VS, G.ITEM_SH_FS)
         self.pset, self.pset_s = P(G.SET_VS, SET_FS), P(G.SET_VS, G.SET_SH_FS)
-        self.pdeb, self.pdeb_s = P(G.DEB_VS, SET_FS), P(G.DEB_VS, G.SET_SH_FS)
-        self.psmoke, self.pglow, self.prib = P(G.SMOKE_VS, G.SMOKE_FS), P(G.GLOW_VS, G.GLOW_FS), P(G.RIB_VS, G.RIB_FS)
+        self.pdeb, self.pdeb_s = P(DEB_VS, SET_FS), P(DEB_VS, G.SET_SH_FS)
+        self.psmoke, self.pglow, self.prib = P(G.SMOKE_VS, G.SMOKE_FS), P(G.GLOW_VS, G.GLOW_FS), P(G.RIB_VS, _sub(G.RIB_FS, ("pow(vu.y,2.2)", "pow(max(vu.y,0.),2.2)")))
         F = lambda f: P(G.FULL, f)                                  # noqa: E731
         self.plight, self.pcopy, self.pacc = F(LIGHT), F(G.COPY), F(G.ACC)
         self.pdown, self.pup, self.pdof, self.pwhip, self.ppost = F(G.DOWN), F(G.UP), F(G.DOF), F(G.WHIP), F(G.POST)
@@ -107,13 +109,14 @@ class Engine(rend.Engine):
             self.items[k] = (c.vertex_array(self.pitem, [(b, "3f 3f 2f", "p", "n", "uv"), (ib, "4f 4f 4f 4f/i", "r0", "r1", "r2", "gl")]),
                              c.vertex_array(self.pitem_s, [(b, "3f 12x 2f", "p", "uv"), (ib, "4f 4f 4f 16x/i", "r0", "r1", "r2")]), ib, len(v), t, gl)
         self.B = gear.Blocks()
+        blood.tiles(self.B)
         self.sets, self.lamps, self.solid = {}, {}, {}
         q = []
         for d, a, b in world.DIRS:
             d, a, b = (np.array(z, float) for z in (d, a, b))
             P = [((d + a * u + b * w) * .5, ((u + 1) / 2, 1 - (w + 1) / 2)) for u, w in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             q += [(*P[i][0], *d, *P[i][1]) for i in (0, 1, 2, 0, 2, 3)]
-        b, self.dib = c.buffer(np.array(q, F4).tobytes()), c.buffer(reserve=64 * 2000)
+        b, self.dib = c.buffer(np.array(q, F4).tobytes()), c.buffer(reserve=64 * 24000)
         self.vdeb = c.vertex_array(self.pdeb, [(b, "3f 3f 2f", "p", "n", "uv"), (self.dib, "4f 4f 4f 4f/i", "r0", "r1", "r2", "mi")])
         self.vdeb_s = c.vertex_array(self.pdeb_s, [(b, "3f 3f 2f", "p", "n", "uv"), (self.dib, "4f 4f 4f 4f/i", "r0", "r1", "r2", "mi")])
         q = np.array([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, -.5), (.5, .5), (-.5, .5)], F4)

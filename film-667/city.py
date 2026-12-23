@@ -806,6 +806,9 @@ def streets(s, g):
     # проспект у перекрёстка: полиция поперёк дороги, машина ФБР у подъезда
     car(s, 2.1, -24.5, 62, "blue_concrete#5a6274", "police")
     car(s, -4.55, -13.5, 180, "gray_concrete#5c606a", "fbi")
+    car(s, -3.05, -22.2, -66, "blue_concrete#5a6274", "police")
+    car(s, 4.3, -31.2, 168, "white_concrete#9aa0a8", "police")
+    car(s, -4.4, -39.8, 14, "white_concrete#9aa0a8", "police")
     s.lamps.append(((1.0, -26.0, 1.0), (1., .92, .75), .7))
 
 
