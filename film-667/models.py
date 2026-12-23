@@ -570,8 +570,16 @@ def film_skins():
                 a[y + 9:y + 13, x + 1:x + 7, :3] = 14
         out[n] = (a, e)
     for n, f in (("shade", "06_prizrak"),):
-        a = up(np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "skins", f + ".png")).convert("RGBA")))
+        q = np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "skins", f + ".png")).convert("RGBA"))
+        a = up(q)
         out[n] = (a, z(a))
+        b, e = q.copy(), np.zeros(q.shape[:2], np.uint8)            # глаза закрыты / горят (после титров)
+        for x0 in (8, 40):
+            m = (q[8:16, x0:x0 + 8, :3].max(-1) > 90) & (q[8:16, x0:x0 + 8, 3] > 0)
+            b[8:16, x0:x0 + 8, :3][m] = 9
+            e[8:16, x0:x0 + 8][m] = 255
+        out[n + "_shut"] = (up(b), z(a))
+        out[n + "_lit"] = (a, np.kron(e, np.ones((a.shape[0] // 64, a.shape[1] // 64), np.uint8)))
     out.update(web_skins())
     for n, f in clothes.WEAR.items():                               # крестоносцы дома, до сбора
         a = skin_face(**LOOK[n.split("_")[0]])

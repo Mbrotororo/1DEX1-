@@ -136,3 +136,53 @@ def onair(im, t, t0, dead):
             x[a:a + H // 30] = np.roll(x[a:a + H // 30], int(g.integers(-W // 8, W // 8)), 1)
         x = x * (1 - k) + n[..., None] * 200 * k
     return np.clip(x, 0, 255).astype("u1")
+
+
+CREDITS = [("ПАПКА", .075, (.86, .90, .95), .02), ("667", .150, (1., .06, .05), .12),
+           ("В РОЛЯХ", .030, (.55, .58, .64), .035), ("1DEX1", .046, (.90, .82, 1.), .012), ("Jony_XD", .046, (.90, .82, 1.), .08),
+           ("КРЕСТОНОСЦЫ", .030, (.55, .58, .64), .035), ("Магистр", .042, (1., .86, .46), .010), ("Повар", .042, (1., .86, .46), .010), ("Учитель", .042, (1., .86, .46), .010), ("Молчун", .042, (1., .86, .46), .08),
+           ("ДЕМОНЫ", .030, (.55, .58, .64), .035), ("Хозяин", .042, (1., .20, .16), .010), ("Бык", .042, (1., .20, .16), .010), ("Шип", .042, (1., .20, .16), .010), ("Обломок", .042, (1., .20, .16), .08),
+           ("МУЗЫКА", .030, (.55, .58, .64), .035), ("Kevin MacLeod", .044, (.92, .92, .95), .014), ("incompetech.com", .030, (.80, .82, .86), .014), ("Creative Commons: By Attribution 4.0", .026, (.70, .72, .78), .024),
+           ("Unseen Horrors, Crypto, The Dread, Grave Blow", .024, (.70, .72, .78), .012), ("Lightless Dawn, Virtutes Instrumenti", .024, (.70, .72, .78), .012), ("Local Forecast - Elevator, Crusade, Heartbreaking", .024, (.70, .72, .78), .012), ("Satiate, Despair and Triumph, Rains Will Fall, Darkest Child", .024, (.70, .72, .78), .08),
+           ("ЗВУКИ И ТЕКСТУРЫ", .030, (.55, .58, .64), .035), ("Minecraft, Mojang Studios", .040, (.92, .92, .95), .14),
+           ("СПАСИБО, ЧТО ПОСМОТРЕЛИ", .046, (.86, .90, .95), .0)]
+_CR = {}
+
+
+def strip(W, H):
+    """Вся лента титров одной картинкой."""
+    if (W, H) not in _CR:
+        n = int(sum(h + g for _, h, _, g in CREDITS) * H) + 40
+        x = np.zeros((n, W, 3))
+        y = 20
+        for s, h, c, g in CREDITS:
+            m = mask(s)
+            hh = max(int(h * H * 9 / 8), 6)
+            ww = int(m.shape[1] * hh / m.shape[0])
+            a = np.asarray(Image.fromarray((m * 255).astype("u1")).resize((m.shape[1] * 8, m.shape[0] * 8), 0).resize((ww, hh), Image.LANCZOS), float) / 255
+            x0 = (W - ww) // 2
+            x[y:y + hh, x0:x0 + ww] = a[..., None] * np.array(c)
+            y += hh + int(g * H)
+        pad = H // 4
+        q = np.pad(x, ((pad, pad), (0, 0), (0, 0)))
+        f = lambda r: np.stack([glow(q[..., i], r) for i in range(3)], -1)      # noqa: E731
+        _CR[W, H] = (q * 1.15 + f(10 * W / 1920) * .45 + f(44 * W / 1920) * .20).astype("f4")
+    return _CR[W, H]
+
+
+def credits_len(H=1080):
+    return (sum(h * 9 / 8 + g for _, h, _, g in CREDITS) * H + H * 1.0) / 120.
+
+
+def credits(t, W, H, dur):
+    """Титры едут вверх: ровно два пикселя за кадр на 1080p."""
+    x = strip(W, H)
+    pad = H // 4
+    y = int(round(t * 120 * W / 1920)) - H + pad
+    o = np.zeros((H, W, 3), "f4")
+    a, b = max(y, 0), min(y + H, len(x))
+    if b > a:
+        o[a - y:b - y] = x[a:b]
+    e = np.clip((dur - t) / .6, 0, 1)
+    v = np.clip(np.minimum(np.arange(H), np.arange(H)[::-1]) / (H * .10), 0, 1)[:, None, None]      # края мягкие
+    return out(o * v * e, t)

@@ -363,3 +363,48 @@ def _city(B):
 
 
 SETS["city"] = _city
+
+
+def vault(B):
+    """Дальний зал архива (после титров): шкафы 666, 667 и открытый пустой 668, рядом столик с телефоном."""
+    import city as C
+    s = Set((-9, -7, -2), (9, 6, 7), B, 5)
+    X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
+    s.mix(Z < 0, (s.block("polished_andesite", refl=1.15), 4), (s.block("polished_andesite#c8ccd2", refl=1.15), 3), (s.block("polished_deepslate", refl=1.2), 1), seed=1, sc=2.5, grain=.8)
+    inn = (np.abs(X) < 8) & (Y > -6) & (Y < 3) & (Z > 0) & (Z < 4)
+    s.mix((Z > 0) & ~inn, (s.block("light_gray_concrete#7d868d"), 3), (s.block("light_gray_concrete#727b82"), 2), seed=2)
+    s.g[inn & (Y > 2) & (np.mod(s.X, 4) == 2)] = s.block("polished_deepslate")
+    k = "polished_blackstone"
+    y = 2.0
+    for n, x in (("666", -3.2), ("667", 0.), ("668", 3.2)):
+        s.box((x, y - .02, 2.44), (.80, .40, .26), top=k, side=k)     # верх с номером
+        m = C.text(n, 1, 0)[4:12]
+        m = m[:, m.any(0).argmax():]
+        w = m.shape[1] - m[:, ::-1].any(0).argmax()
+        for r, c in np.argwhere(m[:, :w]):
+            s.box((x + (c - (w - 1) / 2) * .040, y - .428, 2.60 - r * .040), (.020, .006, .020), top="white_concrete", ex=(.55, 1.))
+        s.box((x, 2.66, 3.42), (.30, .05, .09), top="red_concrete", ex=(6., 1.))
+        if n != "668":
+            s.box((x, y, 1.09), (.80, .40, 1.09), top=k, side=k)
+            for z in (.42, 1.10, 1.78):
+                s.box((x, y - .41, z), (.70, .02, .28), top="netherite_block", side="netherite_block")
+            for a in (-36, 36):
+                for q in np.linspace(-1.05, 1.05, 8):
+                    d = np.array([np.sin(np.radians(a)), 0, np.cos(np.radians(a))])
+                    s.box(np.array([x, y - .47, 1.10]) + d * q, (.045, .03, .15), rot("y", a), top="iron_block#8a8a90")
+            s.box((x, y - .52, 1.10), (.13, .06, .16), top="gold_block")
+        else:
+            s.box((x, y + .37, 1.09), (.80, .03, 1.09), top=k, side=k)
+            for a in (-.765, .765):
+                s.box((x + a, y, 1.09), (.035, .40, 1.09), top=k, side=k)
+            s.box((x, y, .035), (.73, .37, .035), top=k, side=k)
+            a = np.radians(-104)                                    # дверца распахнута
+            h = np.array([x - .78, y - .42, 1.09])
+            s.box(h + np.array([np.cos(a), np.sin(a), 0]) * .76, (.76, .025, 1.05), rot("z", -104), top="netherite_block", side="netherite_block")
+    s.box((5.15, 1.75, .80), (.48, .34, .03), top="iron_block#8b9298", side="iron_block#7b8288")
+    for a in (-.42, .42):
+        s.box((5.15 + a, 1.75, .39), (.03, .30, .38), top="gray_concrete#8a8a90")
+    return s
+
+
+SETS["vault"] = vault
