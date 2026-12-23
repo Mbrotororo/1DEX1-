@@ -201,7 +201,7 @@ FACE = (0, -4.4, 37.6)                                              # между
 
 
 # ------------------------------------------------------- плащ и фартук
-def cloth(sol, i, p, sway=(2., 3., 4., 5.), fan=(4., 2., 2., 1.), wave=0.):
+def cloth(sol, i, p, sway=(2., 3., 4., 5.), fan=(4., 2., 2., 1.), wave=0., ph=0.):
     """Кости плаща и фартука человека i. sway — отклонение звеньев назад (сверху вниз)."""
     M = np.zeros((NB, 4, 4))
     M[:, 3, 3] = 1
@@ -214,7 +214,7 @@ def cloth(sol, i, p, sway=(2., 3., 4., 5.), fan=(4., 2., 2., 1.), wave=0.):
         for j in range(4):
             w = models.CW + models.CD * j
             xc, z1 = (s - 1) * w, 24.6 - models.CH_ * j
-            a = sway[j] + (max(-lean, -26.) + (legb * .55 if j == 0 else 0) if j == 0 else 0) + wave * np.sin(1.7 * j + 2.1 * s)
+            a = sway[j] + (max(-lean, -26.) + (legb * .55 if j == 0 else 0) if j == 0 else 0) + wave * np.sin(1.7 * j + 2.1 * s - ph)
             m = m @ about((xc, 3.1, z1), R3(a, -(s - 1) * fan[j], 0))
             M[CAPE0 + s * 4 + j] = m
     f = max(0., float(p["lrp"][i]), float(p["llp"][i]))
@@ -288,7 +288,7 @@ def clash(chars, weapons, boxes=(), eps=.02):
                             out.append(("тело", a, b, part + "/" + p2, round(d * 100, 1)))
             for j, (c2, h2, R2) in enumerate(boxes):
                 if (d := dep(P, c2, R2, h2)) > eps + .01:
-                    out.append(("тело", a, "декорация", tuple(np.round(c2, 1)), round(d * 100, 1)))
+                    out.append(("тело", a + "/" + part, "декорация", tuple(np.round(c2, 1)), round(d * 100, 1)))
     return out
 
 

@@ -1,4 +1,5 @@
 """Рендер «Папки 667»: движок «Побега из льда» + прожекторы с тенями и лучами, модели на 32 кости, мигание ламп."""
+import sys
 import numpy as np
 import moderngl
 import models                                                       # noqa: F401  (пути)
@@ -49,7 +50,7 @@ float hg(float c,float g)"""),
 class Engine(rend.Engine):
     def __init__(self, W=1920, H=1080):
         self.W, self.H = W, H
-        self.ctx = c = moderngl.create_standalone_context(backend="egl", require=450)
+        self.ctx = c = moderngl.create_standalone_context(require=450, **({} if sys.platform == "win32" else dict(backend="egl")))
         P = lambda v, f: c.program(vertex_shader=v, fragment_shader=f)      # noqa: E731
         self.pchar, self.pchar_s = P(CHAR_VS, G.CHAR_FS), P(CHAR_VS, G.CHAR_SH_FS)
         self.pitem, self.pitem_s = P(G.ITEM_VS, G.ITEM_FS), P(G.ITEM_VS, G.ITEM_SH_FS)
