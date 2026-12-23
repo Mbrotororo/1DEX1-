@@ -357,6 +357,7 @@ def room(B):
 
 # ------------------------------------------------------------------ пиццерия
 PIE = np.array([-.62, .24, .974])                                   # середина пиццы на доске
+BOXH = .085                                                         # она глубже: внутри дробовик
 BOX = np.array([.62, .22, .94])                                     # открытая коробка на столе: середина дна
 
 
@@ -372,21 +373,12 @@ def pizzabox(s, c, w=.46, h=.045, open_=None, R=None):
     s.solid_off(c + (0, 0, .008), (w, w, .008), R, top=inn, side=card)
     for a, b in (((w, 0), (.008, w)), ((-w, 0), (.008, w)), ((0, w), (w, .008)), ((0, -w), (w, .008))):
         s.solid_off(c + R @ np.array([a[0], a[1], h]), (b[0], b[1], h), R, top=inn, side=card)
-    T = R @ rot("x", open_)
-    hinge = c + R @ np.array([0, w, 2 * h])
-    s.solid_off(hinge + T @ np.array([0, -w, 0.]), (w, w, .008), T, top=inn, side=card)
-    m = C.text("ПИЦЦА", 1, 0)
-    a = np.zeros((48, 48, 3), np.uint8) + np.array([230, 220, 200], np.uint8)
-    a[6:42, 6:42][np.abs(np.hypot(*np.mgrid[-18:18, -18:18]) - 16) < 1.6] = (176, 30, 30)
-    t = m[4:13, :]
-    x0 = (48 - t.shape[1]) // 2
-    a[20:29, x0:x0 + t.shape[1]][t] = (176, 30, 30)
-    board(s, a, hinge + T @ np.array([-w, -2 * w, .0095]), T @ np.array([1., 0, 0]), T @ np.array([0, 1., 0]), px=2 * w / 48, key="lid")
+    # крышка живая: scenes_places.lid(угол)
 
 
 def kitchen(B):
     """Кухня пиццерии 11×7 м: дровяная печь, стальной стол, коробки, кастрюли."""
-    B("yellow_concrete#ffe8a0")                                     # сырные нити
+    B("yellow_concrete#ffe8a0"), B("white_concrete#e6dcc8"), B("white_terracotta#b89468")      # сырные нити, картон
     s = Set((-8, -6, -2), (8, 7, 6), B, 14)
     X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
     chk = (s.X + s.Y) % 2 == 0
@@ -428,7 +420,7 @@ def kitchen(B):
         s.solid_off((-1.6 + g.normal(0, .35), .35 + g.normal(0, .22), .9365), (g.uniform(.01, .04), g.uniform(.01, .04), .0015), rot("z", g.uniform(0, 90)), top="white_concrete")
     for i in range(7):                                              # стопка закрытых коробок и та самая, открытая
         pizzabox(s, (1.72 + g.uniform(-.02, .02), .42 + g.uniform(-.02, .02), .935 + i * .092), R=rot("z", g.uniform(-4, 4)))
-    pizzabox(s, BOX, open_=-104)
+    pizzabox(s, BOX, h=BOXH, open_=1)                                       # крышка — scenes_places.lid()
     # полки, кастрюли, тарелки, заказы на ленте
     for z in (1.7, 2.35):
         s.box((2.7, 3.72, z), (1.9, .28, .03), top="spruce_planks")

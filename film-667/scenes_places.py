@@ -196,6 +196,21 @@ def table():
     return W + [("basil", flat_("", (x, y, z), a)) for x, y, z, a in ((-1.33, .10, .936, 30), (-1.26, .18, .938, 100), (-1.36, .20, .940, -20), (.02, -.10, .936, 60))]
 
 
+def lid(open_=-104.):
+    """Крышка той самой коробки, открытая на угол. → (предметы, коробочки)"""
+    w, h = .46, P.BOXH
+    T = models.rot("x", open_)
+    g = P.BOX + (0, w, 2 * h)
+    M = np.eye(4)
+    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = T @ (0, 0, -1.), T @ (0, 1., 0), T @ (1., 0, 0), g + T @ np.array([0, -2 * w, .0125])
+    D = []
+    for z, c in ((.008, "white_concrete#e6dcc8"), (-.004, "white_terracotta#b89468")):
+        Q = np.eye(4)
+        Q[:3, :3], Q[:3, 3] = T * (np.array([w, w, .004]) * 2)[None], g + T @ np.array([0, -w, z])
+        D.append(blood.box(Q, S.E.B(c), .1, .5))
+    return [("pizzalabel", M)], D
+
+
 def pizzeria():
     """Повар открыл верхнюю коробку: внутри четырёхствольный дробовик."""
     S.E.need("kitchen")
@@ -210,7 +225,9 @@ def pizzeria():
     v = g.random(n)
     f = np.hstack([np.stack([-2.35 + g.uniform(-.45, .5, n), 4.8 + g.uniform(-.3, .3, n), 1.12 + v * .55], 1), (.10 * (1 - v) + .02)[:, None], np.zeros((n, 4)), np.array([3.4, 1.3, .25]) * ((1 - v) ** 1.2)[:, None], np.zeros((n, 1))])
     W, B, sm = pie()
-    W += table() + [G]
+    lw, lb = lid()
+    B += lb
+    W += table() + [G] + lw
     for i, x in enumerate((-2.62, -2.30, -1.98)):                   # огонь в печи
         m = np.eye(4)
         m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = (0, 1.1, 0), (0, 0, 1.15), (-1.1, 0, 0), (x + .1, 4.75 + .12 * i, 1.08)

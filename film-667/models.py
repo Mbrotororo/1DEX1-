@@ -739,6 +739,17 @@ def extra():
         v, im = item(z, dict(n=c), .030, (2.5, 3.5), glow="n")
         out[f"note{i}"] = (v, im, (0., 1.7, .1), .1)
     out["folderopen"] = folder_open()
+    kn = [".sSW", "ssSW", "ssSW", "ssSW"] + ["sSSW", "ssSW"] * 9 + [".sSW", "..tt", "..vV", "..Vv", "..vV", "..Vv", "..vV", "..vv"]     # длинный нож для пиццы
+    v, im = item(kn, dict(P, W=(230, 236, 242), V=(92, 58, 34), v=(70, 42, 26)), .031, (2.8, 2.5), depth=dict(s=.7, S=.6, W=.3, t=1.6, v=1.2, V=1.2))
+    out["pizzaknife"] = (v, im, (0., 0., 1.), .7)
+    import city                                                     # надпись на крышке коробки
+    m = city.text("ПИЦЦА", 1, 0)[4:13]
+    a = np.full((48, 48), ".")
+    a[6:42, 6:42][np.abs(np.hypot(*np.mgrid[-18:18, -18:18]) - 16) < 1.6] = "r"
+    x0 = (48 - m.shape[1]) // 2
+    a[20:29, x0:x0 + m.shape[1]][m] = "r"
+    v, im = item(["".join(z) for z in a], dict(r=(176, 30, 30)), .92 / 48, (24., 0.), depth=dict(r=.06))
+    out["pizzalabel"] = (v, im, (0., 0., 1.), .5)
     return out
 
 

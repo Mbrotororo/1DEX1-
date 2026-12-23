@@ -208,9 +208,10 @@ class Act:
     talk — [(с, до)] когда говорит, breath=(частота, размах), shiver — дрожь (градусы), kick — моменты отдачи, mod(t, p) — правка позы."""
 
     def __init__(s, model="std", keys=(), t0=None, t1=None, *, w=None, skin=None, vest=False, blink=True, eyes=1., idle=1., seed=0, talk=(), breath=None, shiver=0., kick=(), kickk=1.,
-                 mod=None, ew=1.6, sway=(3., 6., 8., 10.), shield=False, left=None, extra=(), name=None, stride=1.9, phase=0., diss=None, head=True):
+                 mod=None, ew=1.6, sway=(3., 6., 8., 10.), shield=False, left=None, extra=(), name=None, stride=1.9, phase=0., diss=None, head=True, size=None):
         s.model, s.w, s.skin, s.vest, s.blink, s.eyes, s.seed, s.talk, s.breath, s.shiver, s.kick, s.kickk, s.mod = model, w, skin, vest, blink, eyes, seed, talk, breath, shiver, kick, kickk, mod
         s.sway, s.shield, s.left, s.extra, s.name, s.diss, s.head = sway, shield, left, extra, name or (skin if isinstance(skin, str) else None) or model, diss, head
+        s.size = size
         t0 = keys[0][0] if t0 is None else t0
         t1 = keys[-1][0] if t1 is None else t1
         cur, prev, pl, K = dict(move.BASE, **SS.N0), None, None, []
@@ -228,16 +229,17 @@ class Act:
                 cur.pop("L", None), cur.pop("Ll", None)
             cur.update(d)
             q = {a: b for a, b in cur.items() if a not in ("hold", "R", "L", "Rl", "Ll")}
+            wp = lambda p: p if size is None else (np.array(p, float) - (cur["x"], cur["y"], 0)) / size[0] + (cur["x"], cur["y"], 0)      # noqa: E731,B023
             if cur.get("hold"):
                 h = cur["hold"]
                 o = h[3] if len(h) > 3 else {}
-                q = move.aim(q, h[0], h[1], h[2] if len(h) > 2 else None, prev=prev, world=o.get("world", False), wpn=o.get("wpn", w0), ew=o.get("ew", ew))
+                q = move.aim(q, wp(h[0]) if o.get("world") and not o.get("raw") else h[0], h[1], h[2] if len(h) > 2 else None, prev=prev, world=o.get("world", False), wpn=o.get("wpn", w0), ew=o.get("ew", ew))
                 if q["_err"][0] > .06:
                     print(f"   {s.name} t={k[0]:.2f}: рука не дотянулась {q['_err'][0]:.2f} м")
                 prev = q
             for a, sd, wd in (("R", "R", True), ("Rl", "R", False), ("L", "L", True), ("Ll", "L", False)):
                 if cur.get(a) is not None:
-                    o = reachh(q, sd, cur[a], wd, prev=pl if sd == "L" else None)
+                    o = reachh(q, sd, wp(cur[a]) if wd else cur[a], wd, prev=pl if sd == "L" else None)
                     if o["_miss"] > .06:
                         print(f"   {s.name} t={k[0]:.2f}: {sd} не дотянулась {o['_miss']:.2f} м")
                     q.update(o)
@@ -332,6 +334,8 @@ class Act:
             W.append(("shield", F.shield(so, low=3.4)))
         if s.left:
             W += s.left(t, so)
+        if s.size:                                                  # рост: дети маленькие и головастые, Повар великан
+            C, W = grown(C, W, so["root"][0][:3, 3], *s.size)
         if clash:
             CHECK.append((s, so, n))
         return C, W
@@ -836,3 +840,51 @@ def digits(s, p, r, u, px, c=(5., .25, .2), k=1.):
     P_ = np.array(p, float) + np.outer(x - (m.shape[1] - 1) / 2, np.array(r, float)) * px - np.outer(y - (m.shape[0] - 1) / 2, np.array(u, float)) * px
     n = len(P_)
     return np.hstack([P_, np.full((n, 1), px * .62), np.zeros((n, 4)), np.tile(np.array(c) * k, (n, 1)), np.zeros((n, 1))])
+
+
+def grown(C, W, root, k, head=1.):
+    """Персонаж и его предметы, увеличенные в k раз от точки на полу; голова ещё в head раз."""
+    T = np.diag([k, k, k, 1.])
+    T[:3, 3] = root * (1, 1, 0) * (1 - k)
+    H = np.diag([head, head, head, 1.])
+    H[:3, 3] = np.array([0, 0, 24.]) * (1 - head)
+    o = []
+    for q in C:
+        M = np.array([T @ m for m in q["M"]])
+        M[A_.HEAD] = M[A_.HEAD] @ H
+        o.append(dict(q, M=M))
+    return o, [(n, T @ m) for n, m in W]
+
+
+def ear(d, k="phone_on"):
+    """Хват телефона (phone_on) или трубки (handset) у правого уха для позы d → значение для hold."""
+    s, _ = F.human(dict(SS.N0, **{a: b for a, b in d.items() if a in move.BASE or a in SS.N0}))
+    H = s["M"][0][A_.HEAD]
+    p, y, z = (((-6.3, -4.0, 25.2), (0, .10, 1.), (0, 1., -.1)) if k == "phone_on" else ((-7.4, -1.8, 26.6), (0, .42, .91), (-1., 0, 0)))
+    n = lambda v: H[:3, :3] @ np.array(v, float) / np.linalg.norm(H[:3, 0])      # noqa: E731
+    return (tuple((H @ np.array([*p, 1.]))[:3]), tuple(n(y)), tuple(n(z)), dict(world=True, raw=True, ew=1.2))
+
+
+def gun(model, how="CARRY", tilt=0., **d):
+    """Поза крестоносца с дробовиком в двух руках (CARRY — у груди, AIM — у плеча)."""
+    H = getattr(SS, how)["sg_" + model]
+    return dict(H[2], tw=1., **{**dict(hold=(H[0], tuple(np.array(H[1], float) + (0, 0, tilt)), (-.58, 0, -.80) if how == "CARRY" else (0, 0, -1), dict(ew=1.6))), **d})
+
+
+def xf(D, T):
+    """Коробочки debris, перенесённые матрицей T."""
+    o = []
+    for q in D:
+        M = np.eye(4)
+        M[:3] = np.reshape(q[:12], (3, 4))
+        M = T @ M
+        o.append([*M[0], *M[1], *M[2], *q[12:]])
+    return o
+
+
+def bx(c, h, lay, R=None, wet=.1, tex=.5):
+    """Коробочка debris: середина, полуразмеры, материал."""
+    M = np.eye(4)
+    M[:3, :3] = (np.eye(3) if R is None else R) * (np.array(h, float) * 2)[None]
+    M[:3, 3] = c
+    return blood.box(M, SS.E.B(lay) if isinstance(lay, str) else lay, wet, tex)
