@@ -129,14 +129,20 @@ class Set:
             q = tuple(np.floor(np.array(p) - self.lo).astype(int) + 1)
             if all(0 <= a < b for a, b in zip(q, g.shape)):
                 L[q] = np.maximum(L[q], np.array(c) * k)
-        src = L.copy()
+        lz = getattr(self, "lz", None)                              # большой город: свет считается только у земли
+        Lz, so = (L[:, :, :lz].astype("f4"), solid[:, :, :lz]) if lz else (L, solid)
+        src = Lz.copy()
         for _ in range(22):
-            m = L.copy()
+            m = Lz.copy()
             for ax in range(3):
                 for s in (1, -1):
-                    m = np.maximum(m, np.roll(L, s, ax) * .80)
-            m[solid] = src[solid]
-            L = m
+                    m = np.maximum(m, np.roll(Lz, s, ax) * .80)
+            m[so] = src[so]
+            Lz = m
+        if lz:
+            L[:, :, :lz] = Lz
+        else:
+            L = Lz
         self.L = L
         out = []
         lo = self.lo - 1
@@ -170,8 +176,8 @@ class Set:
             flip = V[:, 0, 12] + V[:, 2, 12] < V[:, 1, 12] + V[:, 3, 12]           # диагональ — чтобы тень в углу не ломалась
             T = np.where(flip[:, None, None], V[:, [1, 2, 3, 1, 3, 0]], V[:, [0, 1, 2, 0, 2, 3]])
             out.append(T.reshape(-1, 15))
-        if self.extra:
-            e = np.array(self.extra)
+        if len(self.extra):
+            e = np.asarray(self.extra)
             q = np.clip(np.floor(e[:, 9:12] - self.lo).astype(int) + 1, 0, np.array(g.shape) - 1)
             li = L[q[:, 0], q[:, 1], q[:, 2]]
             out.append(np.hstack([e[:, :9], li, e[:, 12:15]]))

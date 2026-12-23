@@ -93,7 +93,7 @@ def local(p, v):
     return np.array([np.cos(a) * x - np.sin(a) * y, np.sin(a) * x + np.cos(a) * y, u])
 
 
-def aim(d, grip, dirn, edge=None, prev=None, world=False, wpn=None):
+def aim(d, grip, dirn, edge=None, prev=None, world=False, wpn=None, ew=.5):
     """Углы правой руки, чтобы кулак был в grip, клинок смотрел по dirn (edge — куда лезвием).
     d — поза корпуса; grip/dirn в осях бойца (grip от точки под тазом) или мира."""
     q = dict(BASE, **d)
@@ -123,7 +123,7 @@ def aim(d, grip, dirn, edge=None, prev=None, world=False, wpn=None):
         W = _weapon(M, a)[0]
         e = [(W[:3, 3] - G) * 9, (W[:3, 1] - D) * 2.2]
         if E is not None:
-            e.append((W[:3, 2] - E) * .5)
+            e.append((W[:3, 2] - E) * ew)
         if WP is not None:                                          # оружие не сквозь свою голову и грудь
             w = W @ WP.T
             h, c = (Hi @ w)[:3], (Ci @ w)[:3]

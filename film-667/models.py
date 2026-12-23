@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", "ice-short"), os.path.join(HERE, "..", "army-short")]
 import assets                                                       # noqa: E402
 import gear                                                         # noqa: E402
+import guns                                                         # noqa: E402
 from assets import HIPS, CHEST, HEAD, ARM_R, ARM_L, LEG_R, LEG_L, bleed      # noqa: E402
 
 NB = 32                                                             # костей у модели
@@ -444,6 +445,68 @@ def std(skins):
     return dict(v=v, im=np.stack([s[0] for s in skins.values()]), em=np.stack([s[1] for s in skins.values()]), idx={k: i for i, k in enumerate(skins)})
 
 
+# скины из интернета (skins/web, источники — в skins/web/README.md): имя → (строки глаз, столбцы левого глаза); правый симметричен
+WEB = dict(girl=((13, 14), (9, 10)), husband=((13, 14), (9, 10)), cop=((12,), (9, 10)), anchor=((13, 14), (9, 10)), guard=((13,), (9, 10)), agent1=((12,), (9, 10)), agent2=((11, 12), (9, 10)), agent3=((12,), (9, 10)),
+           agent4=((12,), (9, 10)), man1=((13, 14), (9, 10)), man2=((13, 14), (9, 10)), man3=((13, 14), (9, 10)), man4=((12, 13), (9, 10)), man5=((11, 12), (9, 10)), man6=((13, 14), (9, 10)), man7=((13, 14), (9, 10)), man8=((12, 13), (9, 10)))
+SLIM = set()                                                        # у кого тонкие руки (модель Алекс)
+
+
+def web_skins():
+    """Скин, он же с закрытыми глазами и он же искажённый (белые глаза, бледнее)."""
+    U, out = gear.UP, {}
+    for n, (rows, cols) in WEB.items():
+        q = np.array(Image.open(os.path.join(HERE, "skins", "web", n + ".png")).convert("RGBA"))
+        if q[20, 54, 3] < 128 or q[24, 55, 3] < 128:
+            SLIM.add(n)
+        eye = [(r, c) for r in rows for c in (*cols, *(23 - c for c in cols))]
+        hat = q[8:16, 40:48].copy()
+        base, lid = q.copy(), q.copy()
+        near = [q[r, c, :3] for r, c in ((rows[-1] + 1, 11), (rows[-1] + 1, 12))]
+        skin = np.mean(near, 0)
+        for r, c in eye:
+            lid[r, c, :3] = skin * (.80 if r == rows[-1] else .92)
+            lid[r, c + 32, 3] = 0 if hat[r - 8, c - 8, 3] else q[r, c + 32, 3]
+        evil = q.copy()
+        for x in (8, 40):
+            evil[8:16, x:x + 8, :3] = (evil[8:16, x:x + 8, :3] * np.array([.70, .74, .80])).astype(np.uint8)
+        for r, c in eye:
+            evil[r, c, :3], evil[r, c + 32, 3] = 255, 0
+        for k, a in (("", base), ("_blink", lid), ("_evil", evil)):
+            b = gear._up(bleed(a))
+            b = wide(b) if n in SLIM else b
+            e = np.zeros(b.shape[:2], np.uint8)
+            if k == "_evil":
+                for r, c in eye:
+                    e[r * U:(r + 1) * U, c * U:(c + 1) * U] = 255
+            out[n + k] = (b, e)
+    return out
+
+
+def wide(a):
+    """Увеличенная развёртка тонких рук (3 px) → на 4 px. На тонкой модели лишний пиксель сжимается обратно: рисунок точь-в-точь."""
+    U = gear.UP
+    a = a.copy()
+    ix = ((np.arange(4 * U) + .5) * .75).astype(int)
+    for x, y in ((40, 16), (40, 32), (32, 48), (48, 48)):
+        s = a[y * U:(y + 16) * U, x * U:(x + 16) * U].copy()
+        d = np.zeros_like(s)
+        q = lambda r0, r1, c, thin: s[r0 * U:r1 * U, c * U:(c + (3 if thin else 4)) * U][:, ix if thin else slice(None)]      # noqa: E731,B023
+        d[:4 * U, 4 * U:8 * U], d[:4 * U, 8 * U:12 * U] = q(0, 4, 4, 1), q(0, 4, 7, 1)
+        for k, (c, t) in enumerate(((0, 0), (4, 1), (7, 0), (11, 1))):
+            d[4 * U:, k * 4 * U:(k + 1) * 4 * U] = q(4, 16, c, t)
+        a[y * U:(y + 16) * U, x * U:(x + 16) * U] = d
+    return a
+
+
+def slim(v):
+    """Тот же меш с руками в 3 пикселя."""
+    v = v.copy()
+    for b, s in ((ARM_R, -1), (ARM_L, 1)):
+        m = v[:, 8] == b
+        v[m, 0] = s * (4 + (np.abs(v[m, 0]) - 4) * .75)
+    return v
+
+
 def film_skins():
     out = {}
     U = gear.UP
@@ -487,6 +550,7 @@ def film_skins():
     for n, f in (("director", "02_agent"), ("shade", "06_prizrak")):
         a = up(np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "skins", f + ".png")).convert("RGBA")))
         out[n] = (a, z(a))
+    out.update(web_skins())
     return out
 
 
@@ -540,7 +604,6 @@ def items():
     rev = ["..SKKs......", "...SKs......", "...SKs......", "...Sbs......", "...Sbs......", "...Sbs......", "...Kbs......", "..KSbSK.....", "..KkbkK.....", "..KSbSK.....", "..KkrkKg....", "..KSbSK.g...", "...KKKk.g...", "...KKwwwg...", "....kwwwww..", ".....wvwrww.", "......wvwwww", ".......wvww."]
     blade = [".......C.......", "......cCt......"] + ["......cCt......", "......Cct......"] * 9
     pearl = [".....Pp..", "....PPpm."] + ["...pPpmn.", "...PPpmn."] * 10 + [".n.pPpmn.n", ".mppPpmmmn", "..nmpmmn..", "....vw....", "....wv....", "....vw....", "...nmmn...", "....mn...."]
-    pist = ["..KKk....", "..KKk....", "..KKk....", "..KKk....", "..KKk....", "..KKkk...", "..KKkkkk.", "..KKKkkkk", "...kKKkkk"]
     del blade
     sh = ["bbbbbbbbbbbbb", "bWWWWrrrWWWWb", "bWWWWrrrWWWWb", "bWWWWrrrWWWWb", "brrrrrrrrrrrb", "brrrrrGrrrrrb", "brrrrrrrrrrrb", "bWWWWrrrWWWWb", "bWWWWrrrWWWWb", "bWWWWrrrWWWWb", "bWWWWrrrWWWWb",
           ".bWWWrrrWWWb.", ".bWWWrrrWWWb.", "..bWWrrrWWb..", "...bWrrrWb...", "....brrrb....", ".....bbb....."]
@@ -553,7 +616,6 @@ def items():
     add("crosssword", sword, .040, (7.5, 4.), depth=dict(g=2., G=2.6, r=3., w=1.6, v=1.6, b=1.5, W=1.4, S=.8, s=.8), ln=1.2)
     add("mace", mace, .046, (5., 5.5), depth=dict(b=2.6, S=3.6, W=4.2, s=3.6, r=4.8, g=2.4, w=1.6, v=1.6), ln=.8)
     add("revolver", rev, .021, (8.2, 1.6), depth=dict(K=2.8, k=3.4, S=2., b=3.6, s=2., w=2.4, v=2.4, r=3.0, g=1.), ln=.33)
-    add("pistol", pist, .026, (6., .8), depth=dict(K=2.2, k=2.0), ln=.2)
     add("jonysword", pearl, .042, (5., 3.), (1.0, 0., 1.), depth=dict(P=1.2, p=1., m=1.2, n=1.4, w=1.4, v=1.4), ln=1.05)
     P2 = dict(k=(20, 21, 24), K=(38, 40, 45), g=(120, 200, 255), G=(170, 225, 255), r=(230, 60, 60), w=(108, 74, 46), v=(84, 56, 34), W=(236, 240, 248), f=(196, 158, 96), F=(214, 178, 114), o=(168, 130, 74), p=(236, 230, 214), R=(176, 34, 40), s=(150, 154, 160), y=(255, 236, 190), d=(70, 74, 80), c=(24, 26, 32))
     phone = ["kkkkk", "kGgGk", "kgGgk", "kGgGk", "kgGgk", "kGrGk", "kgGgk", "kkKkk"]
@@ -581,6 +643,7 @@ def items():
     pal = dict(PAL, b=(70, 66, 64), W=(196, 188, 174), r=(128, 24, 30))        # побитый щит Молчуна
     v, im = item(sh, pal, .052, (6.5, 9.), depth=dict(b=1.9, r=1.5, W=1., G=3.2), seed=9)
     out["shield"] = (v, im, (0., 0., 1.), .5)
+    out.update(guns.guns(item))
     return out
 
 

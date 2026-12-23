@@ -169,9 +169,11 @@ def city(s, seed, keep, *, n=60, tops=(-14, 6), step=9, lit=.42):
 
 def flat(B):
     """Квартира: гостиная (y −5…3), коридор (y 4…12), ванная (x 2…6, y 7…12). Вентиляция — в стене гостиной под потолком."""
-    s = Set((-16, -46, -22), (16, 15, 8), B, 3)
+    import city as C
+    s = C.City((-56, -94, -28), (56, 15, 9), B, 3)                  # окно выходит на проспект с девятого этажа
+    s.lz = None
     X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
-    city(s, 11, lambda x, y: y < -15, tops=(-12, 7), lit=.5)
+    C.around(s, (0, 24, -27), lambda x, y: y < -37)
     box = (np.abs(X) < 8) & (Y > -6) & (Y < 14) & (Z > -1) & (Z < 5)
     live = (np.abs(X) < 5) & (Y > -5) & (Y < 3) & (Z > 0) & (Z < 4)
     cor = (np.abs(X) < 1) & (Y > 3) & (Y < 12) & (Z > 0) & (Z < 4)
@@ -269,9 +271,11 @@ def tub(s, x, y):
 
 def roof(B):
     """Крыша ФБР 26×26 м, вокруг и ниже — город на все стороны."""
-    s = Set((-68, -68, -30), (68, 68, 9), B, 7)
+    import city as C
+    s = C.City((-79, -75, -37), (79, 63, 9), B, 7)
+    s.lz = None
     X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
-    city(s, 21, lambda x, y: max(abs(x), abs(y)) > 21, tops=(-18, 7), lit=.45)
+    C.around(s, (0, -38, -36), lambda x, y: max(abs(x), abs(y - 38)) > 20)
     r = np.maximum(np.abs(X), np.abs(Y))
     s.g[(r < 14) & (Z < 0)] = s.block("polished_deepslate")
     s.mix((r < 13) & (Z < 0) & (Z > -1), (s.block("polished_deepslate", refl=1.15), 3), (s.block("gray_concrete#8a8f98", refl=.8), 2), (s.block("polished_andesite#7e848c", refl=1.3), 2), seed=4, sc=2.6, grain=.5)
@@ -348,3 +352,11 @@ def studio(B):
 
 
 SETS["studio"] = studio
+
+
+def _city(B):
+    import city as C                                                # большой, собирается только когда нужен
+    return C.city(B)
+
+
+SETS["city"] = _city

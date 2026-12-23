@@ -195,6 +195,8 @@ def clash(chars, weapons, boxes=(), eps=.02):
                 if n == who and (part.startswith("armR") or k == "shield" and part.startswith("armL")):
                     continue
                 Q = P[far] if n == who else P
+                if n == who and part == "armL_lo" and k in ("sg_master", "sg_teach"):      # левый кулак держит цевьё
+                    Q = Q[np.abs((Q - q[0]) @ q[1]).max(1) < q[2].max() * .35]
                 if len(Q) and (d := dep(Q, *q)) > eps:
                     out.append((k, who, n, part, round(d * 100, 1)))
         for j, (c, h, R) in enumerate(boxes):

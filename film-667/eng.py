@@ -23,9 +23,12 @@ def _sub(s, *ab):
 
 
 CHAR_VS = _sub(G.CHAR_VS, ("uniform mat4 VP;", "uniform mat4 VP; uniform int base;"), ("int i=gl_InstanceID;", "int i=gl_InstanceID+base;"), ("ivec2(21,i)", f"ivec2({NB * 3},i)"), ("ivec2(22,i)", f"ivec2({NB * 3 + 1},i)"))
-SET_FS = _sub(G.SET_FS, ("uniform vec3 eye;", "uniform vec3 eye; uniform float emk; uniform vec4 off;"),
-              # лампы: emk; окна города (вид 1.25): волна темноты от точки off.xy радиусом off.z (off.w 1 — гаснут, −1 — загораются)
-              ("o1=vec4(n,ve.x);", "float em=ve.x; if(ve.y>1.2&&ve.y<1.4) em*=off.w==0.?1.:smoothstep(-1.5,1.5,off.w*(distance(vw.xy,off.xy)-off.z)); else if(ve.y>.5&&ve.y<1.1) em*=emk; o1=vec4(n,em);"))
+SET_FS = _sub(G.SET_FS, ("uniform vec3 eye;", """uniform vec3 eye; uniform float emk, t, offl; uniform vec4 off;
+// волна темноты от точки off.xy радиусом off.z: off.w 1 — гаснет, −1 — загорается; ±2 — целыми домами
+float wave(vec2 p){ if(off.w==0.) return 1.; if(abs(off.w)>1.5) p=floor(p/20.)*20.+10.; return smoothstep(-1.5,1.5,sign(off.w)*(distance(p,off.xy)-off.z)); }"""),
+              # лампы: emk; город (вид 1.25): волна; мигалки: 1.42 красная, 1.47 синяя
+              ("o1=vec4(n,ve.x);", "float em=ve.x; if(ve.y>1.2&&ve.y<1.4) em*=wave(vw.xy); else if(ve.y>1.4&&ve.y<1.5) em*=step(.5,fract(t*1.9+(ve.y>1.45?.5:0.)))*step(.22,fract(t*7.6)); else if(ve.y>.5&&ve.y<1.1) em*=emk; o1=vec4(n,em);"),
+              ("sqrt(clamp(vl.rgb,0.,1.))", "sqrt(clamp(vl.rgb*mix(1.,wave(vw.xy),offl),0.,1.))"))
 LIGHT = _sub(
     G.LIGHT,
     ("uniform vec4 LP[14]; uniform vec4 LC[14];", "uniform vec4 LP[14]; uniform vec4 LC[14];\nuniform int nS; uniform mat4 SPM[2]; uniform vec4 SPP[2], SPD[2], SPC[2]; uniform sampler2DShadow SS0, SS1; uniform float svol;"),
@@ -76,8 +79,10 @@ class Engine(rend.Engine):
             sk, em = self._arr(m["im"], 4, 4), self._arr(np.ascontiguousarray(m["em"][..., None]), 1, 4)
             for t in (sk, em):
                 t.repeat_x = t.repeat_y = False
-            self.models[k] = (c.vertex_array(self.pchar, [(b, "3f 3f 2f 3f 2f 4x", "p", "n", "uv", "sk", "bd")]),
-                              c.vertex_array(self.pchar_s, [(b, "3f 12x 8x 3f 2f 4x", "p", "sk", "bd")]), len(m["v"]), sk, em)
+            va = lambda b: (c.vertex_array(self.pchar, [(b, "3f 3f 2f 3f 2f 4x", "p", "n", "uv", "sk", "bd")]), c.vertex_array(self.pchar_s, [(b, "3f 12x 8x 3f 2f 4x", "p", "sk", "bd")]))      # noqa: E731
+            self.models[k] = (*va(b), len(m["v"]), sk, em)
+            if k == "std":                                          # тонкие руки — те же картинки
+                self.models["slim"] = (*va(c.buffer(np.asarray(models.slim(m["v"]), F4)[:, :14].tobytes())), len(m["v"]), sk, em)
         self.inst = c.texture((COL, MAXI), 4, dtype="f4")
         self.inst.filter = (moderngl.NEAREST, moderngl.NEAREST)
         import assets
@@ -172,7 +177,7 @@ class Engine(rend.Engine):
         w(self.glb, fr.get("glow", ()), 48)
         w(self.rbb, fr.get("ribbon", ()), 36)
 
-    def _solid(self, VP, shadow, e=None, ts=0., emk=1., off=(0., 0., 0., 0.)):
+    def _solid(self, VP, shadow, e=None, ts=0., emk=1., off=(0., 0., 0., 0.), offl=0.):
         """Всё непрозрачное: персонажи, оружие, обломки, декорация."""
         S = "_s" if shadow else ""
         pc, pi, pd, ps = (getattr(self, k + S) for k in ("pchar", "pitem", "pdeb", "pset"))
@@ -192,14 +197,18 @@ class Engine(rend.Engine):
         if self.nd:
             sset(pd, BT=0, VP=VP, eye=e, emk=1., off=(0., 0., 0., 0.))
             (self.vdeb_s if shadow else self.vdeb).render(vertices=36, instances=self.nd)
-        sset(ps, BT=0, VP=VP, eye=e, t=ts, emk=emk, off=tuple(map(float, off)))
+        sset(ps, BT=0, VP=VP, eye=e, t=ts, emk=emk, off=tuple(map(float, off)), offl=offl)
         self.vs[k].render(vertices=self.vs[2])
 
     def lights(self, fr):
         L = list(fr.get("lights", ()))
         f = np.array(fr["cam"]["tgt"], float)
         bk = fr["set"].get("blk", 1.)
+        off = fr["set"].get("off", (0, 0, 0, 0)) if fr["set"].get("offl") else (0, 0, 0, 0)
         for p, c, k in self.lamps[fr["set"]["name"]]:
+            if off[3]:                                              # фонарь за волной темноты погас
+                q = np.array(p[:2]) if abs(off[3]) < 1.5 else np.floor(np.array(p[:2]) / 20) * 20 + 10
+                k = k * float(np.clip((np.sign(off[3]) * (np.hypot(*(q - off[:2])) - off[2]) + 1.5) / 3, 0, 1))
             L.append((p, 8., np.array(c) * 1.5 * k * bk, .2))
         L = [q for q in L if np.max(q[2]) > 1e-3]
         L.sort(key=lambda q: -np.max(q[2]) * q[1] / (2. + np.sum((np.array(q[0]) - f) ** 2)))
@@ -281,7 +290,7 @@ class Engine(rend.Engine):
             self.gfb.clear(0, 0, 0, 0, depth=1.0)
             c.enable(moderngl.DEPTH_TEST)
             c.disable(moderngl.BLEND)
-            self._solid(VP, False, e, ts, float(s2.get("emk", 1.)), s2.get("off", (0., 0., 0., 0.)))
+            self._solid(VP, False, e, ts, float(s2.get("emk", 1.)), s2.get("off", (0., 0., 0., 0.)), float(s2.get("offl", 0.)))
             self.hfb.use()
             c.disable(moderngl.DEPTH_TEST)
             nl, lp, lc = self.lights(fr)

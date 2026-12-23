@@ -2,6 +2,7 @@
 import numpy as np
 import fx
 import figure as F
+import models
 import move
 from stills import ROOM, cam, fr, fog, hold
 
@@ -10,16 +11,21 @@ LOG, ARMS = [], []
 N0 = dict(dip=0., foot=0.)
 
 
-def man(model, d, w=None, grip=None, D=None, edge=None, layer=0, vest=False, eyes=1., world=False, **kw):
+def man(model, d, w=None, grip=None, D=None, edge=None, layer=0, vest=False, eyes=1., world=False, ew=.5, **kw):
     d = dict(N0, **d)
     if D is not None:
-        d = hold(dict(move.BASE, **d), grip, D, edge, world, wpn=w)
+        d = hold(dict(move.BASE, **d), grip, D, edge, world, wpn=w, ew=ew)
     s, p = F.human(d)
     LOG.append((f"{model}{len(LOG)}", s, 0))
     if w:
         ARMS.append((w, s["W"][0], LOG[-1][0]))
-    C = F.ent(model, s, p, layer=layer, eyes=eyes, extra=("vest",) if vest else (), **kw)
+    C = F.ent(BODY(layer) if model == "std" else model, s, p, layer=layer, eyes=eyes, extra=("vest",) if vest else (), **kw)
     return C, ([(w, s["W"][0])] if w else []), s
+
+
+def BODY(layer):
+    """Тонкие руки (модель Алекс) — по скину."""
+    return "slim" if next(k for k, v in E.skin.items() if v == layer).split("_")[0] in models.SLIM else "std"
 
 
 def archive():
@@ -44,10 +50,10 @@ def lift():
     def add(*a, **k):
         c, w, _ = man(*a, **k)
         C.append(c), W.extend(w)
-    add("master", dict(x=-.62, y=7.45, yaw=3, cp=2, alp=8, alo=9, alb=14), "revolver", (.42, .14, .86), (.10, .75, -.66), (0, -.6, -.7), sway=(4, 7, 9, 12))
-    add("cook", dict(x=-1.92, y=8.05, yaw=11, alp=6, alo=12, alb=20), "crossaxe", (.36, .36, .94), (-.02, -.10, .99), (1, .25, 0))
-    add("teach", dict(x=1.98, y=8.15, yaw=-11, alp=6, alo=8, alb=14), "crosssword", (.30, .46, .96), (-.03, .10, .99), (0, 1, 0), sway=(3, 5, 7, 9))
-    add("mute", dict(x=.68, y=7.6, yaw=-3, hy=3, alp=44, alo=4, alt=66, alb=78), "mace", (.44, .28, .98), (.04, .14, .98), (0, 1, 0), sway=(3, 5, 7, 10))
+    add("master", dict(x=-.62, y=7.45, yaw=3, cp=2, tw=1., twy=.46), "sg_master", (.36, .30, 1.02), (-.82, .16, -.52), (-.52, 0, -.82), ew=1.6, sway=(4, 7, 9, 12))
+    add("cook", dict(x=-1.92, y=8.05, yaw=11, alp=6, alo=12, alb=20), "sg_cook", (.46, .26, 1.10), (.10, .04, .99), (-.98, 0, .10), ew=1.6)
+    add("teach", dict(x=2.10, y=8.10, yaw=-11, alp=10, alo=8, alb=26), "sg_teach", (.45, .26, .84), (.10, -.16, .98), (-.98, 0, .10), ew=1.6, sway=(3, 5, 7, 9))
+    add("mute", dict(x=.60, y=7.6, yaw=-3, hy=3, alp=44, alo=4, alt=66, alb=78), "sg_mute", (.44, .28, .86), (.34, .30, -.88), (-.88, 0, -.34), ew=1.6, sway=(3, 5, 7, 10))
     m = F.shield(LOG[-1][1], low=3.4)
     W.append(("shield", m)), ARMS.append(("shield", m, LOG[-1][0]))
     sp = [dict(p=(0, 10.7, 3.75), d=(0, -1, -.62), a=128, r=22, c=(74, 58, 36), soft=.6), dict(p=(-3.6, 1.0, 3.4), d=(.44, .88, -.34), a=46, r=18, c=(46, 50, 60), soft=.8)]
@@ -58,8 +64,8 @@ def lift():
 
 def duo():
     S = dict(ROOM, name="lobby", haze=.012, svol=1., emk=1., blk=.8, skyc=(.05, .055, .065), gnd=(.03, .03, .032))
-    A, wa, _ = man("std", dict(x=-.62, y=-2.2, yaw=24, hy=-10, cr=2, alp=20, alo=10, alb=30), "jonysword", (.34, .30, 1.10), (.30, -.42, .86), (0, 1, 0), layer=E.skin["jony"], vest=True)
-    B, wb, _ = man("std", dict(x=.62, y=-2.3, yaw=-22, hy=8, cr=-2, alp=4, alo=8, alb=12), "axe", (.40, .16, .82), (.12, .60, -.78), (0, .8, .6), layer=E.skin["dex"], vest=True)
+    A, wa, _ = man("std", dict(x=-.62, y=-2.2, yaw=24, hy=-10, cr=2, alp=20, alo=10, alb=30), "jonypistol", (.42, .30, 1.20), (.22, .06, .97), (-.97, 0, .22), ew=1.6, layer=E.skin["jony"], vest=True)
+    B, wb, _ = man("std", dict(x=.62, y=-2.3, yaw=-22, hy=8, cr=-2, alp=4, alo=8, alb=12), "pistol", (.16, .42, .92), (-.97, .15, .16), (-.16, 0, -.97), ew=1.6, layer=E.skin["dex"], vest=True)
     sp = [dict(p=(-2.6, -5.6, 3.5), d=(.55, .75, -.52), a=60, r=14, c=(46, 43, 38), soft=.8), dict(p=(2.8, 1.8, 3.7), d=(-.5, -.8, -.5), a=70, r=14, c=(30, 38, 54), soft=.8)]
     L = [((.4, -4.6, 1.3), 4.5, (.9, .85, .8), .5)]
     return fr(S, cam((.05, -5.7, 1.35), (0, -2.2, 1.12), 36, 0, 22), [A, B], wa + wb, spots=sp, lights=L, post=dict(expo=1.1, con=.2, shad=(0, .001, .003)))
@@ -80,7 +86,7 @@ NIGHT = dict(ROOM, name="flat", sky="city", emk=1., blk=1., skyc=(.030, .030, .0
 GIRL = dict(x=-.4, y=-.27, yaw=180, dip=.62, lrp=95, lrb=95, llp=100, llb=110, lro=4, llo=6, cp=2, alp=60, alo=-14, alb=96)
 
 
-def girl(layer="alex", **kw):
+def girl(layer="girl", **kw):
     """Девушка на полу за диваном, телефон у правого уха."""
     d = dict(GIRL, **kw)
     return man("std", d, "phone_on", (.36, .10, .66), (-.10, -.12, .98), (0, 1, 0), layer=E.skin[layer])
@@ -90,9 +96,14 @@ def call():
     """Девушка за диваном, лампа над ней, вентиляция напротив."""
     S = dict(NIGHT)
     A, wa, _ = girl(hp=-14, hy=-10)
-    sp = [dict(p=(-.4, .9, 3.15), d=(0, 0, -1), a=112, r=9, c=(20, 14, 8), soft=.7), dict(p=(2.2, -12., 5.), d=(-.15, .9, -.28), a=40, r=24, c=(36, 48, 76), soft=.5)]
+    sp = [dict(p=(-.4, .9, 3.15), d=(0, 0, -1), a=112, r=9, c=(13.5, 9.6, 5.6), soft=.7), dict(p=(2.2, -12., 5.), d=(-.15, .9, -.28), a=40, r=24, c=(36, 48, 76), soft=.5)]
     return fr(S, cam((.7, 2.5, .62), (-.38, -.5, .72), 40, 0, 14), [A], wa, spots=sp, lights=[((3.9, -3.7, 1.7), 6., (2.2, 1.45, .75), .3), ((-.68, -.1, .95), .8, (.25, .5, .8), .1)],
               glow=fx.motes(1., (.7, 2.5, .6), (0, -1, .05), col=(1., .8, .6), k=.6), post=dict(expo=1.05, con=.2, shad=(0, .001, .003)))
+
+
+def window():
+    """Из окна квартиры: горящий город (потом он гаснет)."""
+    return fr(dict(NIGHT, blk=2.2, emk=2.2, skyc=(.05, .06, .09)), cam((.2, -2.9, 1.95), (-.4, -12., -.6), 62, 0, 0), [], [], post=dict(expo=1.35, con=.2, shad=(0, .001, .003)))
 
 
 def crawl(roll=74., look=(0., 0.), out=.15, k=.35):
@@ -146,13 +157,64 @@ def rain(t, eye, n=2600, box=14., v=(1.6, .8, -17.), k=1., seed=3):
 
 def roof(flash=1.):
     S = dict(ROOM, name="roof", sky="storm", emk=1., blk=.6, off=(0, 0, 200, 1), sun=tuple(np.array([1.5, 1.9, 2.7]) * flash), skyc=(.075, .092, .125), gnd=(.018, .020, .026), fogc=(.030, .036, .050), haze=.012, fog=.010, svol=1., ssr=1.0, skyg=1.0 + 1.6 * flash, shafts=.5, shc1=(0, 0, 1), sh1=20.)
-    b = F.boss(x=-.45, y=5.0, yaw=6, ang=dict(head=(-10, 0, 0), armR=(-40, 34, 0), foreR=(-34, 0, 0), armL=(-40, -34, 0), foreL=(-34, 0, 0), **F.claws(.1)))
-    J, wj, _ = man("std", dict(x=-2.05, y=2.2, yaw=28, hr=7, cp=6, alp=-6, alo=14, alb=20), "jonysword", (.50, .14, .92), (.62, .30, -.60), (0, 1, 0), layer=E.skin["jony_evil"], vest=True, eyes=2.)
-    D, wd, _ = man("std", dict(x=2.15, y=-1.2, yaw=150, cp=6, alp=16, alo=12, alb=40), "axe", (.42, .30, 1.0), (.30, .30, .90), (0, 1, 0), layer=E.skin["dex"], vest=True)
-    e = (1.75, -4.9, .72)
-    L = [((-2.75, 1.7, .55), 2.2, (.8, .2, 1.1), .3), ((-.75, 4.7, 2.7), 2.4, (.35, .38, .45), .3), ((2.6, -2.2, 2.2), 5., (.8, .95, 1.3), .5)]
-    sp = [dict(p=(-9., 15, 12.), d=(.55, -1, -.80), a=52, r=38, c=(230, 290, 420), soft=.8)]
-    return fr(S, cam(e, (-.25, 4.4, 1.72), 40, -1.5, 12, 8.), [[dict(model="boss", M=b, tex=(0, 0, 5., 0))], J, D], wj + wd, L=(-.25, .8, .55), spots=sp, lights=L, glow=np.vstack([rain(1., np.array(e)), fx.bolt((-9., 60., 34.), (-4., 60., -4.), 1., amp=2.6, w=.10, col=(16, 20, 30), n=16, seed=4), fx.bolt((-7.6, 60., 20.), (-13., 60., 6.), 1., amp=1.6, w=.05, col=(7, 9, 14), n=9, seed=8)]), smoke=fog(50, (-6, 4, .05), (6, 11, .4), (.8, 1.7), (.05, .06, .08), .22, 6), post=dict(expo=1.0, con=.2, shad=(0, .001, .004)))
+    b = F.boss(x=.35, y=5.0, yaw=-5, ang=dict(head=(-10, 0, 0), armR=(-40, 34, 0), foreR=(-34, 0, 0), armL=(-40, -34, 0), foreL=(-34, 0, 0), **F.claws(.1)))
+    J, wj, _ = man("std", dict(x=2.0, y=2.0, yaw=-50, hr=-9, cp=4, alp=-6, alo=14, alb=20), "jonypistol", (.20, .62, 1.30), (0, 1., -.05), (0, 0, -1), ew=1.2, layer=E.skin["jony_evil"], vest=True, eyes=2.)
+    D, wd, _ = man("std", dict(x=-1.95, y=-1.2, yaw=128, cp=3, hp=-4, alp=6, alo=12, alb=22), "pistol_cross", (.12, .66, 1.30), (0, 1., -.05), (0, 0, -1), ew=1.2, layer=E.skin["dex"], vest=True)
+    e = (-1.45, -4.9, .80)
+    L = [((2.75, 1.6, .55), 2.2, (.8, .2, 1.1), .3), ((.65, 4.7, 2.7), 2.4, (.35, .38, .45), .3), ((-2.6, -2.2, 2.2), 5., (.8, .95, 1.3), .5)]
+    sp = [dict(p=(9., 15, 12.), d=(-.55, -1, -.80), a=52, r=38, c=(230, 290, 420), soft=.8)]
+    return fr(S, cam(e, (.35, 4.4, 1.72), 41, 1.5, 12, 8.), [[dict(model="boss", M=b, tex=(0, 0, 5., 0))], J, D], wj + wd, L=(.25, .8, .55), spots=sp, lights=L, glow=np.vstack([rain(1., np.array(e)), fx.bolt((-2., 90., 60.), (-9., 90., 8.), 1., amp=2.6, w=.10, col=(16, 20, 30), n=16, seed=4), fx.bolt((-6.6, 90., 34.), (-15., 90., 20.), 1., amp=1.6, w=.05, col=(7, 9, 14), n=9, seed=8)]), smoke=fog(50, (-6, 4, .05), (6, 11, .4), (.8, 1.7), (.05, .06, .08), .22, 6), post=dict(expo=1.0, con=.2, shad=(0, .001, .004)))
 
 
-ALL = dict(archive=archive, lift=lift, duo=duo, faces=faces, call=call, vent=vent, roof=roof, bath=bath)
+CITY = dict(ROOM, name="city", sky="city", emk=1., blk=3.0, skyc=(.035, .042, .066), gnd=(.020, .018, .018), fogc=(.030, .030, .042), haze=.004, fog=.0022, svol=1., ssr=1.0, shafts=.4, sh1=60., offl=1.)
+MOON = dict(sun=(.26, .33, .54))
+
+
+def halos(off=None, k=1., size=.55, far=260., eye=None):
+    """Сияние вокруг фонарей и вывесок (гаснет вместе с ними)."""
+    q = [(p, c) for p, c, w in E.lamps["city"]]
+    p, c = np.array([a for a, _ in q]), np.array([b for _, b in q])
+    w = np.ones(len(p))
+    if off is not None and off[3]:
+        g = p[:, :2] if abs(off[3]) < 1.5 else np.floor(p[:, :2] / 20) * 20 + 10
+        w = np.clip((np.sign(off[3]) * (np.hypot(*(g - np.array(off[:2])).T) - off[2]) + 1.5) / 3, 0, 1)
+    p = p + (0, 0, .55)
+    d = np.linalg.norm(p - (np.array(eye) if eye is not None else p), axis=1)
+    m = (w > .02) & (d < far)
+    n = m.sum()
+    return np.hstack([p[m], np.full((n, 1), size), np.zeros((n, 4)), c[m] * w[m, None] * k, np.zeros((n, 1))])
+
+
+def aerial(r=0.):
+    """Город сверху: волна темноты идёт от окраины к зданию ФБР, дома гаснут целиком."""
+    E.need("city")
+    off = (-210., 330., 322. + r, 2)
+    S = dict(CITY, **MOON, off=off, blk=9., skyc=(.066, .082, .130), fogc=(.040, .042, .062), fog=.0016)
+    e = (-62., -138., 88.)
+    return fr(S, cam(e, (2., 18., 6.), 42), [], [], L=(-.5, -.35, .8), glow=halos(off, .55, .8, 400.), post=dict(expo=1.5, con=.16, shad=(0, .001, .004)))
+
+
+def street():
+    """Полицейский у машины кричит в рацию, в конце проспекта уже темно."""
+    E.need("city")
+    off = (0., 60., 66., 1)
+    S = dict(CITY, off=off)
+    C, wc, _ = man("std", dict(x=-1.05, y=-28.6, yaw=2, hy=-20, hp=-4, hr=-4, cp=4, alp=14, alo=16, alb=34), "radio", (.36, .42, 1.00), (-.16, -.10, .98), (0, 1, 0), layer=E.skin["cop"])
+    G = [C]
+    for i, (x, y, k) in enumerate(((-1.9, -3.4, "man1"), (.6, -4.6, "man4"), (-3.4, 1.2, "man2"), (3.0, -1.0, "man7"), (-.7, 1.8, "agent3"), (-5.2, 3.6, "man5"), (1.6, 4.4, "man3"))):      # искажённые в темноте
+        c, _, _ = man("std", dict(x=x, y=y, yaw=(-9, 6, 14, -12, 2, 20, -6)[i], hr=(24, -28, 18, 30, -22, 26, -30)[i], hp=8, cp=10, alp=(4, 22, -6, 12, 30, 2, 10)[i], arp=(16, 2, 26, -4, 8, 20, 4)[i], alb=20, arb=14), layer=E.skin[k + "_evil"], eyes=3.)
+        G.append(c)
+    e = (-3.3, -34.2, 1.25)
+    sp = [dict(p=(-4.6, -33.2, 3.6), d=(3.5, 4.6, -2.3), a=30, r=14, c=(34, 28, 20), soft=.9)]
+    L = [((1.2, -25.2, 2.5), 7., (.35, .45, 2.6), .3), ((2.9, -24.0, 2.5), 6., (1.6, .12, .10), .3)]
+    return fr(S, cam(e, (.9, -22., 1.75), 46, 0, 10, 9.), G, wc, spots=sp, lights=L, L=(-.5, -.35, .8), glow=np.vstack([rain(1., np.array(e), 2200, k=.8), halos(off, .10, .9, 90., e)]), smoke=fog(30, (-8, -20, .1), (8, 4, .7), (1.0, 2.4), (.03, .035, .05), .20, 6), post=dict(expo=1.1, con=.2, shad=(0, .001, .004)))
+
+
+def fbi():
+    """Вход в ФБР: площадь, ступени, буквы."""
+    E.need("city")
+    e = (3.4, -9., 1.25)
+    return fr(dict(CITY), cam(e, (-.8, 24., 14.), 62), [], [], L=(-.5, -.35, .8), glow=np.vstack([rain(1., np.array(e), 1800, k=.7), halos(None, .10, .9, 90., e)]), post=dict(expo=1.1, con=.18, shad=(0, .001, .004)))
+
+
+ALL = dict(archive=archive, lift=lift, duo=duo, faces=faces, call=call, vent=vent, roof=roof, bath=bath, aerial=aerial, street=street, fbi=fbi, window=window)

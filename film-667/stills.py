@@ -60,11 +60,16 @@ def crus_all():
     return fr(STUD, cam((0, -11, 1.5), (0, 0, .98), 40), C, L=(-.35, -.75, .55))
 
 
-def std(name, x, yaw, layer, vest=True, **kw):
-    d = dict(x=x, yaw=yaw, arp=4, aro=6, arb=8, alp=4, alo=6, alb=8, dip=0., foot=0.)
+def std(name, x, yaw, layer, vest=True, y=0., **kw):
+    d = dict(x=x, y=y, yaw=yaw, arp=4, aro=6, arb=8, alp=4, alo=6, alb=8, dip=0., foot=0.)
     d.update(kw)
     s, p = F.human(d)
-    return F.ent("std", s, p, layer=E.skin[layer], extra=("vest",) if vest else ())
+    return F.ent(body(layer), s, p, layer=E.skin[layer], extra=("vest",) if vest else ())
+
+
+def body(layer):
+    """Тонкие или обычные руки — по скину."""
+    return "slim" if layer.split("_")[0] in __import__("models").SLIM else "std"
 
 
 def cast():
@@ -72,7 +77,35 @@ def cast():
     return fr(STUD, cam((0, -9, 1.4), (0, 0, .98), 40), C, L=(-.35, -.75, .55))
 
 
-ALL = dict(boss_ref=boss_ref, crus_ref=crus_ref, crus_all=crus_all, cast=cast)
+def guns():
+    """Все стволы в ряд, боком: дуло влево, рукоять вниз."""
+    W, R = [], np.array([[0, 0, 1.], [1, 0, 0], [0, 1, 0]])          # y предмета → …
+    for k, x, z in (("sg_master", .55, 2.35), ("sg_teach", .75, 1.85), ("sg_cook", -.1, 1.30), ("sg_mute", .05, .85), ("pistol", 1.5, 1.35), ("pistol_cross", 1.5, .95), ("jonypistol", 1.5, .55), ("badge", -.9, .75), ("shell", -.9, .45)):
+        m = np.eye(4)
+        m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = (0, 1, 0), (-1, 0, 0), (0, 0, -1), (x, 0, z)
+        if k in ("badge", "shell"):
+            m[:3, 0], m[:3, 1], m[:3, 2] = (0, -1, 0), (0, 0, 1), (-1, 0, 0)
+        m[:3, :3] = rot("z", 24) @ m[:3, :3]
+        W.append((k, m))
+    return fr(STUD, cam((0, -7., 1.5), (.35, 0, 1.4), 21), [], W, L=(-.35, -.75, .55))
+
+
+def web():
+    """Скины из интернета: обычный, искажённый, вид сзади."""
+    C, n = [], list(__import__("models").WEB)
+    for i, k in enumerate(n):
+        x, y = -4.2 + (i % 9) * 1.05, 2.4 * (i // 9)
+        for j, (s, dy, yaw) in enumerate((("", 0, 14), ("_evil", 1.15, 14))):
+            C.append(std(k, x + .5 * j, yaw, k + s, False, y=y + dy))
+    return fr(STUD, cam((0, -11, 4.2), (0, 1.3, .9), 42), C, L=(-.35, -.75, .55))
+
+
+def girl_ref():
+    C = [std("girl", -1.5, 16, "girl", False), std("girl", -.5, 200, "girl", False), std("girl", .5, 16, "girl_blink", False), std("girl", 1.5, 16, "girl_evil", False)]
+    return fr(STUD, cam((0, -8, 1.3), (0, 0, .98), 24), C, L=(-.35, -.75, .55))
+
+
+ALL = dict(guns=guns, web=web, girl_ref=girl_ref, boss_ref=boss_ref, crus_ref=crus_ref, crus_all=crus_all, cast=cast)
 
 if __name__ == "__main__":
     W, H = map(int, sys.argv[1].split("x"))
