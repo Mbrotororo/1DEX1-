@@ -3,6 +3,7 @@ import os
 import numpy as np
 from PIL import Image
 import city as C
+import skyline
 from sets import Set, panel, rot, SETS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -112,12 +113,109 @@ def seal(n=48):
     return a.astype(np.uint8)
 
 
-def flag(h=30, w=46):
-    a = np.zeros((h, w, 3), int)
-    a[:] = np.where((np.arange(h) * 13 // h % 2 == 0)[:, None, None], (166, 28, 36), (226, 222, 214))
-    a[:h * 7 // 13, :w * 2 // 5] = (32, 46, 104)
-    a[2:h * 7 // 13 - 1:3, 2:w * 2 // 5 - 1:3] = (232, 232, 236)
-    return a.astype(np.uint8)
+def flag(k=8):
+    """Флаг США: 13 полос по k пикселей, 50 пятиконечных звёзд в шахматном порядке, золотая бахрома по краю."""
+    h, w = 13 * k, 13 * k * 19 // 10
+    g = np.random.default_rng(1776)
+    a = np.zeros((h + 5, w + 5, 4), int)
+    b = a[:h, :w]
+    b[..., 3] = 255
+    b[..., :3] = np.where((np.arange(h) // k % 2 == 0)[:, None, None], (178, 24, 40), (238, 236, 230))
+    H, W = 7 * k, w * 2 // 5
+    b[:H, :W, :3] = (28, 40, 98)
+    star = np.array([[0, 0, 1, 0, 0], [1, 1, 1, 1, 1], [0, 1, 1, 1, 0], [0, 1, 0, 1, 0]], bool)
+    for r in range(9):
+        for c in range(6 - r % 2):
+            y, x = round((r + 1) * H / 10) - 2, round((2 * c + 1 + r % 2) * W / 12) - 2
+            b[y:y + 4, x:x + 5, :3][star] = (246, 246, 248)
+    b[..., :3] += g.integers(-4, 5, (h, w, 1))
+    return fringe(a, h, w)
+
+
+def fbi_flag(k=8):
+    """Синее знамя ФБР с печатью."""
+    h, w = 13 * k, 13 * k * 19 // 10
+    a = np.zeros((h + 5, w + 5, 4), int)
+    a[:h, :w] = (22, 34, 88, 255)
+    a[:h, :w, :3] += np.random.default_rng(5).integers(-4, 5, (h, w, 1))
+    q = seal(72)
+    y, x = (h - 72) // 2, (w - 72) // 2
+    a[y:y + 72, x:x + 72][q[..., 3] > 0] = q[q[..., 3] > 0]
+    return fringe(a, h, w)
+
+
+def fringe(a, h, w):
+    """Золотая кайма и нитки бахромы снизу и по вольному краю."""
+    gold = np.array((214, 164, 58, 255))
+    a[h - 2:h, :w], a[:h, w - 2:w] = gold, gold
+    i = np.arange(w + 3)
+    a[h:h + 5, :w + 3][:, i % 2 == 0] = gold * (.92, .92, .92, 1)
+    a[h:h + 5, :w + 3][:, i % 2 == 1] = gold * (.62, .62, .62, 1)
+    a[h + 4, :w + 3][i % 3 == 0] = 0
+    a[:h, w:w + 5][::2], a[:h, w:w + 5][1::2] = gold * (.92, .92, .92, 1), gold * (.62, .62, .62, 1)
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
+def cloth(s, a, p, d, n, px, key, seed=0, cell=4):
+    """Полотно на древке: верхний угол у древка p, ткань уходит по d, лицо к n. Тяжёлый край провисает, складки идут вдоль провисания."""
+    d, n = np.array(d, float), np.array(n, float)
+    H, W = a.shape[:2]
+    H, W = -(-H // 16) * 16, -(-W // 16) * 16
+    q = np.zeros((H, W, 4), np.uint8)
+    q[:a.shape[0], :a.shape[1]] = a
+    lay = np.array([[C.put(s.B, f"cloth:{key}:{i}:{j}", q[i:i + 16, j:j + 16]) for j in range(0, W, 16)] for i in range(0, H, 16)])
+    u, v = np.arange(0, W + 1, cell), np.arange(0, H + 1, cell)
+    U = np.linspace(0, 1, 40 * len(u))
+    sag = np.radians(27 + 38 * np.clip(U * 1.5, 0, 1) ** .7)         # угол провисания: у древка меньше, к краю больше
+    om = 2 * np.pi * (3.1 * U ** .85) + seed
+    th = np.radians(62) * np.clip(U * 5, .12, 1) * np.sin(om)        # поворот ткани в складке
+    du = W * px / len(U)
+    X, N, Z = np.cumsum(np.cos(sag) * np.cos(th)) * du, np.cumsum(np.cos(sag) * np.sin(th)) * du * 1.5, -np.cumsum(np.sin(sag)) * du
+    k = np.minimum((np.arange(len(u)) * 40), len(U) - 1)
+    X, N, Z = X[k] - X[0], N[k] - N[0], Z[k] - Z[0]
+    vv = v * px
+    G = np.zeros((len(v), len(u), 3))
+    G += np.array(p, float)
+    f = (vv / vv[-1])[:, None]                                      # книзу складки расходятся
+    G += (X[None] * (1 + .10 * f))[..., None] * d + (N[None] * (.75 + .5 * f) + .010 * np.sin(f * 5 + seed + u[None] * .12))[..., None] * n
+    G[..., 2] += Z[None] - vv[:, None]
+    P = np.stack([G[1:, :-1], G[1:, 1:], G[:-1, 1:], G[:-1, :-1]], 2)
+    nr = np.cross(P[:, :, 1] - P[:, :, 0], P[:, :, 3] - P[:, :, 0])
+    nr /= np.linalg.norm(nr, axis=-1, keepdims=True) + 1e-9
+    nr *= np.sign(nr @ n)[..., None] + (nr @ n == 0)[..., None]
+    i, j = np.meshgrid(np.arange(len(v) - 1), np.arange(len(u) - 1), indexing="ij")
+    c, t = cell / 16, 16 // cell
+    y, x = (i % t) * c, (j % t) * c
+    T = np.stack([np.stack([x, y + c], -1), np.stack([x + c, y + c], -1), np.stack([x + c, y], -1), np.stack([x, y], -1)], 2)
+    dp = (N - N.min()) / max(np.ptp(N), 1e-6)
+    ao = (.50 + .50 * dp)[None, :-1] * np.ones((len(v) - 1, 1))      # в глубине складок темнее
+    s.faces(P.reshape(-1, 4, 3), nr.reshape(-1, 3), T.reshape(-1, 4, 2), lay[i // t, j // t].ravel(), ao=ao.ravel())
+
+
+def disk(s, c, r, h, top, ex=(0., 0.), R=np.eye(3)):
+    """Круглая (восьмигранная) шайба: радиус r, полвысоты h."""
+    for a in (0, 45, 90, 135):
+        s.solid_off(c, (r, r * .4142, h), R @ rot("z", a), top=top, ex=ex)
+
+
+def standard(s, a, x, y, d, key, seed=0, h=3.12):
+    """Флаг на стойке: дубовое древко, золотой наконечник, шнур с кистями, круглая подставка."""
+    g, wd = "gold_block", "dark_oak_planks#d0a888"
+    for r, z0, z1, m in ((.23, 0, .05, wd), (.19, .05, .08, g), (.10, .08, .16, wd), (.05, .16, .24, g)):
+        disk(s, (x, y, (z0 + z1) / 2), r, (z1 - z0) / 2, m)
+    s.box((x, y, h / 2 + .1), (.019, .019, h / 2 - .1), top=wd), s.solid_off((x, y, h / 2 + .1), (.018, .018, h / 2 - .1), rot("z", 45), top=wd)
+    for z, r in ((h, .042), (h + .05, .028), (h - 1.0, .024)):
+        s.solid_off((x, y, z), (r, r, .022), top=g), s.solid_off((x, y, z), (r, r, .022), rot("z", 45), top=g)
+    for i, w in enumerate((.012, .020, .034, .046, .052, .046, .036, .026, .017, .009)):      # золотое копьё
+        s.solid_off((x, y, h + .075 + i * .022), (.010, w, .0112), top=g), s.solid_off((x, y, h + .075 + i * .022), (w * .45, .012, .0112), top=g)
+    cloth(s, a, (x + .022, y + .012 * d, h - .06), (0, d, 0), (1, 0, 0), .0104, key, seed)
+    for k, (w, l) in enumerate(((.09, .62), (.05, .78))):           # шнур с кистями
+        t = np.linspace(0, 1, 15)
+        c = np.stack([x + .045 + .03 * np.sin(np.pi * t), y - d * (.02 + w * np.sin(np.pi * t * .62)), h - .05 - l * t], 1)
+        for p, q in zip(c[:-1], c[1:]):
+            m = q - p
+            s.solid_off((p + q) / 2, (.0065, .0065, np.linalg.norm(m) / 2 + .003), rot("x", np.degrees(np.arctan2(-m[1], m[2])) + 180), top=g)
+        s.solid_off(c[-1] - (0, 0, .015), (.017, .017, .017), top=g), s.solid_off(c[-1] - (0, 0, .075), (.022, .022, .045), top="yellow_wool#d8b060")
 
 
 def _off(self, c, half, R=None, **k):
@@ -363,73 +461,179 @@ def kitchen(B):
 PHONE = np.array([-6.86, 1.2, 1.42])                                # телефон на стене x = −7
 
 
+MAT = (-.3, 3.1)                                                     # середина татами
+
+
+def crest(n=56):
+    """Герб школы: щит с красным крестом, за ним два деревянных меча."""
+    g = np.random.default_rng(12)
+    y, x = np.mgrid[0:n, 0:n] - (n - 1) / 2
+    a = np.zeros((n, n, 4), int)
+    q = lambda m, c: a.__setitem__(m, (*c, 255))                     # noqa: E731
+    for k in (-1, 1):
+        u, v = (x * k + y) * .7071, (-x * k + y) * .7071
+        q((np.abs(v) < 3.2) & (np.abs(u) < 34), (104, 66, 34)), q((np.abs(v) < 2.1) & (np.abs(u) < 33), (176, 122, 70)), q((np.abs(v) < .8) & (np.abs(u) < 33), (206, 154, 96))
+        q((np.abs(u - 19) < 1.8) & (np.abs(v) < 8), (92, 58, 30)), q((np.abs(v) < 2.2) & (u > 20) & (u < 30), (74, 44, 26))
+    w = np.where(y < 2, 17., 17. - np.clip(y - 2, 0, 99) ** 1.45 * .24)
+    sh = lambda d: (np.abs(x) < w - d) & (y > -21 + d) & (y < 22 - d * 1.4)      # noqa: E731
+    q(sh(0), (196, 148, 52)), q(sh(2), (236, 232, 222))
+    q(sh(2) & ((np.abs(x) < 3) | (np.abs(y + 5) < 3)), (184, 26, 34))
+    q(sh(2) & (((np.abs(np.abs(x) - 11.5) < 1.6) & (np.abs(y + 5) < 5.5)) | ((np.abs(np.abs(y + 5) - 12.5) < 1.6) & (np.abs(x) < 5.5))), (184, 26, 34))
+    a[..., :3] += g.integers(-5, 6, (n, n, 1))
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
+def pennant(w=30, h=96):
+    """Длинное знамя: белое полотно, красный крест, раздвоенный низ."""
+    g = np.random.default_rng(14)
+    y, x = np.mgrid[0:h, 0:w]
+    c = np.abs(x - (w - 1) / 2)
+    a = np.zeros((h, w, 4), int)
+    on = y < h - 14 * (1 - c / (w / 2))
+    a[on] = (176, 24, 32, 255)
+    a[on & (c < w / 2 - 3) & (y > 3) & (y < h - 5 - 14 * (1 - c / (w / 2)))] = (232, 228, 216, 255)
+    a[((c < 2.6) & (np.abs(y - 30) < 17)) | ((np.abs(y - 26) < 2.6) & (c < 10))] = (184, 26, 34, 255)
+    a[(c < 5.5) & ((np.abs(y - 14) < 1.6) | (np.abs(y - 46) < 1.6)) | (np.abs(c - 9.5) < 1.6) & (np.abs(y - 26) < 5.5)] = (184, 26, 34, 255)
+    a[..., :3] = a[..., :3] * (.90 + .10 * np.sin(x / w * 13))[..., None] + g.integers(-4, 5, (h, w, 1))
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
+def dummy(s, x, y, a):
+    """Соломенное чучело на стойке: мишень на груди, руки-перекладина, шлем-ведро."""
+    R = rot("z", a)
+    q = lambda v: np.array([x, y, 0]) + R @ np.array(v, float)       # noqa: E731
+    s.box(q((0, 0, .05)), (.34, .34, .05), R, top="spruce_planks#c0a080"), s.box(q((0, 0, .45)), (.05, .05, .40), R, top="stripped_oak_log#d8c0a0")
+    s.box(q((0, 0, 1.08)), (.24, .16, .32), R, top="hay_block_top", side="hay_block_side"), s.box(q((0, 0, 1.24)), (.56, .045, .045), R, top="stripped_oak_log#d8c0a0")
+    for k in (-1, 1):
+        s.box(q((k * .44, 0, 1.24)), (.13, .085, .085), R, top="hay_block_side")
+    s.box(q((0, 0, 1.60)), (.17, .17, .17), R, top="hay_block_top", side="hay_block_side")
+    s.box(q((0, 0, 1.72)), (.19, .19, .09), R, top="iron_block#a8b0bc"), s.box(q((0, -.19, 1.60)), (.025, .012, .12), R, top="iron_block#a8b0bc")
+    for r, c in ((.17, "white_wool"), (.12, "red_wool"), (.07, "white_wool"), (.03, "red_wool")):
+        disk(s, q((0, -.165 - (.18 - r) * .07, 1.10)), r, .008, c, R=R @ rot("x", 90))
+
+
 def gym(B):
-    """Школьный спортзал 14×11×6 м: разметка, кольца, шведская стенка, маты, стойка с деревянными мечами, телефон у двери."""
-    s = Set((-9, -8, -2), (9, 8, 8), B, 21)
+    """Школа меча: светлый зал 16×16×7 м. Арочные окна на ночной город, герб и знамёна, татами, стойка мечей, чучела, шведская стенка, телефон у двери."""
+    s = C.City((-10, -9, -2), (12, 14, 11), B, 21)
+    s.lz = None
     X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
-    inn = (np.abs(X) < 7) & (Y > -5) & (Y < 6) & (Z > 0) & (Z < 6)
-    s.g[Z < 0] = s.block("birch_planks#c8a888", refl=.30)
-    s.g[(Z > 0) & ~inn] = s.block("white_concrete#c4c8cc")
-    s.g[(Z > 0) & (Z < 2) & ~inn] = s.block("cyan_concrete#b0c4d0")
-    s.g[Z > 6] = s.block("gray_concrete#8a9098")
-    for y in (-3.5, .5, 4.5):                                       # балки и лампы
-        s.box((0, y, 5.8), (7, .12, .18), top="iron_block#7a8088")
-        for x in (-4.6, 0, 4.6):
-            s.box((x, y + 1.0, 5.55), (.9, .22, .05), top="gray_concrete"), s.box((x, y + 1.0, 5.49), (.85, .17, .02), top="white_concrete", ex=(7., 1.))
-            s.lamps.append(((x, y + 1.0, 5.2), (1., .96, .88), .95))
+    g = np.random.default_rng(31)
+    box = (X > -9) & (X < 11) & (Y > -8) & (Y < 12) & (Z > -1) & (Z < 9)
+    inn = (X > -7) & (X < 9) & (Y > -6) & (Y < 10) & (Z > 0) & (Z < 7)
+    q = np.zeros((16, 16, 3)) + (30, 52, 104)                       # мягкие синие маты на стенах
+    q *= g.uniform(.95, 1.05, (16, 16, 1))
+    q[:, :1], q[:1] = q[:, :1] * 1.45, q[:1] * 1.45
+    q[:, -1:], q[-1:] = q[:, -1:] * .45, q[-1:] * .45
+    C.put(B, "gym:pad", q)
+    for n, c in (("blue", (36, 78, 150)), ("red", (170, 34, 40))):  # татами: плитка метр на метр
+        t = np.zeros((16, 16, 3)) + c
+        t = t * g.uniform(.95, 1.05, (16, 16, 1)) * np.where((np.arange(16)[:, None] + np.arange(16)) % 4 == 0, .90, 1.)[..., None]
+        t[[0, -1]] *= .62
+        t[:, [0, -1]] *= .62
+        C.put(B, "gym:" + n, t)
+    s.g[box & (Z < 0)] = s.block("birch_planks#d0a878", refl=.85)
+    s.g[box & (Z > 0)] = s.block("white_concrete#d2cec4")
+    s.g[box & (Z > 0) & (Z < 2)] = s.block("gym:pad")
+    s.g[box & (Z > 7)] = s.block("gray_concrete#5c6068")
+    s.g[inn] = 0
+    WIN = ((-5, -3), (3, 5), (6, 8))
+    for a, b in ((-5.5, -2.5), (2.5, 5.5), (6.5, 8.5)):             # высокие окна с арочным верхом
+        m = (X > a - .1) & (X < b + .1) & (Y > 10) & (Y < 12) & (Z > 2) & (Z < 6)
+        s.g[m & (X > np.floor(a)) & (X < np.ceil(b))] = 0
+    # рамы, откосы и переплёты
+    fr_ = "dark_oak_planks#e0c0a0"
+    for a, b in ((-6, -2), (2, 6), (6, 9)):
+        c, w = (a + b) / 2, (b - a) / 2
+        s.box((c, 9.95, 1.97), (w + .12, .16, .05), top=fr_)
+        for k in (-1, 1):
+            s.box((c + k * (w - .05), 10.06, 4.), (.07, .12, 2.), top=fr_)
+        for u in np.arange(a + 1, b - .1, 1.):
+            s.solid_off((u, 10.12, 4.), (.028, .05, 2.), top=fr_)
+        for z in (3., 4., 5.):
+            s.solid_off((c, 10.12, z), (w, .04, .024), top=fr_)
+        x_ = np.arange(-w + .0625, w, .125)                         # арка из маленьких ступенек
+        for u in x_:
+            h = 1.0 * (1 - np.sqrt(max(0., 1 - (u / w) ** 2)))
+            s.solid_off((c + u, 10.05, 6.02 - h / 2), (.0626, .16, h / 2 + .02), top="white_concrete#d2cec4")
+            s.solid_off((c + u, 10.03, 5.96 - h), (.0626, .16, .05 + .06 * abs(u / w) ** 4), top=fr_)
+    s.box((1, 9.97, 1.90), (8, .05, .04), top=fr_), s.box((-6.97, 2, 2.02), (.05, 8, .04), top=fr_)      # рейка над матами
+    # потолок: фермы и круглые лампы
+    for y in (-3., 1., 5., 9.):
+        for z in (6.85, 6.25):
+            s.solid_off((1, y, z), (8, .05, .05), top="iron_block#5c646e")
+        for i in range(16):
+            s.solid_off((-6.5 + i, y, 6.55), (.03, .03, .36), rot("y", 52 if i % 2 else -52), top="iron_block#5c646e")
+    for x in (-4.6, -.6, 3.4, 7.):
+        for y in (-1., 3., 7.):
+            s.solid_off((x, y, 6.2), (.012, .012, .75), top="black_concrete")
+            disk(s, (x, y, 5.42), .33, .07, "black_concrete#c0c0c8"), disk(s, (x, y, 5.52), .18, .05, "black_concrete#c0c0c8"), disk(s, (x, y, 5.34), .28, .012, "white_concrete#fff0d8", (6., 1.))
+            s.lamps.append(((x, y, 5.1), (1., .90, .72), .85))
+    # разметка на паркете и татами
     ln = lambda c, h, t: s.solid_off((*c, .004), (*h, .004), top=t)  # noqa: E731
-    for x in (-6.2, 6.2):
-        ln((x, .5), (.03, 4.6), "white_concrete")
-    for y in (-4.1, 5.1):
-        ln((0, y), (6.2, .03), "white_concrete")
-    ln((0, .5), (.03, 4.6), "red_concrete")
-    for i in range(40):                                             # круг в центре
-        a = np.radians(9 * i)
-        s.solid_off((1.5 * np.cos(a), .5 + 1.5 * np.sin(a), .005), (.03, .12, .004), rot("z", 9 * i), top="red_concrete")
-    for k in (-1, 1):                                               # кольца на торцах
-        s.box((k * 6.6, .5, 3.6), (.4, .05, .05), top="iron_block#7a8088")
-        s.box((k * 6.15, .5, 3.75), (.03, .90, .55), top="white_concrete#e8ecf0")
-        for c, h in (((0, 0, 3.55), (.004, .30, .02)), ((0, 0, 3.95), (.004, .30, .02)), ((0, .29, 3.75), (.004, .02, .21)), ((0, -.29, 3.75), (.004, .02, .21))):
-            s.solid_off((k * 6.115, .5 + c[1], c[2]), h, top="red_concrete")
-        for i in range(12):
-            a = np.radians(30 * i)
-            c = np.array([k * 5.80 + .24 * np.cos(a), .5 + .24 * np.sin(a), 3.40])
-            s.solid_off(c, (.022, .068, .022), rot("z", 30 * i), top="orange_concrete")
-            for j in range(4):
-                r = .24 - .035 * j
-                s.solid_off((k * 5.80 + r * np.cos(a + j * .13), .5 + r * np.sin(a + j * .13), 3.30 - j * .10), (.007, .007, .055), top="white_concrete")
-    for x0 in (.8, 2.6, 4.4):                                       # шведская стенка у дальней стены
-        for k in (-.8, 0., .8):
-            s.box((x0 + k, 5.86, 1.55), (.04, .10, 1.55), top="spruce_planks#d8c0a0")
-        for i in range(12):
-            s.solid_off((x0, 5.80, .25 + i * .24), (.78, .025, .025), top="oak_planks#e0c8a0")
-    for i, (x, c) in enumerate(((-1.2, "blue_wool#8090c0"), (-1.0, "blue_wool#7080b0"))):      # маты стопкой
-        s.box((x - 1.4, 5.0, .12 + i * .24), (1.1, .62, .115), rot("z", 3 * i), top=c)
-    # стойка с мечами
-    s.box((-4.6, 5.75, .55), (1.0, .16, .04), top="spruce_planks#c0a080"), s.box((-4.6, 5.75, 1.05), (1.0, .10, .04), top="spruce_planks#c0a080")
-    for k in (-.96, .96):
-        s.box((-4.6 + k, 5.75, .55), (.04, .16, .55), top="spruce_planks#c0a080")
-    s.box((4.6, -4.6, .42), (1.6, .22, .035), top="oak_planks#e0c8a0")      # скамейка
-    for k in (-1.4, 1.4):
-        s.box((4.6 + k, -4.6, .20), (.06, .2, .20), top="iron_block#7a8088")
-    for z in (4.6,):                                                # окна под потолком
-        for x in (-5, -1.7, 1.7, 5):
-            s.box((x, 5.985, 4.6), (1.2, .02, .6), top="light_blue_concrete#141c30")
-            for k in (-1.2, 0, 1.2):
-                s.solid_off((x + k, 5.96, 4.6), (.03, .02, .62), top="white_concrete")
-            for k in (-.6, .6):
-                s.solid_off((x, 5.96, 4.6 + k), (1.2, .02, .03), top="white_concrete")
+    for x in (-6.2, 8.2):
+        ln((x, 2), (.03, 7.4), "white_concrete")
+    for y in (-5.4, 9.4):
+        ln((1, y), (7.2, .03), "white_concrete")
+    ln((1, 0.6), (7.2, .03), "orange_concrete")
+    x0, y0 = MAT
+    P_, N_, U_, L_ = [], [], [], []
+    for i in range(-5, 5):
+        for j in range(-3, 4):
+            r = i in (-5, 4) or j in (-3, 3)
+            a, b = x0 + i, y0 + j - .5
+            P_.append([(a, b, .014), (a + 1, b, .014), (a + 1, b + 1, .014), (a, b + 1, .014)]), L_.append(B("gym:red" if r else "gym:blue"))
+    s.faces(P_, (0, 0, 1), [(0, 1), (1, 1), (1, 0), (0, 0)], L_)
+    for k in (-1, 1):
+        s.solid_off((x0 + k * .9, y0, .017), (.035, .45, .003), top="white_concrete")      # стартовые линии
+        s.solid_off((x0, y0 + k * 3.5, .008), (5.0, .012, .009), top="red_concrete#803030"), s.solid_off((x0 + k * 5.0, y0, .008), (.012, 3.5, .009), top="red_concrete#803030")
+    # герб, название, знамёна
+    a = crest()
+    board(s, a, (-1.75, 9.955, 3.35), (1, 0, 0), px=3.0 / 56 * .92, key="crest")
+    a = words("ШКОЛА МЕЧА", (250, 236, 200), (120, 20, 28))
+    s.solid_off((-.38, 9.95, 2.78), (a.shape[1] * .0185 + .06, .03, .36), top="dark_oak_planks#e0c0a0")
+    board(s, a, (-.38 - a.shape[1] * .0185, 9.915, 2.78 - .296), (1, 0, 0), px=.037, ex=(.5, 1.), key="school")
+    a = pennant()
+    for x in (-6.52, 1.52):
+        s.solid_off((x, 9.86, 6.12), (.62, .025, .025), top="gold_block")
+        board(s, a, (x - .5, 9.86, 6.1 - 3.2), (1, 0, 0), px=1 / 30, key="penn")
+    for y in (4.2, 8.6):
+        s.solid_off((-6.86, y, 6.12), (.025, .62, .025), top="gold_block")
+        board(s, a, (-6.86, y + .5, 6.1 - 3.2), (0, -1, 0), px=1 / 30, key="penn")
+    # стойка с мечами под гербом
+    for z in (.52, 1.22):
+        s.box((-.4, 9.82, z), (1.75, .10, .04), top=fr_)
+    for x in (-2.1, 1.3):
+        s.box((x, 9.82, .80), (.05, .13, .80), top=fr_)
+    s.box((-.4, 9.80, .06), (1.75, .14, .06), top=fr_)
+    dummy(s, -4.4, 9.1, 14), dummy(s, 3.0, 8.9, -16), dummy(s, 5.0, 8.3, -26)
+    # шведская стенка вдоль левой стены
+    for y0 in (5.3, 7.4):
+        for k in (-.95, 0., .95):
+            s.box((-6.86, y0 + k, 1.45), (.10, .04, 1.45), top="spruce_planks#d8c0a0")
+        for i in range(11):
+            s.solid_off((-6.80, y0, .25 + i * .25), (.025, .93, .025), top="oak_planks#e8d0a8")
+    for i, c in enumerate(("blue_wool#90a0d0", "red_wool#c0a0a0", "blue_wool#90a0d0")):      # маты стопкой у стены
+        s.box((7.4, 2.0, .11 + i * .22), (.95, 1.4, .105), rot("z", 3 * i - 3), top=c)
     # дверь и телефон на стене слева
-    s.box((-6.985, 2.9, 1.15), (.03, .62, 1.15), top="spruce_planks#b09880"), s.solid_off((-6.93, 2.42, 1.1), (.02, .03, .10), top="iron_block")
-    s.box((-6.98, 2.9, 2.55), (.03, .34, .13), top="lime_concrete#308040", ex=(3.5, 1.))
+    s.box((-6.985, 3.0, 1.15), (.03, .60, 1.15), top="spruce_planks#c8a888"), s.solid_off((-6.95, 3.0, 1.6), (.012, .22, .30), top="light_blue_concrete#284060", ex=(.5, 1.)), s.solid_off((-6.93, 2.52, 1.1), (.02, .03, .10), top="iron_block")
+    for k in (-1, 1):
+        s.solid_off((-6.95, 3.0 + k * .64, 1.17), (.05, .05, 1.2), top=fr_)
+    s.solid_off((-6.95, 3.0, 2.36), (.05, .69, .05), top=fr_)
+    s.box((-6.95, 3.0, 2.62), (.05, .34, .13), top="lime_concrete#308040", ex=(3.0, 1.))
     p = PHONE
-    s.solid_off(p + (-.06, 0, 0), (.07, .13, .19), top="black_concrete#c8c8d0")
+    s.solid_off(p + (-.10, 0, 0), (.05, .22, .30), top="spruce_planks#d8c0a0")
+    s.solid_off(p + (-.06, 0, 0), (.07, .13, .19), top="red_concrete")
     s.solid_off(p + (.02, -.07, .15), (.03, .03, .03), top="black_concrete"), s.solid_off(p + (.02, -.07, -.10), (.03, .03, .03), top="black_concrete")
     for i in range(12):
         s.solid_off(p + (.012, .02 + .035 * (i % 3), .06 - .045 * (i // 3)), (.006, .012, .012), top="light_gray_concrete")
     s.solid_off(p + (.012, .055, .13), (.004, .045, .025), top="lime_concrete#80c090", ex=(2., 1.))
-    a = words("ШКОЛА МЕЧА", (236, 240, 246), (30, 74, 110))
-    board(s, a, (-a.shape[1] * .02, 5.975, 3.35), (1, 0, 0), px=.04, key="school")
+    # ночной город за окнами
+    t = skyline.Town(s, (0, 0), 8, 1.0)
+    for y, h0, h1, w in ((44, 24, 33, 13), (66, 34, 50, 14), (96, 48, 76, 18), (140, 70, 120, 22)):
+        for x in np.arange(-w * 5.4 - y * .3, w * 5 + y * .3, w + 2.6):
+            t.house(x, y + g.uniform(0, 3), w, w, -16, g.uniform(h0, h1), lit=.42, low=-2)
+    t.empire(-26, 128, -16, 122, 26, 1), t.empire(62, 118, -16, 104, 22, 7)
+    t.done()
     return s
 
 
@@ -515,17 +719,7 @@ def office(B):
     s.solid_off((-4.985, -.2, 2.45), (.012, .92, .92), rot("x", 0), top="dark_oak_planks#a08060")
     board(s, S_, (-4.965, -.2 - .86, 2.45 - .86), (0, 1, 0), px=1.72 / 64, key="sealw")
     s.lamps.append(((-4.4, -.2, 3.6), (1., .9, .74), .7)), s.solid_off((-4.72, -.2, 3.93), (.05, .7, .03), top="white_concrete#fff0dc", ex=(5., 1.))
-    blue = np.zeros((30, 46, 3), np.uint8) + np.array([24, 36, 88], np.uint8)
-    q = seal(24)
-    blue[3:27, 11:35][q[..., 3] > 0] = q[..., :3][q[..., 3] > 0]
-    for y, a in ((-2.35, flag()), (1.55, blue)):                    # полотна висят складками вдоль древка
-        s.box((-4.55, y, 1.45), (.022, .022, 1.45), top="gold_block"), s.box((-4.55, y, .03), (.16, .16, .03), top="gold_block"), s.solid_off((-4.55, y, 2.94), (.04, .04, .05), top="gold_block")
-        a = np.rot90(a, 3)[:, ::-1]
-        p = np.array([-4.50, y + .02, 1.24])
-        for i in range(5):
-            d = np.array([.55 if i % 2 == 0 else -.55, .84, 0])
-            board(s, a[:, i * 6:i * 6 + 6], p, d, px=.034, key=f"fl{y}{i}")
-            p = p + d * 6 * .034
+    standard(s, flag(), -4.52, -2.62, 1, "us", .4), standard(s, fbi_flag(), -4.52, .98, 1, "fbi", 1.3)
     # стол, кресло, стулья, шкаф
     wd = "dark_oak_planks#d8b890"
     s.box((-2.2, -.2, .76), (.55, 1.25, .035), top=wd), s.box((-1.80, -.2, .37), (.03, 1.1, .36), top=wd)
@@ -534,7 +728,7 @@ def office(B):
     s.solid_off((-2.10, -.2, .80), (.30, .42, .004), top="green_concrete#506850")      # сукно
     s.box((-2.45, .72, 1.06), (.03, .30, .19), rot("z", 24), top="black_concrete"), s.solid_off((-2.45, .72, .84), (.05, .05, .06), top="black_concrete")
     s.box((-2.15, -1.12, 1.02), (.10, .16, .05), top="green_concrete#58a070", ex=(1.6, 1.)), s.box((-2.15, -1.12, .88), (.015, .015, .10), top="gold_block"), s.box((-2.15, -1.12, .80), (.08, .08, .012), top="gold_block")      # зелёная лампа
-    s.lamps.append(((-2.05, -1.12, 1.0), (1., .86, .56), .6))
+    s.lamps.append(((-2.05, -1.12, 1.0), (1., .86, .56), .35))
     for i in range(5):
         s.solid_off((-1.95 + .012 * (i % 3), .42, .80 + .008 * i), (.12, .17, .004), rot("z", 6 * (i % 3) - 5), top="white_concrete")
     R = rot("z", 90)
@@ -582,7 +776,8 @@ def grave(B):
     s = C.City((-79, -40, -45), (79, 98, 9), B, 7)
     s.lz = None
     X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
-    C.around(s, (0, 30, -44), lambda x, y: np.hypot(x, y + 33) > 42)
+    C.around(s, (0, 30, -44), lambda x, y: np.hypot(x, y + 33) > 42, far_=False)
+    skyline.town(s)
     h = ground(X, Y)
     r = np.hypot(X, Y + 3)
     m = (Z < h) & (r < 60) & (s.g == 0)
@@ -620,7 +815,7 @@ def grave(B):
     st = "polished_andesite#d0d4d8"
     s.box((x, y + .02, .06), (.74, .24, .06), top="smooth_stone#c0c4c8")
     s.box((x, y + .02, .66), (.58, .12, .56), top=st), s.box((x, y + .02, 1.25), (.46, .12, .05), top=st), s.box((x, y + .02, 1.32), (.30, .12, .03), top=st)
-    for t, z, px, c in (("ДЖОНИ", .84, .0165, (30, 32, 38)), ("АГЕНТ ФБР", .60, .0118, (44, 46, 52)), ("ДРУГ", .32, .0150, (30, 32, 38))):
+    for t, z, px, c in (("Jony_XD", .69, .0165, (30, 32, 38)), ("АГЕНТ ФБР", .43, .0118, (44, 46, 52))):
         m_ = C.text(t, 1, 0)
         a = np.dstack([np.zeros((*m_.shape, 3), np.uint8) + np.array(c, np.uint8), np.where(m_, 255, 0).astype(np.uint8)])
         n = np.nonzero(m_.any(0))[0]

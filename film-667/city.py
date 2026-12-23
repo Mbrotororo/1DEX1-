@@ -153,9 +153,9 @@ class City(Set):
         m = len(P)
         q = lambda a, s: np.broadcast_to(np.asarray(a, float), (m, *s))      # noqa: E731
         n, uv = q(n if np.ndim(n) == 1 else n, (3,)), q(uv, (4, 2))
-        lay, ex = q(lay, ()), q(ex, (2,))
+        lay, ex, ao = q(lay, ()), q(ex, (2,)), q(ao, ())
         c = P.mean(1) + n * .3
-        V = np.concatenate([P, np.repeat(n[:, None], 4, 1), uv, np.repeat(lay[:, None, None], 4, 1), np.repeat(c[:, None], 4, 1), np.full((m, 4, 1), ao), np.repeat(ex[:, None], 4, 1)], 2)
+        V = np.concatenate([P, np.repeat(n[:, None], 4, 1), uv, np.repeat(lay[:, None, None], 4, 1), np.repeat(c[:, None], 4, 1), np.repeat(ao[:, None, None], 4, 1), np.repeat(ex[:, None], 4, 1)], 2)
         self.bulk.append(V[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 15))
 
     def slabs(self, c, h, top, side=None, ex=(0., 0.), bottom=False):
@@ -498,8 +498,8 @@ def pictures(B):
     return tiles
 
 
-def around(s, shift, keep, seed=667):
-    """Тот же город вокруг другой декорации. shift — где в ней начало города (x, y, асфальт); keep(x, y) — где ставить дома."""
+def around(s, shift, keep, seed=667, far_=True):
+    """Тот же город вокруг другой декорации. shift — где в ней начало города (x, y, асфальт); keep(x, y) — где ставить дома; far_=False — дальние дома построит skyline."""
     shift = np.array(shift)
     lo0, nb, ne, nl = s.lo.copy(), len(s.bulk), len(s.extra), len(s.lamps)
     g, tiles = np.random.default_rng(seed), pictures(s.B)
@@ -507,7 +507,7 @@ def around(s, shift, keep, seed=667):
     hi = s.lo + np.array(s.n)
     L = [q for q in lots(g) if q[0] > s.lo[0] and q[1] > s.lo[1] and q[0] + q[2] < hi[0] and q[1] + q[3] < hi[1] and keep(q[0] + q[2] / 2, q[1] + q[3] / 2)]
     houses(s, g, tiles, L)
-    outer(s, g, (s.lo[0], s.lo[1], hi[0], hi[1]), keep)
+    outer(s, g, (s.lo[0], s.lo[1], hi[0], hi[1]), keep, far_)
     for v in VX:                                                    # фонари на ближних улицах
         half = AV if v == 0 else ST
         for t in (-1, 1):
@@ -814,7 +814,7 @@ def streets(s, g):
     s.lamps.append(((1.0, -26.0, 1.0), (1., .92, .75), .7))
 
 
-def outer(s, g, box=(-R0, -R0, R0, R0), keep=lambda x, y: True):
+def outer(s, g, box=(-R0, -R0, R0, R0), keep=lambda x, y: True, houses_=True):
     """Дальние кварталы до горизонта: дом — пять граней, окна в картинке."""
     B = s.B
     tl = [put(B, f"far:{i}", far(np.random.default_rng(300 + i), (.26, .38, .50, .62)[i % 4])) for i in range(12)]
@@ -838,7 +838,7 @@ def outer(s, g, box=(-R0, -R0, R0, R0), keep=lambda x, y: True):
             for i in (0, 1):
                 for j in (0, 1):
                     x0, y0 = bx + 7 + 13 * i, by + 7 + 13 * j
-                    if box[0] - 5 < x0 + 6 < box[2] + 5 and box[1] - 5 < y0 + 6 < box[3] + 5 or not keep(x0 + 6, y0 + 6):
+                    if not houses_ or box[0] - 5 < x0 + 6 < box[2] + 5 and box[1] - 5 < y0 + 6 < box[3] + 5 or not keep(x0 + 6, y0 + 6):
                         continue
                     w, d = g.integers(9, 14, 2)
                     h = int(g.integers(9, 26) + (g.random() < .10) * g.integers(12, 34) + 14 * np.exp(-((q - 180) / 90) ** 2) * g.random())

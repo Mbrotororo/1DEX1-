@@ -480,8 +480,10 @@ def std(skins):
 # скины из интернета (skins/web, источники — в skins/web/README.md): имя → (строки глаз, столбцы левого глаза); правый симметричен
 WEB = dict(girl=((13, 14), (9, 10)), husband=((13, 14), (9, 10)), cop=((12,), (9, 10)), anchor=((13, 14), (9, 10)), guard=((13,), (9, 10)), agent1=((12,), (9, 10)), agent2=((11, 12), (9, 10)), agent3=((12,), (9, 10)),
            agent4=((12,), (9, 10)), man1=((13, 14), (9, 10)), man2=((13, 14), (9, 10)), man3=((13, 14), (9, 10)), man4=((12, 13), (9, 10)), man5=((11, 12), (9, 10)), man6=((13, 14), (9, 10)), man7=((13, 14), (9, 10)), man8=((12, 13), (9, 10)),
-           cop2=((12,), (9, 10)), cop3=((12, 13), (9, 10)), cop4=((12,), (9, 10)), cop5=((12,), (9, 10)), cop6=((12,), (9, 10)), cop7=((12,), (9, 10)), cop8=((12,), (9, 10)), cop9=((12,), (9, 10)), cop10=((12,), (9, 10)),
-           cop11=((12, 13), (9, 10)), cop12=((12, 13), (9, 10)), cop13=((12, 13), (9, 10)))
+           cop2=((12, 13), (9, 10)), cop3=((12, 13), (9, 10)), cop4=((12,), (9, 10)), cop5=((12,), (9, 10)), cop6=((12,), (9, 10)), cop7=((12,), (9, 10)), cop8=((12,), (9, 10)), cop9=((12,), (9, 10)), cop10=((12,), (9, 10)),
+           cop11=((12, 13), (9, 10)), cop12=((12, 13), (9, 10)), cop13=((12, 13), (9, 10)),
+           director=((11,), (10,)), kid1=((12, 13), (9, 10)), kid2=((12, 13), (9, 10)), kid3=((11, 12), (9, 10)), kid4=((12, 13), (9, 10)),
+           kid5=((12, 13), (10,)), kid6=((13, 14), (9, 10)), kid7=((11, 12), (9, 10)), kid8=((13, 14), (9, 10)))
 COPS = ["cop", *(f"cop{i}" for i in range(2, 14))]                  # тринадцать разных полицейских
 SLIM = set()                                                        # у кого тонкие руки (модель Алекс)
 
@@ -567,24 +569,7 @@ def film_skins():
                 a[y + 5:y + 8, x - 1:x + 9, :3] = 44                 # светлая чёрточка, как на картинке
                 a[y + 9:y + 13, x + 1:x + 7, :3] = 14
         out[n] = (a, e)
-    base = os.path.join(HERE, "..", "minecraft-film", "minecraft_assets", "09_default_skins", "wide")
-    for n in ("alex", "steve", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri"):      # жильцы, агенты и они же искажённые
-        q = np.array(Image.open(os.path.join(base, n + ".png")).convert("RGBA"))
-        a = up(q)
-        out[n] = (a, z(a))
-        y0 = 12 * U
-        lid = tuple(int(c) for c in q[13, 9, :3] * .82)
-        b = a.copy()
-        for c in (9, 13):
-            b[y0:y0 + U, c * U:(c + 2) * U, :3] = lid
-        out[n + "_blink"] = (b, z(b))
-        b, g = a.copy(), z(a)
-        b[8 * U:16 * U, 8 * U:16 * U, :3] = (b[8 * U:16 * U, 8 * U:16 * U, :3] * np.array([.70, .74, .80])).astype(np.uint8)      # бледнее
-        for c in (9, 13):
-            b[y0 - U:y0, c * U:(c + 2) * U, :3] = b[y0 - U:y0, c * U:(c + 2) * U, :3] // 3
-            b[y0:y0 + U, c * U:(c + 2) * U, :3], g[y0:y0 + U, c * U:(c + 2) * U] = 255, 255
-        out[n + "_evil"] = (b, g)
-    for n, f in (("director", "02_agent"), ("shade", "06_prizrak")):
+    for n, f in (("shade", "06_prizrak"),):
         a = up(np.array(Image.open(os.path.join(HERE, "..", "minecraft-film", "skins", f + ".png")).convert("RGBA")))
         out[n] = (a, z(a))
     out.update(web_skins())
