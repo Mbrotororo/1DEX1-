@@ -210,7 +210,7 @@ class Act:
     def __init__(s, model="std", keys=(), t0=None, t1=None, *, w=None, skin=None, vest=False, blink=True, eyes=1., idle=1., seed=0, talk=(), breath=None, shiver=0., kick=(), kickk=1.,
                  mod=None, ew=1.6, sway=(3., 6., 8., 10.), shield=False, left=None, extra=(), name=None, stride=1.9, phase=0., diss=None, head=True):
         s.model, s.w, s.skin, s.vest, s.blink, s.eyes, s.seed, s.talk, s.breath, s.shiver, s.kick, s.kickk, s.mod = model, w, skin, vest, blink, eyes, seed, talk, breath, shiver, kick, kickk, mod
-        s.sway, s.shield, s.left, s.extra, s.name, s.diss, s.head = sway, shield, left, extra, name or skin or model, diss, head
+        s.sway, s.shield, s.left, s.extra, s.name, s.diss, s.head = sway, shield, left, extra, name or (skin if isinstance(skin, str) else None) or model, diss, head
         t0 = keys[0][0] if t0 is None else t0
         t1 = keys[-1][0] if t1 is None else t1
         cur, prev, pl, K = dict(move.BASE, **SS.N0), None, None, []
@@ -704,3 +704,101 @@ SS_L0 = (0.3, -.5, .8)
 def shell_side(act, t):
     so, _ = act.sol(t)
     return -so["W"][0][:3, 0]
+
+
+# ------------------------------------------------------------ общие приёмы сцен
+LENS = np.array([0, .33, -.085])                                    # линза фонарика под стволом
+
+
+def torch(act, t, k=1., c=(17., 16.6, 15.6), a=48, r=18, up=.0):
+    """Луч фонарика под стволом актёра → прожектор."""
+    so, _ = act.sol(t)
+    M = so["W"][0]
+    d = M[:3, 1] / np.linalg.norm(M[:3, 1])
+    return dict(p=tuple(M[:3, 3] + M[:3, :3] @ LENS + d * .06), d=tuple(d + (0, 0, up)), a=a, r=r, c=tuple(np.array(c) * k), soft=.7)
+
+
+def spot(p, to, a, r, c, soft=.8):
+    """Прожектор из точки в точку."""
+    p, to = np.array(p, float), np.array(to, float)
+    return dict(p=tuple(p), d=tuple(to - p), a=a, r=r, c=tuple(np.array(c, float)), soft=soft)
+
+
+def T4(p, R=None):
+    M = np.eye(4)
+    M[:3, 3] = p
+    if R is not None:
+        M[:3, :3] = R
+    return M
+
+
+def moved(C, T):
+    """Записи персонажа, перенесённые матрицей T."""
+    return [dict(q, M=T @ np.array(q["M"])) for q in C]
+
+
+def unscale(M):
+    """Матрица кости без масштаба пикселя."""
+    M = np.array(M, float)
+    M[:3, :3] /= np.linalg.norm(M[:3, :3], axis=0)
+    return M
+
+
+def infist(so, side, k, off=(0, 0, .03), y=(0, 0, 1), x=(1, 0, 0), s=1.):
+    """Предмет k в кулаке: середина в off, длина вдоль y, толщина вдоль x — всё в осях кулака."""
+    import scenes_places as SP
+    F_ = fistm(so, side)
+    R = F_[:3, :3]
+    return (k, SP.lay(k, (F_ @ np.append(np.array(off, float), 1))[:3], R @ np.array(y, float), R @ np.array(x, float), s))
+
+
+def mouth(so, k="halfcookie", s=.62, side=1.):
+    """Печенье во рту."""
+    import scenes_places as SP
+    H = so["M"][0][A_.HEAD]
+    return (k, SP.lay(k, (H @ np.array([0, -5.3, 25.4, 1.]))[:3], H[:3, :3] @ np.array([side, 0, 0]), H[:3, :3] @ np.array([0, -.45, 1.]), s))
+
+
+def steps(t0, t1, n, name="шаг", g=.4, pan=0.):
+    """n шагов между t0 и t1."""
+    for i, t in enumerate(np.linspace(t0, t1, n)):
+        cue(t, name, g * (1 - .12 * (i % 2)), pan=pan)
+
+
+def rainy(t, eye, n=2000, k=.8, cut=None, **kw):
+    """Дождь вокруг камеры; cut(p) — где он не идёт."""
+    r = SS.rain(t, np.array(eye, float), n, k=k, **kw)
+    return r[~cut(r[:, :3])] if cut else r
+
+
+def drops(p, v, n, t, t0, dt=.12, **k):
+    """Брызги крови, начавшиеся в момент t0."""
+    return blood.spray(p, v, n, t=t - t0, dt=dt, **k) if t > t0 else []
+
+
+class Held:
+    """Человек в кисти демона: act решён в позе «как держат», дальше едет вместе с костью руки и чуть качается."""
+
+    def __init__(s, act, dem, side, t0, swing=(4., .55), p=None):
+        s.act, s.dem, s.side, s.sw, s.t0 = act, dem, side, swing, t0
+        s.H0 = unscale(dem.M(t0)[F.BI["hand" + side]])
+        so, _ = act.sol(t0)
+        s.p = (so["M"][0][A_.HEAD] @ np.array([0, 0, 30., 1.]))[:3] if p is None else np.array(p)
+
+    def T(s, t):
+        T = unscale(s.dem.M(t)[F.BI["hand" + s.side]]) @ np.linalg.inv(s.H0)
+        a = np.radians(s.sw[0]) * np.sin(2 * np.pi * s.sw[1] * t)
+        b = np.radians(s.sw[0] * .6) * np.sin(2 * np.pi * s.sw[1] * 1.3 * t + 1)
+        R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]) @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
+        Q = np.eye(4)
+        Q[:3, :3] = R
+        Q[:3, 3] = s.p - R @ s.p
+        q = T @ Q
+        q[:3, 3] = T[:3, 3] + T[:3, :3] @ s.p - q[:3, :3] @ s.p
+        # тело висит вниз: поворот кисти передаётся только наполовину
+        return q
+
+    def at(s, t):
+        C, W = s.act.at(t)
+        T = s.T(t)
+        return moved(C, T), [(k, T @ m) for k, m in W]
