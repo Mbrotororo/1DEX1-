@@ -179,7 +179,7 @@ def i_spike():
     return f
 
 
-LIFT = [spot((3.4, 1.2, 3.2), (-.2, 5.2, 1.2), 80, 14, (46, 48, 56)), spot((-3.6, 7.4, 3.6), (0, 4.0, 1.), 80, 14, (30, 37, 54))]
+LIFT = [spot((4.2, 5.4, 3.3), (-.2, 5.2, 1.2), 84, 14, (46, 48, 56)), spot((-3.6, 7.4, 3.6), (0, 4.0, 1.), 80, 14, (30, 37, 54))]
 
 
 def j_chair():
@@ -322,7 +322,7 @@ def m_lift():
         k = op(t)
         q = Frame(t, dict(DARK, emk=.9 * k, haze=.018, skyc=(.03, .034, .044), gnd=(.012, .012, .014)), c.at(t)).add(*X, me)
         for s in (-1, 1):                                           # створки
-            q.db.append(bx((s * (1.42 + 1.50 * k), 8.62, 1.5), (1.42, .03, 1.5), "iron_block#a9aeb4", wet=.3, tex=.6))
+            q.db.append(bx((s * (1.42 + 2.7 * k), 8.62, 1.5), (1.42, .03, 1.5), "iron_block#a9aeb4", wet=.3, tex=.6))
         w = [m for n, m in X[3].at(t)[1] if n == "godsword"][0]
         gl, li = guns.aura(w, t, .42)
         q.gl += [gl * np.array([1] * 8 + [k] * 3 + [1]), fx.motes(t, tuple(e0), (0, 1, .05), col=(1., .8, .55), k=.8 * k)]

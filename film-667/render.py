@@ -3,7 +3,7 @@
 render.py папка [--size 1920x1080] [--ns 8] [--fps 60] [--only sc3,s2_04] [--part 1/4] [--time 540] [--subs]   — считать
 render.py --join папка звук.wav выход.mp4 [--crf 16] [--only …] [--fps 60]                                      — склеить
 
---time — остановиться через столько секунд (код 3: ещё не всё), --part — часть работы для параллельного счёта, --subs — реплики внизу (черновик)."""
+--time — остановиться через столько секунд (код 3: ещё не всё), --part — часть работы для параллельного счёта, --subs — субтитры в первой сцене."""
 import argparse
 import os
 import shutil
@@ -56,12 +56,12 @@ def main(o):
     E = eng.Engine(W, H)
     scenes_still.E = E
     ff, t0, done, all_ = ffmpeg(), time.time(), 0, sum(q[3] - q[2] for q in todo)
-    code = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv444p"] if not o.subs else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+    code = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv444p"] if W > 1000 or not o.subs else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
     cur, fn = None, None
     for name, i, a, b, s0, mk in todo:
         if name != cur:
             cur, fn = name, mk()
-        L = [q for q in play.LINES if q["scene"] == name[1:].split("_")[0]] if o.subs else []
+        L = [q for q in play.LINES if q["scene"] == name[1:].split("_")[0]] if o.subs and name.startswith("s1_") else []      # 1DEX1: титры только в начале
         p = f"{o.out}/{name}_{i:03d}.mkv"
         q = subprocess.Popen([ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(o.fps), "-i", "-", *code, p + ".tmp.mkv"], stdin=subprocess.PIPE)
         for f in range(a, b):

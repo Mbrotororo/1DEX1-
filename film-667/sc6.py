@@ -242,6 +242,8 @@ def f_archive():
 
 
 import sc6b                                                         # noqa: E402
+import sc6c                                                         # noqa: E402
+import sc6d                                                         # noqa: E402
 
-SHOTS = [("s6_01", 0., 4.4, a_gate), ("s6_02", 4.4, 9.4, b_face), ("s6_03", 9.4, 12.2, c_bull), ("s6_04", 12.2, 16.6, d_pistol), ("s6_05", 16.6, 18.9, e_dark), ("s6_06", 18.9, 25.2, f_archive)] + sc6b.SHOTS
+SHOTS = [("s6_01", 0., 4.4, a_gate), ("s6_02", 4.4, 9.4, b_face), ("s6_03", 9.4, 12.2, c_bull), ("s6_04", 12.2, 16.6, d_pistol), ("s6_05", 16.6, 18.9, e_dark), ("s6_06", 18.9, 25.2, f_archive)] + sc6b.SHOTS + sc6c.SHOTS + sc6d.SHOTS
 END = SHOTS[-1][2]

@@ -935,10 +935,10 @@ def horns(C, W, D, t, tilt=(0., 0., 0.), at=(0., 1.5, 44.)):
     return moved(C, T), [(k, T @ m) for k, m in W]
 
 
-def fling(C, W, t, t0, v, w=(1, 0, 0), wz=300., floor=.25, drag=.4):
-    """Тело летит кувырком с момента t0: v — скорость, w — ось, wz — градусов в секунду."""
+def fling(C, W, t, t0, v, w=(1, 0, 0), wz=300., floor=.25, drag=.4, q=None):
+    """Тело летит кувырком с момента t0: v — скорость, w — ось, wz — градусов в секунду, q — вокруг чего крутится."""
     a = max(t - t0, 0.)
-    q = (C[0]["M"][A_.CHEST] @ np.array([0, 0, 13., 1.]))[:3]
+    q = (C[0]["M"][A_.CHEST] @ np.array([0, 0, 13., 1.]))[:3] if q is None else np.array(q, float)
     v = np.array(v, float)
     k = (1 - np.exp(-drag * a)) / drag
     tf = (v[2] + np.sqrt(v[2] ** 2 + 2 * 9.8 * max(q[2] - floor, 0))) / 9.8
@@ -951,6 +951,75 @@ def fling(C, W, t, t0, v, w=(1, 0, 0), wz=300., floor=.25, drag=.4):
     T = np.eye(4)
     T[:3, :3], T[:3, 3] = R, p - R @ q
     return moved(C, T), [(n, T @ m) for n, m in W], tf + t0
+
+
+def halves(act, t, tc, d, seed=0, tone="dark"):
+    """Человек разрублен поперёк пояса в момент tc, d — куда прошёл клинок. Верх слетает, ноги стоят миг и падают. → (записи, срезы)."""
+    if t < tc:
+        return act.at(t)[0], []
+    g = np.random.default_rng(seed)
+    C, _ = act.at(tc, clash=False)
+    M = np.array(C[0]["M"], float)
+    H, Z = M[A_.HIPS], np.zeros((4, 4))
+    c = (H @ np.array([0, 0, 12., 1.]))[:3]
+    up, lo = [], []
+    for e in C:
+        m = np.array(e["M"], float)
+        a, b = m.copy(), m.copy()
+        a[A_.HIPS] = a[A_.CHEST]                                    # торс — одна сетка: целиком уходит верхней половине
+        a[[A_.LEG_R, A_.LEG_L]] = Z
+        b[[A_.HIPS, A_.CHEST, A_.HEAD, A_.ARM_R, A_.ARM_L]] = Z
+        up.append(dict(e, M=a)), lo.append(dict(e, M=b))
+    d = np.array(d, float)
+    ax = np.cross((0, 0, 1.), d)
+    U, _, _ = fling(up, [], t, tc, (*(d[:2] * g.uniform(1.0, 1.9)), g.uniform(1.2, 2.2)), ax + g.normal(size=3) * .25, g.uniform(110, 170), floor=.20, q=c + (0, 0, .35))
+    k = min(max(t - tc - .22, 0) / .55, 1.) ** 2                     # ноги постояли и упали
+    L_ = lo
+    if k > 0:
+        an = np.radians(86) * k
+        f = -d / max(np.linalg.norm(d), 1e-6)
+        w = np.cross((0, 0, 1.), f)
+        X = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
+        T, o = np.eye(4), np.array([c[0], c[1], .06])
+        T[:3, :3] = np.eye(3) + np.sin(an) * X + (1 - np.cos(an)) * X @ X
+        T[:3, 3] = o - T[:3, :3] @ o + (0, 0, .06 * k)
+        L_ = moved(lo, T)
+    B = [blood.cap(U[0]["M"][A_.CHEST], (0, 0, 11.9), (0, 0, -1), (7.6, 3.8), tone), *[blood.cap(L_[0]["M"][i], (x, 0, 12.1), (0, 0, 1), (3.8, 3.8), tone) for i, x in ((A_.LEG_R, -2), (A_.LEG_L, 2))]]
+    return U + L_, B
+
+
+def fade(C, d):
+    """Записи рассыпаются: d 0…1."""
+    return [] if d >= 1 else [dict(e, tex=(*tuple(e["tex"])[:3], float(d))) for e in C] if d > 0 else C
+
+
+def table(c, h, n="oak_planks", leg="gray_concrete#8a8a90"):
+    """Стол: столешница и две боковины. c — середина пола, h — (полдлины по x, полдлины по y, высота)."""
+    c = np.array(c, float)
+    s = (1, 0) if h[0] >= h[1] else (0, 1)
+    o = [bx(tuple(c + (0, 0, h[2] - .03)), (h[0], h[1], .03), n)]
+    for k in (-1, 1):
+        o.append(bx(tuple(c + (s[0] * k * (h[0] - .08), s[1] * k * (h[1] - .08), h[2] / 2 - .03)), (.04 if s[0] else h[0] * .85, .04 if s[1] else h[1] * .85, h[2] / 2 - .03), leg))
+    return o
+
+
+def papers(t, t0, p, seed=0, up=(1.2, 3.0), spread=1.2, floor=0.):
+    """Листы бумаги взлетают из точек p и порхают вниз."""
+    a = np.atleast_1d(t - np.asarray(t0, float))
+    p = np.atleast_2d(p)
+    o = []
+    for i in range(len(p)):
+        k = a[i % len(a)]
+        g = np.random.default_rng(seed * 100 + i)
+        v, q, w = np.array([*g.normal(0, spread, 2), g.uniform(*up)]), g.uniform(0, 6.28, 3), g.uniform(2, 5, 2)
+        k = max(k, 0.)
+        z = p[i, 2] + v[2] * (1 - np.exp(-2.2 * k)) / 2.2 - .62 * k * (1 - np.exp(-1.5 * k)) * 1.2
+        c = p[i] + np.array([*v[:2] * (1 - np.exp(-1.6 * k)) / 1.6, 0]) + np.array([np.sin(w[0] * k + q[0]) - np.sin(q[0]), np.cos(w[1] * k + q[1]) - np.cos(q[1]), 0]) * .10
+        c[2] = max(z, floor + .006 + i * .0004)
+        f = min((c[2] - floor) * 4, 1.) * min(k * 8, 1.)
+        R = models.rot("z", np.degrees(q[2]) + 40 * k * f) @ models.rot("x", f * 38 * np.sin(w[0] * 1.6 * k + q[0])) @ models.rot("y", f * 38 * np.sin(w[1] * 1.6 * k + q[1]))
+        o.append(bx(tuple(c), (.10, .14, .002), "white_concrete", R, wet=.0, tex=.15))
+    return o
 
 
 def office_chair(M, lay=("gray_concrete#3a3f48", "iron_block#8f959c")):

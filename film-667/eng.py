@@ -24,6 +24,7 @@ def _sub(s, *ab):
     return s
 
 
+CHAR_FS = _sub(G.CHAR_FS, ("vec3(.62,.35,1.)", "vec3(1.,.36,.08)"), ("e=max(e,g*5.)", "e=max(e,g*2.6)"))      # тени и демоны рассыпаются углями, не фиолетовым
 CHAR_VS = _sub(G.CHAR_VS, ("uniform mat4 VP;", "uniform mat4 VP; uniform int base;"), ("int i=gl_InstanceID;", "int i=gl_InstanceID+base;"), ("ivec2(21,i)", f"ivec2({NB * 3},i)"), ("ivec2(22,i)", f"ivec2({NB * 3 + 1},i)"))
 SET_FS = _sub(G.SET_FS, ("uniform vec3 eye;", """uniform vec3 eye; uniform float emk, t, offl; uniform vec4 off;
 // волна темноты от точки off.xy радиусом off.z: off.w 1 — гаснет, −1 — загорается; ±2 — целыми домами
@@ -52,7 +53,7 @@ class Engine(rend.Engine):
         self.W, self.H = W, H
         self.ctx = c = moderngl.create_standalone_context(require=450, **({} if sys.platform == "win32" else dict(backend="egl")))
         P = lambda v, f: c.program(vertex_shader=v, fragment_shader=f)      # noqa: E731
-        self.pchar, self.pchar_s = P(CHAR_VS, G.CHAR_FS), P(CHAR_VS, G.CHAR_SH_FS)
+        self.pchar, self.pchar_s = P(CHAR_VS, CHAR_FS), P(CHAR_VS, G.CHAR_SH_FS)
         self.pitem, self.pitem_s = P(G.ITEM_VS, G.ITEM_FS), P(G.ITEM_VS, G.ITEM_SH_FS)
         self.pset, self.pset_s = P(G.SET_VS, SET_FS), P(G.SET_VS, G.SET_SH_FS)
         self.pdeb, self.pdeb_s = P(DEB_VS, SET_FS), P(DEB_VS, G.SET_SH_FS)
