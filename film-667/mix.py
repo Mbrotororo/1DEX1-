@@ -108,6 +108,22 @@ def words(m):
     return max(0, P[0][0] - int(.05 * SR)), P[-1][1] + int(.16 * SR)
 
 
+def ff(a, af):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", af, "-f", "f32le", "-"], input=a.astype("f4").tobytes(), capture_output=True, check=True)
+    return np.frombuffer(r.stdout, "f4").reshape(-1, 2).copy()
+
+
+def demon(a):
+    """Хозяин: ниже на три полутона и глухой гул под словами. Ниже нельзя: проверено распознаванием речи, слова пропадают."""
+    def low(k, af=""):
+        x = ff(a, f"asetrate={int(SR * k)},aresample={SR},atempo={max(.5, .97 / k):.4f}{af}")
+        return x / rms(x)
+    x, y = low(.84), low(.55, ",lowpass=f=420")
+    n = max(len(x), len(y))
+    x = np.pad(x, ((0, n - len(x)), (0, 0))) + .5 * np.pad(y, ((0, n - len(y)), (0, 0)))
+    return np.tanh(x / rms(x) * .35)
+
+
 def voice(p, L):
     """Голос: обрезать тишину, выровнять громкость, уложить в паузу, обработать под персонажа. L["room"] — сколько секунд есть до следующей реплики или смены кадра."""
     f = L["fx"]
@@ -116,19 +132,13 @@ def voice(p, L):
     i, j = words(m)
     a = fade(a[i:j], .02, .10)
     a = np.repeat(a.mean(1, keepdims=True), 2, 1)
-    if f == "demon" or L["who"] == "ХОЗЯИН":                        # ниже почти на квинту, снизу ещё голос на октаву
-        def low(k):
-            r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", f"asetrate={int(SR * k)},aresample={SR},atempo={max(.5, 1 / k * .94):.4f}", "-f", "f32le", "-"], input=a.astype("f4").tobytes(), capture_output=True, check=True)
-            return np.frombuffer(r.stdout, "f4").reshape(-1, 2)
-        x, y = low(.74), low(.52)
-        n = max(len(x), len(y))
-        a = np.pad(x, ((0, n - len(x)), (0, 0))) + .55 * np.pad(y, ((0, n - len(y)), (0, 0)))
-        a = np.tanh(a / rms(a) * .35)
+    a = ff(a / rms(a) * .1, "acompressor=threshold=-26dB:ratio=3.5:attack=4:release=90,equalizer=f=250:t=q:w=1:g=-2.5,equalizer=f=3000:t=q:w=0.8:g=5")      # тихие слова ровнее, согласные чётче
+    if f == "demon" or L["who"] == "ХОЗЯИН":
+        a = demon(a)
     k = len(a) / SR / L["room"]
     if k > 1.03:
         q = min(k, 1.3)
-        r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", f"atempo={q:.3f}", "-f", "f32le", "-"], input=a.astype("f4").tobytes(), capture_output=True, check=True)
-        a = np.frombuffer(r.stdout, "f4").reshape(-1, 2).copy()
+        a = ff(a, f"atempo={q:.3f}")
         print(f"   реплика {L['n']}: длиннее паузы в {k:.2f} раза, ускорена в {q:.2f}" + (" — лучше перезаписать быстрее" if k > 1.3 else ""))
     lv = -19.
     if f in ("phone", "radio"):
@@ -227,7 +237,7 @@ def main():
             said.append((t, d, L))
         duck[max(0, int((t - .12) * SR)):int((t + d + .15) * SR)] = 0
         if L["n"] in V:
-            wet = dict(demon=.30, whisper=.14).get(L["fx"], .5 * WET.get(s, .1))
+            wet = dict(demon=.15, whisper=.08).get(L["fx"], .5 * WET.get(s, .1))
             r = np.stack([fftconvolve(a[:, i], h[:, i]) for i in range(2)], 1).astype("f4") * wet
             put(vox, a, t, L["g"]), put(vox, r, t, L["g"])
             have += 1
@@ -246,9 +256,9 @@ def main():
         return 20 * np.log10(rms(bp(vox[i:j], 300, 4000)) / rms(bp(bg[i:j], 300, 4000)))
     was, dip, up = [over(t, d) for t, d, L in said], np.zeros(N, "f4"), np.zeros(N, "f4")
     for (t, d, L), q in zip(said, was):                             # где фон громкий (дождь, бой), он уступает голосу ещё, и голос чуть прибавляет
-        i, j, need = max(0, int((t - .15) * SR)), int((t + d + .15) * SR), max(0., 11 - q)
+        i, j, need = max(0, int((t - .15) * SR)), int((t + d + .15) * SR), max(0., 14 - q)
         up[i:j] = np.maximum(up[i:j], min(need * .3, 3.))
-        dip[i:j] = np.maximum(dip[i:j], min(need * .7, 9.))
+        dip[i:j] = np.maximum(dip[i:j], min(need * .7, 12.))
     bg *= db(-soft(dip))[:, None]
     vox *= db(soft(up))[:, None]
     for (t, d, L), q in zip(said, was):
