@@ -180,6 +180,19 @@ class City(Set):
         self.lamps = keep
         return v
 
+    def letters(self, t, c, right, px, d, block="white_concrete#b4dcff", ex=(4.2, W)):
+        """Объёмные светящиеся буквы: c — середина надписи на стене, px — метров в пикселе, d — толщина."""
+        m = text(t, 1, 0)
+        m = m[np.ix_(m.any(1), m.any(0))]
+        r, u = np.array(right, float), np.array((0, 0, 1.))
+        n, C, H = np.cross(r, u), [], []
+        for y, row in enumerate(m):
+            e = np.flatnonzero(np.diff(np.r_[0, row.astype(int), 0]))
+            for a, b in zip(e[::2], e[1::2]):
+                C.append(np.array(c, float) + r * px * ((a + b) / 2 - m.shape[1] / 2) + u * px * (m.shape[0] / 2 - y - .5) + n * d / 2)
+                H.append(np.abs(r) * px * (b - a) / 2 + u * px / 2 + np.abs(n) * d / 2)
+        self.slabs(C, H, block, ex=ex, bottom=True)
+
     def sign(self, t, p, right, up=(0, 0, 1), px=1 / 16, col=(255, 240, 210), bg=(16, 16, 20), e=3.2, kind=W, scale=1, back=True, lamp=None):
         """Вывеска: p — левый нижний угол, right — куда идёт текст, px — метров в пикселе."""
         m = text(t, scale)
@@ -383,7 +396,7 @@ def car(s, x, y, a, paint="black_concrete", kind=None, lights=True, z=0.):
     if kind == "taxi":
         b((0, .1, 2.0), (.30, .10, .10), "yellow_concrete", ex=(3., 1.))
     if kind in ("police", "fbi"):
-        t, col = ("ПОЛИЦИЯ", (24, 40, 96)) if kind == "police" else ("ФБР", (255, 214, 60))
+        t, col = ("ПОЛИЦИЯ", (24, 40, 96)) if kind == "police" else ("FBI", (255, 214, 60))
         m = text(t)
         w = 1.55 if kind == "police" else .72
         px = w / m.shape[1]
@@ -693,13 +706,16 @@ def fbi(s, g, tiles):
                     F.append([p, p + (1, 0, 0), p + (1, 0, 1), p + (0, 0, 1)])
                     lay.append(off[x % 3][a * 2 + (z % 2)])
     s.faces(F, (0, -1, 0), [(0, 1), (1, 1), (1, 0), (0, 0)], lay, (.9, 0.))
-    # буквы: ФБР на верхнем блоке, полное имя над колоннадой
-    m, px = text("ФБР", 1, 0), .42
-    w = m.shape[1] * px / 2
-    s.slabs([(0, 33.86, 32.)], [(w + .4, .12, 3.6)], "black_concrete#c0c4d0", bottom=True)
-    s.sign("ФБР", (-w, 33.70, 28.64), (1, 0, 0), px=px, col=(150, 205, 255), bg=(10, 13, 22), e=3.4, back=False)
+    # буквы: объёмные FBI на верхнем блоке и столбиком на углах, полное имя над колоннадой
+    s.slabs([(0, 33.68, 32.)], [(7.6, .16, 2.75)], "black_concrete#5c6070", bottom=True)
+    s.letters("FBI", (0, 33.52, 32.), (1, 0, 0), .66, .34)
     s.lamps.append(((0, 32.0, 31.6), (.45, .65, 1.), .9))
-    t = "ФЕДЕРАЛЬНОЕ БЮРО РАССЛЕДОВАНИЙ"
+    for x in (-25., 25.):
+        s.slabs([(x, 17.95, 16.)], [(1.62, .09, 6.7)], "black_concrete#5c6070", bottom=True)
+        for i, ch in enumerate("FBI"):
+            s.letters(ch, (x, 17.86, 20.2 - 4.2 * i), (1, 0, 0), .46, .26)
+        s.lamps.append(((x, 16.6, 16.), (.45, .65, 1.), .7))
+    t = "FEDERAL BUREAU OF INVESTIGATION"
     m, px = text(t, 1, 0), .085
     s.sign(t, (-m.shape[1] * px / 2, 17.86, 7.02), (1, 0, 0), px=px, col=(255, 232, 190), bg=(20, 18, 17), e=1.5)
     for x in (-8.2, 8.2):                                           # флагштоки
