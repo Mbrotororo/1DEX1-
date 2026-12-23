@@ -61,4 +61,4 @@ Unseen Horrors, Crypto, The Dread, Grave Blow, Lightless Dawn, Virtutes Instrume
 
 ## Превью
 
-`python thumb.py папка team --ns 16 --font кириллица.woff латиница.woff` — кадр собирается с нуля, в фильме его нет. Шрифт Dela Gothic One (лицензия OFL).
+`python thumb.py папка team --ns 16` — кадр собирается с нуля, в фильме его нет. Надпись по желанию: `--font кириллица.woff латиница.woff` (Dela Gothic One, лицензия OFL).
