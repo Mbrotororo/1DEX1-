@@ -336,7 +336,7 @@ MORN = dict(ROOM, name="grave", sky="dawn", emk=.35, blk=.8, sun=(3.4, 2.5, 1.6)
 def things():
     """Что лежит и висит у могилы: жетон, крестик, половинка печенья."""
     x, y, _ = P.GRAVE
-    return [("badge", lay("badge", (x - .40, y - .125, 1.02), (0, 0, 1), (0, -1, 0), 1.)), ("cross", lay("cross", (x + .40, y - .125, 1.00), (0, 0, 1), (0, -1, 0), .9)), ("halfcookie", lay("halfcookie", (x + .30, y - .22, .14), (1, .3, 0)))]
+    return [("badge", lay("badge", (x - .40, y - .125, 1.045), (0, 0, 1), (0, -1, 0), 1.)), ("cross", lay("cross", (x + .40, y - .125, 1.00), (0, 0, 1), (0, -1, 0), .9)), ("halfcookie", lay("halfcookie", (x + .30, y - .22, .14), (1, .3, 0)))]
 
 
 def dexgrave(**k):
