@@ -98,16 +98,25 @@ def bp(a, lo, hi, n=2):
     return sosfilt(butter(n, (lo, hi), "band", fs=SR, output="sos"), a, axis=0).astype("f4")
 
 
+def words(m):
+    """Где в записи речь: от первого слова до последнего. Щелчки и касания микрофона (короче 0,08 с и в стороне от речи) не считаются."""
+    e = np.convolve(m, np.ones(480) / 480, "same")
+    on = np.nonzero(e > e.max() * .045)[0]
+    j = np.nonzero(np.diff(on) > .15 * SR)[0]
+    P = [(a, b) for a, b in zip([on[0], *on[j + 1]], [*on[j], on[-1]])]
+    P = [q for q in P if q[1] - q[0] > .08 * SR] or P
+    return max(0, P[0][0] - int(.05 * SR)), P[-1][1] + int(.16 * SR)
+
+
 def voice(p, L):
-    """Голос: обрезать тишину, выровнять громкость, уложить в паузу, обработать под персонажа."""
+    """Голос: обрезать тишину, выровнять громкость, уложить в паузу, обработать под персонажа. L["room"] — сколько секунд есть до следующей реплики или смены кадра."""
     f = L["fx"]
     a = dec(p, af="highpass=f=75,afftdn=nr=10:nf=-45")
     m = np.abs(a).max(1)
-    e = np.convolve(m, np.ones(480) / 480, "same")
-    on = np.nonzero(e > e.max() * .03)[0]
-    a = a[max(0, on[0] - int(.04 * SR)):on[-1] + int(.10 * SR)]
+    i, j = words(m)
+    a = fade(a[i:j], .02, .10)
     a = np.repeat(a.mean(1, keepdims=True), 2, 1)
-    if f == "demon":                                                # ниже почти на квинту, снизу ещё голос на октаву
+    if f == "demon" or L["who"] == "ХОЗЯИН":                        # ниже почти на квинту, снизу ещё голос на октаву
         def low(k):
             r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", f"asetrate={int(SR * k)},aresample={SR},atempo={max(.5, 1 / k * .94):.4f}", "-f", "f32le", "-"], input=a.astype("f4").tobytes(), capture_output=True, check=True)
             return np.frombuffer(r.stdout, "f4").reshape(-1, 2)
@@ -115,7 +124,7 @@ def voice(p, L):
         n = max(len(x), len(y))
         a = np.pad(x, ((0, n - len(x)), (0, 0))) + .55 * np.pad(y, ((0, n - len(y)), (0, 0)))
         a = np.tanh(a / rms(a) * .35)
-    k = len(a) / SR / (L["d"] + .25)
+    k = len(a) / SR / L["room"]
     if k > 1.03:
         q = min(k, 1.3)
         r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", f"atempo={q:.3f}", "-f", "f32le", "-"], input=a.astype("f4").tobytes(), capture_output=True, check=True)
@@ -144,7 +153,7 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         import film667
         import play as P
-        _, st, T = film667.load(o.only and o.only.split(","))
+        SH, st, T = film667.load(o.only and o.only.split(","))
     os.environ.setdefault("MC_SOUNDS", os.path.join(os.path.dirname(os.path.abspath(o.out)), "igra"))
     import zvuk
     N = int(round(T * SR))
@@ -203,30 +212,55 @@ def main():
             if m and f.lower().rsplit(".", 1)[-1] in ("wav", "mp3", "m4a", "ogg", "oga", "opus", "aac", "flac", "webm", "mp4"):
                 V[int(m[1])] = os.path.join(o.voice, f)
     duck = np.ones(N, "f4")
+    AT = sorted(st["sc" + L["scene"]] + L["t"] for L in P.LINES if "sc" + L["scene"] in st)
+    said = []
     for L in P.LINES:
         s = "sc" + L["scene"]
         if s not in st:
             continue
-        t = st[s] + L["t"]
-        duck[int((t - .12) * SR):int((t + L["d"] + .15) * SR)] = 0
+        t, d = st[s] + L["t"], L["d"]
         if L["n"] in V:
+            shot = next((q[2] for q in SH if q[1] <= t < q[2]), T)      # голос может чуть зайти на следующий кадр, но не на чужую реплику
+            L["room"] = min(max(d + .25, min(shot - t + .4, d * 1.6 + .5)), next((q for q in AT if q > t + .3), T) - t - .08)
             a = voice(V[L["n"]], L)
+            d = len(a) / SR
+            said.append((t, d, L))
+        duck[max(0, int((t - .12) * SR)):int((t + d + .15) * SR)] = 0
+        if L["n"] in V:
             wet = dict(demon=.30, whisper=.14).get(L["fx"], .5 * WET.get(s, .1))
             r = np.stack([fftconvolve(a[:, i], h[:, i]) for i in range(2)], 1).astype("f4") * wet
             put(vox, a, t, L["g"]), put(vox, r, t, L["g"])
             have += 1
-    k = int(.18 * SR)
-    c = np.cumsum(np.pad(duck, (k, k), mode="edge"), dtype="f8")
-    duck = ((c[2 * k:] - c[:-2 * k]) / (2 * k)).astype("f4")[:N]
-    duck = np.pad(duck, (0, N - len(duck)), mode="edge")
+
+    def soft(q):
+        k = int(.18 * SR)
+        c = np.cumsum(np.pad(q, (k, k), mode="edge"), dtype="f8")
+        q = ((c[2 * k:] - c[:-2 * k]) / (2 * k)).astype("f4")[:N]
+        return np.pad(q, (0, N - len(q)), mode="edge")
+    duck = soft(duck)
     low = lambda x: (db(x) + (1 - db(x)) * duck)[:, None]           # noqa: E731
-    x = mus * low(-6.5) + amb * low(-3) + sfx * low(-7) + vox
+    bg = mus * low(-6.5) + amb * low(-3) + sfx * low(-7)
+
+    def over(t, d):                                                 # на сколько дБ голос громче фона в полосе речи
+        i, j = int(t * SR), int((t + d) * SR)
+        return 20 * np.log10(rms(bp(vox[i:j], 300, 4000)) / rms(bp(bg[i:j], 300, 4000)))
+    was, dip, up = [over(t, d) for t, d, L in said], np.zeros(N, "f4"), np.zeros(N, "f4")
+    for (t, d, L), q in zip(said, was):                             # где фон громкий (дождь, бой), он уступает голосу ещё, и голос чуть прибавляет
+        i, j, need = max(0, int((t - .15) * SR)), int((t + d + .15) * SR), max(0., 11 - q)
+        up[i:j] = np.maximum(up[i:j], min(need * .3, 3.))
+        dip[i:j] = np.maximum(dip[i:j], min(need * .7, 9.))
+    bg *= db(-soft(dip))[:, None]
+    vox *= db(soft(up))[:, None]
+    for (t, d, L), q in zip(said, was):
+        n = over(t, d)
+        print(f"   {L['n']:2d} {L['who']:<12} {int(t // 60)}:{t % 60:05.2f}  {d:.2f} с  громче фона на {n:.0f} дБ (было {q:.0f})" + ("   ← плохо слышно" if n < 7 else ""))
+    x = bg + vox
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", "volume=3dB,alimiter=limit=0.79:attack=3:release=90:level=disabled", "-c:a", "pcm_s16le", o.out], input=x.tobytes(), check=True)
     r = subprocess.run(["ffmpeg", "-hide_banner", "-i", o.out, "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
     q = re.findall(r"(?:I|LRA|Peak): +(-?[\d.]+) (?:LUFS|LU|dBFS)", r[r.rfind("Summary"):])
     print(f"{o.out}: {T:.1f} с, звуков {len(C)}, песен {len(M)}, голосов {have} из {sum('sc' + L['scene'] in st for L in P.LINES)}; громкость {q[0]} LUFS, разброс {q[1]}, пик {q[2]} дБ")
     if o.only is None and os.environ.get("MIX_STEMS"):
-        for n, a in dict(music=mus, sfx=sfx, amb=amb).items():
+        for n, a in dict(music=mus, sfx=sfx, amb=amb, voice=vox).items():
             zvuk.save(os.path.join(os.environ["MIX_STEMS"], n + ".wav"), a)
 
 
