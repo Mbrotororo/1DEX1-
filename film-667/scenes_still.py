@@ -567,4 +567,4 @@ def mute():
               glow=np.vstack([rain(1., np.array(e), 2400, k=.8), halos(S["off"], .10, .9, 90., e), gl]), smoke=fog(50, (-9, -6, .1), (9, 9, 1.4), (1.2, 3.0), (.10, .10, .13), .26, 6), post=dict(expo=1.2, con=.2, shad=(0, .001, .004)))
 
 
-ALL = dict(archive=archive, lift=lift, duo=duo, faces=faces, call=call, vent=vent, roof=roof, bath=bath, aerial=aerial, street=street, fbi=fbi, window=window, mute=mute, hand=hand, knights=knights, police=police, cut=cut, fallen=fallen, shot=shot, pov=pov, pov_lift=pov_lift, pov_fist=pov_fist)
+ALL = dict(archive=archive, lift=lift, duo=duo, faces=faces, call=call, vent=vent, roof=roof, bath=bath, aerial=aerial, street=street, fbi=fbi, window=window, mute=mute, hand=hand, knights=knights, police=police, cut=cut, fallen=fallen, shot=shot, pov=pov, folder=folder, pov_lift=pov_lift, pov_fist=pov_fist)
