@@ -802,3 +802,37 @@ class Held:
         C, W = s.act.at(t)
         T = s.T(t)
         return moved(C, T), [(k, T @ m) for k, m in W]
+
+
+def neck(so, t=0., item="cross", k=1.):
+    """Крестик на груди, на шнурке: слегка качается."""
+    import scenes_places as SP
+    H = so["M"][0][A_.CHEST]
+    R = H[:3, :3] / np.linalg.norm(H[:3, 0])
+    d = np.array([.10 * wob(t, 3, .8), .05, -1.])
+    d /= np.linalg.norm(d)
+    return (item, SP.lay(item, (H @ np.array([0, -2.95, 18.6, 1.]))[:3], R @ -d, R @ np.array([0, -1., 0]), .62 * k))
+
+
+def cord(so):
+    """Шнурок крестика: две тонкие полоски от шеи."""
+    H = so["M"][0][A_.CHEST]
+    out = []
+    for s in (-1, 1):
+        p, q = np.array([s * 2.6, -2.75, 23.8]), np.array([s * .25, -2.95, 19.9])
+        y = (q - p) / np.linalg.norm(q - p)
+        z = np.array([0, -1., 0])
+        M = np.eye(4)
+        M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = np.cross(y, z) * .22, y * np.linalg.norm(q - p), z * .12, (p + q) / 2
+        out.append(blood.box(H @ M, SS.E.B("black_concrete"), .1, .2))
+    return out
+
+
+def digits(s, p, r, u, px, c=(5., .25, .2), k=1.):
+    """Цифры табло светящимися точками: p — середина, r — вправо, u — вверх."""
+    import titles
+    m = titles.mask(s)
+    y, x = np.nonzero(m)
+    P_ = np.array(p, float) + np.outer(x - (m.shape[1] - 1) / 2, np.array(r, float)) * px - np.outer(y - (m.shape[0] - 1) / 2, np.array(u, float)) * px
+    n = len(P_)
+    return np.hstack([P_, np.full((n, 1), px * .62), np.zeros((n, 4)), np.tile(np.array(c) * k, (n, 1)), np.zeros((n, 1))])

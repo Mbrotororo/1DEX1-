@@ -79,6 +79,9 @@ def archive(B):
             s.box(p, (.045, .03, .15), rot("y", a), top="iron_block#8a8a90")
     s.box((0, y - .52, 1.35), (.13, .06, .16), top="gold_block")
     s.box((0, 31.9, 3.9), (.35, .06, .10), top="red_concrete", ex=(6., 1.))
+    s.box((-1.25, 27.5, .90), (.62, .40, .03), top="iron_block#8b9298", side="iron_block#7b8288")      # стол для папок
+    for a in (-.56, .56):
+        s.box((-1.25 + a, 27.5, .44), (.03, .36, .43), top="gray_concrete#8a8a90")
     return s
 
 
