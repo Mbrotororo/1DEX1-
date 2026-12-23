@@ -745,6 +745,7 @@ def extra():
     kn = ["..W.", ".SW.", ".SSW", ".SSW", ".SSW", ".SSW", ".SSW", ".SSW", "gGGg", ".vV.", ".Vv.", ".vV.", ".gG."]                   # кинжал Магистра
     v, im = item(kn, dict(P, W=(226, 232, 240), g=(196, 148, 58), G=(228, 186, 84), V=(92, 58, 34), v=(70, 42, 26)), .026, (2., 2.), depth=dict(S=.7, W=.4, g=2., G=2.2, v=1.5, V=1.5))
     out["dagger"] = (v, im, (0., 0., 1.), .7)
+    out["photo"], out["page"], out["pagefold"], out["closed"] = photo_card(), old_page(), folded_page(), stamp_mark()
     import city                                                     # надпись на крышке коробки
     m = city.text("ПИЦЦА", 1, 0)[4:13]
     a = np.full((48, 48), ".")
@@ -779,6 +780,102 @@ def horned(k):
     if k == 3:
         a[0:5, 3] = a[3:5, 9] = "k"
     return a
+
+
+def sheet(a, px, grip, depth=1.4, lift=None):
+    """Картинка (h, w, 3 или 4) → плоский предмет; lift — маска пикселей, которые чуть выступают."""
+    P, rows, dp = {}, [], {}
+    for y in range(a.shape[0]):
+        r = ""
+        for x in range(a.shape[1]):
+            c = a[y, x]
+            if len(c) > 3 and c[3] < 128:
+                r += "."
+                continue
+            q = (tuple(int(v) for v in np.clip(c[:3], 0, 255) // 6 * 6 + 3), bool(lift is not None and lift[y, x]))
+            if q not in P:
+                P[q] = chr(0x100 + len(P))
+                dp[P[q]] = depth * (1.6 if q[1] else 1.)
+            r += P[q]
+        rows.append(r)
+    v, im = item(rows, {n: q[0] for q, n in P.items()}, px, grip, depth=dp)
+    return v, im, (0., 0., 1.), .2
+
+
+def photo_card():
+    """Фото крестоносцев: пятеро, лицо пятого зачёркнуто, справа пустое место."""
+    import places
+    g = np.random.default_rng(5)
+    p = places.photo_five().astype(int)
+    e = p[:, 1:13].copy()
+    e[1:17], e[17:-1] = (150, 128, 96), (112, 92, 66)
+    e[1:-1] += g.integers(-6, 7, (24, 12, 1))
+    return sheet(np.concatenate([p[:, :-1], e, p[:, -1:]], 1), .0066, (30., 13.))
+
+
+def old_page():
+    """Последняя страница: рогатый, рядом человек, в груди у него сердце; ниже строчки. Края рваные, пятна."""
+    g = np.random.default_rng(66)
+    H, W = 40, 30
+    a = np.zeros((H, W, 4), int)
+    a[:] = (*(206, 180, 126), 255)
+    a[..., :3] += g.integers(-7, 8, (H, W, 1))
+    y, x = np.mgrid[:H, :W]
+    for cy, cx, r in ((34, 25, 6), (4, 3, 4), (22, 28, 4)):
+        a[np.hypot(y - cy, x - cx) < r, :3] -= (30, 34, 34)
+    a[H // 2 - 1:H // 2, :, :3] -= (34, 32, 26)                      # сгибы
+    a[:, W // 2:W // 2 + 1, :3] -= (34, 32, 26)
+    b = horned(0)[:, :]
+    z = b[:22]
+    for i in range(z.shape[0]):
+        for j in range(z.shape[1]):
+            if z[i, j] == "k":
+                a[2 + i, 2 + j, :3] = (38, 30, 26)
+            elif z[i, j] == "W":
+                a[2 + i, 2 + j, :3] = (244, 236, 214)
+    ink = (58, 42, 30)
+    a[8:12, 20:24, :3], a[12:19, 19:25, :3], a[12:18, 18, :3], a[12:18, 25, :3], a[19:24, 20:22, :3], a[19:24, 22:24, :3] = ink, ink, ink, ink, ink, ink
+    a[14:16, 21:24, :3], a[16, 22, :3], a[13, 21, :3], a[13, 23, :3] = (190, 22, 26), (190, 22, 26), (190, 22, 26), (190, 22, 26)
+    for i, (r, n) in enumerate(((27, 24), (29, 22), (31, 25), (33, 14), (36, 19))):
+        for q in range(3, 3 + n):
+            if g.random() < .76:
+                a[r, q, :3] = (150, 24, 22) if i == 4 else ink
+    m = g.random((H, W)) < .5
+    a[:1][m[:1]] = a[-1:][m[-1:]] = 0
+    a[:, :1][m[:, :1]] = 0
+    e = np.clip(np.cumsum(g.integers(-1, 2, H)) % 3, 0, 2)           # край, которым лист вырвали
+    for i, w in enumerate(e):
+        a[i, :w, 3] = 0
+    return sheet(a, .0076, (15., 4.), .9)
+
+
+def folded_page():
+    """Тот же лист, сложенный вчетверо."""
+    g = np.random.default_rng(67)
+    a = np.zeros((20, 15, 3), int)
+    a[:] = (200, 174, 120)
+    a += g.integers(-7, 8, (20, 15, 1))
+    a[:, -1:] = a[-1:] = (150, 124, 82)
+    a[:, 0:1] = (222, 198, 146)
+    a[13:18, 9:13] -= 26
+    return sheet(a, .0076, (7.5, 5.), 3.)
+
+
+def stamp_mark():
+    """Оттиск печати «ДЕЛО ЗАКРЫТО» в рамке."""
+    import city
+    m = [city.text(t, 1, 0)[4:13] for t in ("ДЕЛО", "ЗАКРЫТО")]
+    W = max(q.shape[1] for q in m) + 8
+    a = np.zeros((28, W, 4), int)
+    c = (176, 22, 26, 255)
+    a[:2] = a[-2:] = a[:, :2] = a[:, -2:] = c
+    for i, q in enumerate(m):
+        n = np.nonzero(q.any(0))[0]
+        q = q[:, n[0]:n[-1] + 1]
+        x0 = (W - q.shape[1]) // 2
+        a[4 + i * 11:4 + i * 11 + 9, x0:x0 + q.shape[1]][q] = c
+    a[np.random.default_rng(1).random(a.shape[:2]) < .07] = 0
+    return sheet(a, .0062, (W / 2, 14.), .5)
 
 
 def folder_open():

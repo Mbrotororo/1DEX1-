@@ -207,6 +207,9 @@ def guns(item):
             if e + j < 19 and (j < 3 or b.a[e + j, c] in "ct"):
                 b.a[e + j, c] = ch
     add("folder_burn", b, .034, (6.5, 0.), dp, 41, gl=(0., 2.6, .86), ln=.4, glow="yx")
+    for ch, c in (("y", "q"), ("x", "k")):                          # потушенная: края чёрные, ничего не светится
+        b.a[b.a == ch] = c
+    add("folder_char", b, .034, (6.5, 0.), dp, 41, ln=.4)
     for f in range(FN):
         add(f"flame{f}", flame(f), .046, (5.5, 0.), dict(), 50 + f, gl=(0., 1.9, .45), ln=.4, glow="Lyx")
     a = Art(15, 6)                                                  # полицейская рация

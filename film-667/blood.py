@@ -162,9 +162,10 @@ def boss_sever(ent, bone, at=None, R=None, tone="dark"):
     piv = np.array(BOSS[k][2], float)
     x = piv[0]
     # (высота среза на теле, размер), (высота среза на отрубленной части, размер)
-    (z0, w0), (z1, w1), s = dict(fore=((22.3, (4., 4.)), (24.7, (5.2, 5.2)), -1), hand=((11.3, (5.2, 5.2)), (11.9, (3.6, 4.8)), -1), head=((35.1, (5.4, 5.2)), (34.4, (5.4, 5.2)), 1))[bone.rstrip("RL")]
+    (z0, w0), (z1, w1), s = dict(fore=((22.3, (4., 4.)), (24.7, (5.2, 5.2)), -1), shin=((9.4, (3.6, 3.8)), (9.8, (3.6, 3.8)), -1), arm=((32., (5., 5.)), (32., (5., 5.)), 0), hand=((11.3, (5.2, 5.2)), (11.9, (3.6, 4.8)), -1), head=((35.1, (5.4, 5.2)), (34.4, (5.4, 5.2)), 1))[bone.rstrip("RL")]
     y = .3 if bone == "head" else 0.
-    B = [cap(M[BOSS[k][1]], (x, y, z0), (0, 0, s), w0, tone, .9)]
+    e = float(np.sign(x))
+    B = [cap(M[BOSS[k][1]], (x, y, z0), (0, 0, s), w0, tone, .9) if s else cap(M[BOSS[k][1]], (e * 5.6, 0, 30.6), (e, 0, 0), w0, tone, 1.4)]
     piece = []
     if at is not None:
         L = np.zeros_like(M)
@@ -172,7 +173,7 @@ def boss_sever(ent, bone, at=None, R=None, tone="dark"):
         for i in ids:
             L[i] = T @ M[i]
         piece = [dict(q, M=L)]
-        B.append(cap(L[k], (x, y, z1), (0, 0, -s), w1, tone, .9))
+        B.append(cap(L[k], (x, y, z1), (0, 0, -s), w1, tone, .9) if s else cap(L[k], (e * 6.2, 0, 31.4), (-e, 0, 0), w1, tone, 1.4))
     M[ids] = 0
     q["M"] = M
     return piece, B
