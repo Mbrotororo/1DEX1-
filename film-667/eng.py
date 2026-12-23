@@ -37,7 +37,9 @@ float ssh(int i,vec3 p,float rnd,float rad,int n){ vec4 a=SPM[i]*vec4(p,1); if(a
   for(int j=0;j<n;j++){ float an=2.*PI*(rnd+float(j)*.61803), r=sqrt((float(j)+fract(rnd*7.13))/float(n))*rad; vec3 q=vec3(c.xy+vec2(cos(an),sin(an))*r,c.z-.00006); s+=i==0?texture(SS0,q):texture(SS1,q); } return s/float(n); }
 float hg(float c,float g)"""),
     ("      col=al*(dl+amb)", """      for(int i=0;i<nS;i++){ float l, c=cone(i,p,l); if(c<=0.) continue; vec3 w=(SPP[i].xyz-p)/l; float nn=max(dot(n,w),0.); if(nn<=0.) continue; float q=ssh(i,p+n*.025,r,.0022,5); dl+=SPC[i].rgb*c*nn*q; vec3 H=normalize(w-V); sp+=SPC[i].rgb*c*q*pow(max(dot(n,H),0.),40.)*gl*1.2; }
+      float mt=id==6?mix(.25,1.,smoothstep(.004,.05,dot(al,vec3(.333)))):1.; sp*=mt;
       col=al*(dl+amb)"""),
+    ("*pano(R,5.)*(.20+.5*f)*ao;", "*pano(R,5.)*(.20+.5*f)*ao*mt;"),
     ("add+=T*w*(sunC*vis*ph*shafts+skyC*.12+gndC*.10);", "vec3 sv=vec3(0); for(int j=0;j<nS;j++){ float l, c=cone(j,q,l); if(c>0.) sv+=SPC[j].rgb*c*ssh(j,q,r2,.001,1)*(hg(dot(V,(SPP[j].xyz-q)/l),.45)*.8+.05); } add+=T*w*(sunC*vis*ph*shafts+skyC*.12+gndC*.10+sv*svol);"),
 )
 
@@ -71,7 +73,7 @@ class Engine(rend.Engine):
         fs = models.film_skins()
         std = models.std(fs)
         self.skin = std.pop("idx")
-        M = dict(std=std, boss=models.boss(), vest=models.vest())
+        M = dict(std=std, boss=models.boss(), vest=models.vest(), **{f"boss{k}": models.boss(k) for k in (1, 2, 3)})
         for k in ("master", "cook", "teach", "mute"):
             M[k], M[k + "_face"] = models.crusader(k), models.crusader(k + "_face")
         for k, m in M.items():
@@ -201,7 +203,7 @@ class Engine(rend.Engine):
         self.vs[k].render(vertices=self.vs[2])
 
     def lights(self, fr):
-        L = list(fr.get("lights", ()))
+        own, L = list(fr.get("lights", ())), []
         f = np.array(fr["cam"]["tgt"], float)
         bk = fr["set"].get("blk", 1.)
         off = fr["set"].get("off", (0, 0, 0, 0)) if fr["set"].get("offl") else (0, 0, 0, 0)
@@ -212,7 +214,7 @@ class Engine(rend.Engine):
             L.append((p, 8., np.array(c) * 1.5 * k * bk, .2))
         L = [q for q in L if np.max(q[2]) > 1e-3]
         L.sort(key=lambda q: -np.max(q[2]) * q[1] / (2. + np.sum((np.array(q[0]) - f) ** 2)))
-        L = L[:MAXL]
+        L = (own + L)[:MAXL]                                        # свет кадра важнее фонарей города
         lp, lc = np.zeros((MAXL, 4), F4), np.zeros((MAXL, 4), F4)
         for i, (p, r, col, s) in enumerate(L):
             lp[i], lc[i] = (*p, r), (*col, s)

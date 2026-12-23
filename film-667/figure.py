@@ -124,6 +124,19 @@ def put(M, bone, px, target):
     return M
 
 
+# четверо: (модель, рост, поза стоя)
+FOUR = (("boss", BS, {}),
+        ("boss1", .0715, dict(pelvis=(8, 0, 0), chest=(20, 0, 0), head=(-26, 0, 0), armR=(-34, 20, 0), armL=(-30, -20, 0), foreR=(-34, 0, 0), foreL=(-30, 0, 0))),
+        ("boss2", .0660, dict(pelvis=(12, 0, 0), belly=(14, 0, 0), chest=(22, 0, 0), head=(-40, 0, 6), armR=(-58, 14, 0), armL=(-50, -14, 0), foreR=(-46, 0, 0), foreL=(-52, 0, 0), thighR=(-40, 10, 0), shinR=(62, 0, 0), footR=(-24, -8, 0), thighL=(-30, -10, 0), shinL=(58, 0, 0), footL=(-32, 8, 0))),
+        ("boss3", .0800, dict(pelvis=(2, 0, 0), chest=(10, 0, 0), head=(-12, 0, -9), armR=(-14, 14, 0), armL=(-30, -10, 0), foreR=(-10, 0, 0), foreL=(-22, 0, 0))))
+
+
+def demon(k, x=0., y=0., yaw=0., ang=None, eyes=5., grip=.2, **kw):
+    """Один из четырёх: 0 Хозяин, 1 Бык, 2 Шип, 3 Обломок → запись для кадра."""
+    m, sc, st = FOUR[k]
+    return [dict(model=m, M=boss(x=x, y=y, yaw=yaw, scale=sc, ang={**st, **claws(grip), **(ang or {})}, **kw), tex=(0, 0, eyes, 0))]
+
+
 FACE = (0, -4.4, 37.6)                                              # между глаз
 
 
@@ -195,7 +208,7 @@ def clash(chars, weapons, boxes=(), eps=.02):
                 if n == who and (part.startswith("armR") or k == "shield" and part.startswith("armL")):
                     continue
                 Q = P[far] if n == who else P
-                if n == who and part == "armL_lo" and k in ("sg_master", "sg_teach"):      # левый кулак держит цевьё
+                if n == who and part == "armL_lo" and k in ("sg_master", "sg_teach", "pistol", "pistol_cross", "jonypistol"):      # левый кулак держит цевьё или рукоять
                     Q = Q[np.abs((Q - q[0]) @ q[1]).max(1) < q[2].max() * .35]
                 if len(Q) and (d := dep(Q, *q)) > eps:
                     out.append((k, who, n, part, round(d * 100, 1)))
@@ -219,4 +232,4 @@ def clash(chars, weapons, boxes=(), eps=.02):
     return out
 
 
-__all__ = ["boss", "claws", "human", "ent", "cloth", "PX"]
+__all__ = ["boss", "demon", "claws", "human", "ent", "cloth", "PX"]

@@ -44,6 +44,14 @@ def boss_ref():
     return fr(STUD, cam((0, -9.5, 2.4), (0, 0, 1.75), 24), [q], L=(-.35, -.75, .55))
 
 
+def demons():
+    """Все четверо: Бык, Хозяин, Шип, Обломок."""
+    C = [F.demon(k, x, y, yaw, eyes=3.) for k, x, y, yaw in ((1, -4.1, .3, 20), (0, -1.45, 0, 10), (2, 1.25, -.5, -6), (3, 4.0, .3, -16))]
+    S = dict(STUD, sun=(.05, .055, .07), skyc=(.030, .034, .046), gnd=(.020, .018, .018), svol=.35, haze=.006, ssr=.8)
+    sp = [dict(p=(-7.5, -8., 5.5), d=(.66, .72, -.36), a=74, r=30, c=(110, 100, 86), soft=.8), dict(p=(0., 7.5, 5.5), d=(0, -.90, -.36), a=120, r=26, c=(900, 130, 100), soft=.8)]
+    return fr(S, cam((0, -13.5, 1.3), (0, 0, 1.74), 29), C, L=(-.35, -.75, .55), spots=sp, smoke=fog(70, (-6, -.5, .05), (6, 5, .6), (.8, 1.9), (.10, .03, .026), .20, 5), post=dict(expo=1.8, con=.20))
+
+
 def crus(k, x, yaw=26, w=None, **kw):
     d = dict(x=x, yaw=yaw, arp=6, aro=7, arb=10, alp=6, alo=7, alb=10, hy=0., dip=0., foot=0.)
     s, p = F.human(d)
@@ -78,16 +86,19 @@ def cast():
 
 
 def guns():
-    """Все стволы в ряд, боком: дуло влево, рукоять вниз."""
-    W, R = [], np.array([[0, 0, 1.], [1, 0, 0], [0, 1, 0]])          # y предмета → …
-    for k, x, z in (("sg_master", .55, 2.35), ("sg_teach", .75, 1.85), ("sg_cook", -.1, 1.30), ("sg_mute", .05, .85), ("pistol", 1.5, 1.35), ("pistol_cross", 1.5, .95), ("jonypistol", 1.5, .55), ("badge", -.9, .75), ("shell", -.9, .45)):
+    """Всё оружие в ряд, боком: дуло влево, рукоять вниз; меч Молчуна сверху."""
+    import guns as gn
+    W, gl, li = [], [], []
+    for k, x, z in (("godsword", 1.55, 2.62), ("sg_master", -.15, 2.05), ("sg_teach", -.05, 1.60), ("sg_cook", -.5, 1.05), ("pistol", 1.75, 1.72), ("pistol_cross", 1.75, 1.18), ("jonypistol", 1.75, .64), ("badge", .62, .95), ("shell", .62, .55)):
         m = np.eye(4)
         m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = (0, 1, 0), (-1, 0, 0), (0, 0, -1), (x, 0, z)
         if k in ("badge", "shell"):
             m[:3, 0], m[:3, 1], m[:3, 2] = (0, -1, 0), (0, 0, 1), (-1, 0, 0)
-        m[:3, :3] = rot("z", 24) @ m[:3, :3]
+        m[:3, :3] = rot("z", 14 if k == "godsword" else 24) @ m[:3, :3]
         W.append((k, m))
-    return fr(STUD, cam((0, -7., 1.5), (.35, 0, 1.4), 21), [], W, L=(-.35, -.75, .55))
+        if k == "godsword":
+            gl, li = gn.aura(m, 1., .8)
+    return fr(dict(STUD, sun=(.8, .8, .78), skyc=(.17, .18, .21)), cam((0, -7., 1.7), (.45, 0, 1.62), 24), [], W, L=(-.35, -.75, .55), glow=gl, lights=li)
 
 
 def web():
@@ -105,7 +116,7 @@ def girl_ref():
     return fr(STUD, cam((0, -8, 1.3), (0, 0, .98), 24), C, L=(-.35, -.75, .55))
 
 
-ALL = dict(guns=guns, web=web, girl_ref=girl_ref, boss_ref=boss_ref, crus_ref=crus_ref, crus_all=crus_all, cast=cast)
+ALL = dict(guns=guns, demons=demons, web=web, girl_ref=girl_ref, boss_ref=boss_ref, crus_ref=crus_ref, crus_all=crus_all, cast=cast)
 
 if __name__ == "__main__":
     W, H = map(int, sys.argv[1].split("x"))

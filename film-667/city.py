@@ -39,6 +39,11 @@ def glyphs():
                     a = im[r * 8:r * 8 + 8, c * 8:c * 8 + 8]
                     if a.shape == (8, 8) and a.any():
                         g.setdefault(ch, a[:, :np.nonzero(a.any(0))[0].max() + 1])
+        q = g["И"]                                                  # Й в шрифте лежит в другом файле — делаем из И
+        n = np.zeros_like(q)
+        n[0, 1:-1] = True
+        n[2:7] = q[[0, 2, 3, 4, 6]]
+        g.setdefault("Й", n)
         glyphs.g = g
     return glyphs.g
 
@@ -539,30 +544,120 @@ def city(B):
     return s
 
 
+def pane(kind, k):
+    """Окно ФБР 2×2 м, 32×32 пикселя: тёмное стекло или кабинет с лампами."""
+    r = np.random.default_rng(900 + k)
+    if kind == "off":
+        a = np.linspace(1.15, .6, 32)[:, None, None] * np.array(((26, 32, 46), (32, 40, 56), (22, 26, 38))[k % 3], float) * np.ones((32, 32, 3))
+        a[:9, :] *= 1.25 if k % 2 else 1.
+    else:
+        c = np.array(((255, 236, 196), (236, 240, 255), (255, 224, 170))[k % 3], float)
+        a = np.linspace(.92, .42, 32)[:, None, None] * c * np.ones((32, 32, 3))
+        for y, w in ((3, 9), (7, 6)):                               # лампы на потолке уходят вглубь
+            a[y:y + 2, 16 - w:16 - 2], a[y:y + 2, 18:16 + w] = 255, 255
+        a[23:, :] *= .45                                            # столы
+        for x in r.integers(3, 27, 2):
+            a[19:24, x:x + 5] = (24, 26, 32)
+            a[20:23, x + 1:x + 4] = (90, 150, 220)
+        if k % 3 == 1:                                              # жалюзи
+            a[2:18:2] *= .55
+        if r.random() < .6:                                         # агент у окна
+            x = r.integers(5, 23)
+            a[11:16, x:x + 5], a[16:28, x - 1:x + 6] = (38, 28, 24), (20, 22, 30)
+    a[:2] = a[-2:] = a[:, :2] = a[:, -2:] = (30, 30, 32)
+    a[:, 15:17] = (34, 34, 36)
+    return np.clip(a, 0, 255)
+
+
 def fbi(s, g, tiles):
-    """Здание ФБР 28×28 м на площади: ступени, колонны, двери, буквы."""
+    """Здание ФБР, как настоящее в Вашингтоне: бежевый бетон, сетка глубоких окон, колоннада, башни по углам, сверху тяжёлый блок на опорах."""
     B, lo = s.B, s.lo
     X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
-    pl = (np.abs(X) < 31) & (Y > 11) & (Y < 53) & (Z < 0) & (Z > -1)
-    s.mix(pl, (s.block("polished_diorite#8a8f98", refl=.95), 3), (s.block("polished_andesite#868b94", refl=1.), 3), (s.block("smooth_stone#8a8e96", refl=.9), 1), seed=9, sc=2.5, grain=.7)
-    s.g[pl & (np.mod(s.X, 8) == 0)] = s.block("polished_deepslate", refl=1.1)
-    wall, dark, trim = s.block("light_gray_concrete#8c93a0"), s.block("polished_deepslate#d0d4e0"), s.block("quartz_block_side#8e94a4")
-    b = (np.abs(X) < 14) & (Y > 24) & (Y < 52) & (Z > 0)
-    s.g[b & (Z < 36)] = wall
-    s.g[b & (Z < 7)] = dark
-    s.g[b & (Z > 35) & (Z < 37) & ((np.abs(X) > 13) | (Y < 25) | (Y > 51))] = trim
-    s.g[b & (Z > 7) & (Z < 8)] = trim
-    for i in range(3):                                              # ступени
-        s.g[(np.abs(X) < 9 - 0 * i) & (Y > 20 + i) & (Y < 24) & (Z > 0) & (Z < 0)] = trim
-        s.slabs([(0, 22.4 + .35 * i, .10 + .2 * i)], [(9 - .35 * i, 1.75 - .35 * i, .10)], "polished_diorite#a0a6b0")
-    ent = (np.abs(X) < 6) & (Y > 24) & (Y < 26) & (Z > 0) & (Z < 6)
-    s.g[ent] = 0
-    s.g[(np.abs(X) < 6) & (Y > 24) & (Y < 26) & (Z > 0) & (Z < 1)] = 0
-    s.slabs([(0, 24.9, .3)], [(6, 1.1, .3)], "polished_diorite#a0a6b0")
-    for x in (-7.5, -4.5, 4.5, 7.5):                                # колонны
-        s.slabs([(x, 23.4, 3.5)], [(.45, .45, 2.9)], "quartz_pillar_side#a4aab8")
-        s.slabs([(x, 23.4, .75), (x, 23.4, 6.3)], [(.6, .6, .15)], "quartz_block_side#a4aab8", bottom=True)
-    s.slabs([(0, 23.1, 6.75)], [(8.6, 1.1, .32)], "quartz_block_side#a4aab8", bottom=True)
+    R = np.random.default_rng(1974)
+    pl = (np.abs(X) < 33) & (Y > 11) & (Y < 57) & (Z < 0) & (Z > -1)
+    s.mix(pl, (s.block("bricks#8a7a74", refl=.9), 3), (s.block("bricks#7a6c68", refl=1.), 3), (s.block("polished_andesite#868b94", refl=.95), 1), seed=9, sc=2.5, grain=.7)
+    s.g[pl & ((np.mod(s.X, 6) == 0) | (Y < 12))] = s.block("smooth_stone#8a8880", refl=1.)
+    beton = [(s.block("white_concrete_powder#b9a78c"), 5), (s.block("white_concrete_powder#ad9b80"), 3), (s.block("smooth_stone#b4a68e"), 1)]
+    cap, dark = s.block("smooth_stone#c2b296"), s.block("polished_deepslate#8c8a88")
+    ax, solid = np.abs(X), np.zeros(X.shape, bool)
+    A = (ax < 28) & (Y > 18) & (Y < 36) & (Z > 7) & (Z < 24)        # передний корпус
+    A &= ~((ax > 27) & (Y < 19))                                    # срезанные углы
+    T = (ax > 23) & (ax < 27.6) & (Y > 19) & (Y < 23) & (Z > 0) & (Z < 28)      # башни выше крыши
+    V = (ax < 32) & (Y > 34) & (Y < 56) & (Z > 28) & (Z < 36)       # верхний блок нависает
+    P = (ax > 26) & (ax < 31) & (Y > 39) & (Y < 45) & (Z > 0) & (Z < 28)      # опоры
+    C = (ax < 24) & (Y > 35) & (Y < 53) & (Z > 0) & (Z < 28)
+    K = (ax > 24) & (ax < 28) & (Y > 18) & (Y < 23) & (Z > 0) & (Z < 8) & ~((ax > 27) & (Y < 19))
+    for q in (A, T, V, P, C, K):
+        solid |= q
+    s.mix(solid, *beton, seed=31, sc=5., grain=.35)
+    s.g[(ax < 23) & (Y > 24) & (Y < 36) & (Z > 0) & (Z < 7)] = dark      # цоколь в глубине колоннады
+    edge = lambda x1, y0, y1, z: (ax < x1) & (Y > y0) & (Y < y1) & (Z > z) & (Z < z + 1) & ((ax > x1 - 1) | (Y < y0 + 1) | (Y > y1 - 1))      # noqa: E731
+    s.g[edge(28, 18, 36, 24) & ~((ax > 27) & (Y < 19)) & (Y < 35)] = cap
+    s.g[edge(32, 34, 56, 36)] = cap
+    s.g[(ax > 23) & (ax < 27.6) & (Y > 19) & (Y < 23) & (Z > 28) & (Z < 29)] = cap
+    s.g[(ax < 28) & (Y > 18) & (Y < 36) & (Z > 7) & (Z < 8) & ~((ax > 27) & (Y < 19))] = cap      # карниз над колоннадой
+    s.g[(ax > 7) & (ax < 14) & (Y > 42) & (Y < 50) & (Z > 36) & (Z < 39)] = beton[1][0]      # надстройки
+    off = [[put(B, f"fbi:off{k}:{a}:{b}", q[b * 16:b * 16 + 16, a * 16:a * 16 + 16]) for a in (0, 1) for b in (0, 1)] for k in range(3) for q in [pane("off", k)]]
+    lit = [[put(B, f"fbi:lit{k}:{a}:{b}", q[b * 16:b * 16 + 16, a * 16:a * 16 + 16]) for a in (0, 1) for b in (0, 1)] for k in range(9) for q in [pane("lit", k)]]
+
+    def grid(o, r, n, cols, rows, p):
+        """Окна 2×2 м в нишах глубиной в блок: o — угол стены, r — вдоль, n — наружу."""
+        o, r, n = (np.array(q, float) for q in (o, r, n))
+        F, lay, ex = [], [], []
+        for z in rows:
+            fl = R.random() < .8                                    # на этаже ещё работают
+            for q in cols:
+                on = fl and R.random() < p
+                t = lit[R.integers(9)] if on else off[R.integers(3)]
+                e = (float(R.uniform(.9, 1.7)), W) if on else (.7, 0.)
+                for a in (0, 1):
+                    for b in (0, 1):
+                        c = np.floor(o + r * (q + a + .5) - n * .5).astype(int)
+                        s.g[c[0] - lo[0], c[1] - lo[1], z + b - lo[2]] = 0
+                        v = o + r * (q + a) - n * .92 + (0, 0, z + b)
+                        F.append([v, v + r, v + r + (0, 0, 1), v + (0, 0, 1)])
+                        lay.append(t[a * 2 + 1 - b])
+                        ex.append(e)
+        s.faces(F, n, [(0, 1), (1, 1), (1, 0), (0, 0)], lay, ex)
+    rows = range(8, 22, 3)
+    grid((-23, 18, 0), (1, 0, 0), (0, -1, 0), [q for q in range(0, 46, 3)], [z + 1 for z in rows], .55)
+    grid((28, 23, 0), (0, 1, 0), (1, 0, 0), range(1, 11, 3), [z + 1 for z in rows], .5)
+    grid((-28, 35, 0), (0, -1, 0), (-1, 0, 0), range(1, 11, 3), [z + 1 for z in rows], .5)
+    for sx in (-1, 1):
+        grid((24 * sx, 45 - 9 * sx, 0), (0, sx, 0), (sx, 0, 0), range(1, 16, 3), range(3, 27, 3), .4)
+    grid((23, 53, 0), (-1, 0, 0), (0, 1, 0), range(0, 46, 3), range(3, 27, 3), .4)
+    # верхний блок: решётки между рёбрами
+    m = np.full((16, 16, 3), (74, 67, 60.))
+    m[:, ::4], m[:, 1::4], m[:, 3::4] = (112, 102, 90), (92, 84, 74), (52, 47, 42)
+    m2 = m.copy()
+    m2[0:2] = (60, 54, 48)
+    l1, l2 = put(B, "fbi:louver", m), put(B, "fbi:louver2", m2)
+    for o, r, n, L in (((-32, 34, 0), (1, 0, 0), (0, -1, 0), 64), ((32, 34, 0), (0, 1, 0), (1, 0, 0), 22), ((-32, 56, 0), (0, -1, 0), (-1, 0, 0), 22), ((32, 56, 0), (-1, 0, 0), (0, 1, 0), 64)):
+        o, r, n = (np.array(q, float) for q in (o, r, n))
+        F, lay = [], []
+        for q in range(L):
+            for z in range(29, 35):
+                v = o + r * q + n * .03 + (0, 0, z)
+                F.append([v, v + r, v + r + (0, 0, 1), v + (0, 0, 1)])
+                lay.append(l2 if z in (31, 34) else l1)
+        s.faces(F, n, [(0, 1), (1, 1), (1, 0), (0, 0)], lay, (.25, 0.))
+        q = np.arange(0, L + 1, 4.) if L == 64 else np.linspace(0, L, 6)
+        s.slabs(o + r * q[:, None] + n * .10 + (0, 0, 32), [np.abs(r) * .22 + np.abs(n) * .13 + (0, 0, 4.)], "smooth_stone#c2b296", bottom=True)
+        for z in (28.5, 35.5):
+            s.slabs([o + r * L / 2 + n * .10 + (0, 0, z)], [np.abs(r) * L / 2 + np.abs(n) * .12 + (0, 0, .5)], "white_concrete_powder#b9a78c", bottom=True)
+    # колоннада: столбы, светильники в потолке
+    q = np.array([-21, -15, -9, -3, 3, 9, 15, 21.])
+    s.slabs(np.stack([q, 0 * q + 18.75, 0 * q + 3.5], 1), [(.62, .72, 3.5)], "white_concrete_powder#c4b296")
+    s.slabs(np.stack([q, 0 * q + 18.75, 0 * q + .25], 1), [(.74, .84, .25)], "smooth_stone#a09888")
+    for sx in (-1, 1):
+        s.slabs([(27.3 * sx, y, 3.5) for y in (26.5, 30.5, 35.)], [(.68, .62, 3.5)], "white_concrete_powder#c4b296")
+    q = np.array([-18, -12, -6, 0, 6, 12, 18.])
+    s.slabs(np.stack([q, 0 * q + 21.4, 0 * q + 6.95], 1), [(.9, .28, .06)], "quartz_block_side#fff0d8", ex=(3.4, W), bottom=True)
+    s.lamps += [((x, 21.4, 6.0), (1., .80, .55), 1.) for x in q]
+    # вестибюль
+    s.g[(ax < 6) & (Y > 24) & (Y < 26) & (Z > 0) & (Z < 6)] = 0
+    s.slabs([(0, 23.6, .10), (0, 23.95, .30), (0, 25., .5)], [(8., .9, .10), (7.4, .55, .10), (6, 1., .10)], "polished_diorite#a0a6b0")
+    s.slabs([(-6.3, 23.9, 3.2), (6.3, 23.9, 3.2), (0, 23.9, 6.2)], [(.3, .16, 3.2), (.3, .16, 3.2), (6.6, .16, .35)], "iron_block#6a6e76", bottom=True)
     v = np.linspace(1., .62, 80)[:, None, None] * np.array((255, 222, 176.)) * np.ones((80, 192, 3))      # вестибюль за стеклом: 12×5 м, 16 px на метр
     v[56:, :] *= np.array((.62, .56, .52))                          # пол
     for x in range(8, 192, 44):                                     # колонны внутри, люстры, табло
@@ -578,57 +673,52 @@ def fbi(s, g, tiles):
     for y in (0, 31, 79):
         v[y] = (40, 42, 48)
     v[31:, 94:98] = (40, 42, 48)
-    P, lay = [], []
+    F, lay = [], []
     for x in range(12):
         for z in range(5):
             p = np.array([x - 6, 25.9, z + .6])
-            P.append([p, p + (1, 0, 0), p + (1, 0, 1), p + (0, 0, 1)])
+            F.append([p, p + (1, 0, 0), p + (1, 0, 1), p + (0, 0, 1)])
             lay.append(put(B, f"fbi:hall:{x}:{z}", v[64 - z * 16:80 - z * 16, x * 16:x * 16 + 16]))
-    s.faces(P, (0, -1, 0), [(0, 1), (1, 1), (1, 0), (0, 0)], lay, (1.15, W))
-    s.lamps += [((x, 24.2, 3.2), (1., .84, .62), 1.) for x in (-4, 0, 4)]
-    # фасад: высокие полосы окон между пилястрами
-    tl = [put(B, f"fbi:w{i}", np.pad(np.array(c, float) * np.linspace(1.1, .7, 14)[:, None, None] * np.ones((14, 14, 3)), ((1, 1), (1, 1), (0, 0)), constant_values=30)) for i, c in enumerate(((30, 40, 62), (36, 48, 74), (255, 220, 168), (214, 230, 255)))]
-    for nx, ny in ((0, -1), (1, 0), (0, 1), (-1, 0)):
-        n, r = np.array([nx, ny, 0]), np.array([-ny, nx, 0])
-        o = np.array([0, 38, 0]) + n * 14 - r * 14
-        P, lay, ex = [], [], []
-        for f in range(9, 34, 3):
-            on = g.random() < .75
-            for q in range(1, 27):
-                if q % 4 == 0 or (ny == -1 and f > 28 and 6 < q < 21):
-                    continue
-                for j in (0, 1):
-                    c = np.floor(o + r * (q + .5) - n * .5).astype(int)
-                    s.g[c[0] - lo[0], c[1] - lo[1], f + j - lo[2]] = 0
-                    p = o + r * q - n * .3 + np.array([0, 0, f + j])
-                    P.append([p, p + r, p + r + (0, 0, 1), p + (0, 0, 1)])
-                    if j == 0:
-                        lit = on and np.random.default_rng(f * 97 + q // 4 * 13 + nx * 5 + ny * 3 + 50).random() < .62
-                    lay.append(tl[(2 + (f % 2)) if lit else (q + f) % 2])
-                    ex.append((1.5, W) if lit else (.6, 0.))
-        s.faces(P, n, [(0, 1), (1, 1), (1, 0), (0, 0)], lay, ex)
-        for q in range(0, 29, 4):
-            c = o + r * q + n * .12 + np.array([0, 0, 21.5])
-            s.slabs([c], [np.abs(r) * .28 + np.abs(n) * .16 + np.array([0, 0, 13.5])], "quartz_block_side#9aa0ae")
-    s.slabs([(0, 23.75, 32.1)], [(7.3, .16, 2.6)], "black_concrete#c0c4d0", bottom=True)
-    m = text("ФБР", 1, 0)
-    px = 4.6 / 16
-    s.sign("ФБР", (-m.shape[1] * px / 2, 23.55, 29.85), (1, 0, 0), px=px, col=(150, 205, 255), bg=(10, 13, 22), e=3.4, back=False)
-    s.lamps += [((x, 22.6, 11.5), (.45, .65, 1.), .7) for x in (-5, 0, 5)]
-    for x in (-11.5, 11.5):                                         # флагштоки
-        s.slabs([(x, 20.5, 4.5)], [(.06, .06, 4.5)], "iron_block")
+    s.faces(F, (0, -1, 0), [(0, 1), (1, 1), (1, 0), (0, 0)], lay, (1.15, W))
+    s.lamps += [((x, 23.4, 3.2), (1., .84, .62), 1.) for x in (-4, 0, 4)]
+    # цоколь по сторонам от входа: тёмные витрины
+    F, lay = [], []
+    for sx in (-1, 1):
+        for x in range(8, 22, 3):
+            for a in (0, 1):
+                for z in (1, 2, 3, 4):
+                    p = np.array([sx * (x + 1) - 1 + a, 23.96, z])
+                    F.append([p, p + (1, 0, 0), p + (1, 0, 1), p + (0, 0, 1)])
+                    lay.append(off[x % 3][a * 2 + (z % 2)])
+    s.faces(F, (0, -1, 0), [(0, 1), (1, 1), (1, 0), (0, 0)], lay, (.9, 0.))
+    # буквы: ФБР на верхнем блоке, полное имя над колоннадой
+    m, px = text("ФБР", 1, 0), .42
+    w = m.shape[1] * px / 2
+    s.slabs([(0, 33.86, 32.)], [(w + .4, .12, 3.6)], "black_concrete#c0c4d0", bottom=True)
+    s.sign("ФБР", (-w, 33.70, 28.64), (1, 0, 0), px=px, col=(150, 205, 255), bg=(10, 13, 22), e=3.4, back=False)
+    s.lamps.append(((0, 32.0, 31.6), (.45, .65, 1.), .9))
+    t = "ФЕДЕРАЛЬНОЕ БЮРО РАССЛЕДОВАНИЙ"
+    m, px = text(t, 1, 0), .085
+    s.sign(t, (-m.shape[1] * px / 2, 17.86, 7.02), (1, 0, 0), px=px, col=(255, 232, 190), bg=(20, 18, 17), e=1.5)
+    for x in (-8.2, 8.2):                                           # флагштоки
+        s.slabs([(x, 14.6, 5.)], [(.06, .06, 5.)], "iron_block")
         for i in range(8):
-            s.box((x + .16 + .28 * i, 20.5 + .10 * np.sin(i * 1.1), 8.1 + .03 * i), (.15, .015, .62), rot("z", 18 * np.cos(i * 1.1)), top="blue_wool#8090c0", side="blue_wool#8090c0")
-    s.slabs([(-9.5, 29.5, 39.5)], [(.10, .10, 3.5)], "iron_block#6a7078")
-    s.slabs([(-9.5, 29.5, 43.1)], [(.14, .14, .14)], "red_concrete", ex=(9., W), bottom=True)
-    for x, y in ((-21, 16), (21, 16), (-21, 30), (21, 30), (-21, 44), (21, 44)):
+            s.box((x + .16 + .28 * i, 14.6 + .10 * np.sin(i * 1.1), 9.1 + .03 * i), (.15, .015, .62), rot("z", 18 * np.cos(i * 1.1)), top="blue_wool#8090c0", side="blue_wool#8090c0")
+    s.slabs([(-10.5, 46., 41.5), (18, 44, 38.5)], [(.10, .10, 3.5), (.07, .07, 2.5)], "iron_block#6a7078")
+    s.slabs([(-10.5, 46., 45.1)], [(.14, .14, .14)], "red_concrete", ex=(9., W), bottom=True)
+    # деревья вдоль улицы, вазоны, фонари
+    for x, y in [(k * q, 14) for k in (-1, 1) for q in (15, 25)] + [(k * 31 - (k < 0), y) for k in (-1, 1) for y in (20, 26, 32, 50)]:
         tree(s, x, y, 5, g)
-        for a, b in ((-1.1, 0), (1.1, 0), (0, -1.1), (0, 1.1)):
-            s.slabs([(x + .5 + a, y + .5 + b, .16)], [(.12 if a else 1.2, .12 if b else 1.2, .16)], "stone_bricks#8a8e96")
-    for x, y in ((-13, 13.5), (13, 13.5), (-26, 22), (26, 22), (-26, 38), (26, 38)):
-        lamp(s, x, y, 0, 1)
-    for x in (-10, -6.7, -3.3, 0, 3.3, 6.7, 10):                    # столбики перед площадью
-        s.slabs([(x, 12.0, .4)], [(.12, .12, .4)], "iron_block#8a8e96")
+        for a, b in ((-.9, 0), (.9, 0), (0, -.9), (0, .9)):
+            s.slabs([(x + .5 + a, y + .5 + b, .14)], [(.10 if a else 1., .10 if b else 1., .14)], "smooth_stone#a09888")
+    for i, x in enumerate(np.arange(-32., 32.1, 3.2)):              # вазоны с цветами по краю тротуара
+        if abs(x) > 5:
+            s.slabs([(x, 11.7, .30)], [(.52, .52, .30)], "smooth_stone#a89c8a")
+            s.slabs([(x, 11.7, .70)], [(.42, .42, .14)], ("flowering_azalea_leaves#9a9aa0", "azalea_leaves#7a8a6a", "oak_leaves#5a7a40")[i % 3])
+    for x in (-4.2, -2.1, 0, 2.1, 4.2):
+        s.slabs([(x, 11.8, .42)], [(.13, .13, .42)], "iron_block#8a8e96")
+    for x in (-26, -20, -14, -7, 7, 14, 20, 26):
+        lamp(s, x, 12.9, 0, 1)
 
 
 def streets(s, g):
@@ -695,6 +785,9 @@ def streets(s, g):
                     for q in np.arange(a + 7.5, b - 6, 6.2):         # припаркованные машины
                         if g.random() < (.42 if half == AV else .30) and not (abs(f(q, 0)[0]) < 10 and -40 < f(q, 0)[1] < 12):
                             cars.append((*f(q, t * (half - 1.25)), (0 if t < 0 else 180) if axis == "y" else (90 if t < 0 else -90)))
+    cars = [q for q in cars if not (-39 < q[0] < -33 and 10 < q[1] < 40)]
+    for y in (15.5, 21.8, 28.1, 34.4):                              # патрульные вдоль ФБР
+        car(s, -36.75, y, 180, "white_concrete#9aa0a8", "police", lights=False)
     pal = ["red_concrete#b0a0a0", "blue_concrete#a0a8c0", "white_concrete#a8acb4", "gray_concrete#a0a0a8", "green_concrete#90a090", "black_concrete#c0c0c8", "cyan_concrete#90a0a8", "light_gray_concrete#a0a4ac"]
     for x, y, a in cars:
         if max(abs(x), abs(y)) < 84:

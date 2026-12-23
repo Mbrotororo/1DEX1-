@@ -14,7 +14,7 @@ from assets import PX, HIPS, CHEST, HEAD, ARM_R, ARM_L, LEG_R, LEG_L      # noqa
 
 HZ = 240
 HIP = 12 * PX                                                       # высота таза стоя
-EXTRA = dict(gz=0., dip=.02, foot=1., sf=.0, sw=.30, skid=0., tw=0., twy=-.23, run=0., rp=1.0, rl=20., lift=0., spin=0., fr=1., fl=1., ox=0., oz=0.)
+EXTRA = dict(gz=0., dip=.02, foot=1., sf=.0, sw=.30, skid=0., tw=0., twy=-.23, twx=0., twz=0., run=0., rp=1.0, rl=20., lift=0., spin=0., fr=1., fl=1., ox=0., oz=0.)
 BASE = dict(rig.FIELDS, wy=0., **EXTRA)
 F = list(BASE)
 FI = {k: i for i, k in enumerate(F)}
@@ -369,7 +369,7 @@ class Track:
             chest = hips @ _about(n, (0, 0, 15), _R("z", P["cy"]) @ _R("x", P["cp"]) @ _R("y", P["cr"]))
             C = root @ chest
             W = _weapon(C @ _about(n, (-5.4, 0, 22), _R("x", -P["arp"]) @ _R("y", P["aro"]) @ _R("z", P["art"])), P)
-            G = W[:, :3, 3] + W[:, :3, 1] * P["twy"][:, None]
+            G = W[:, :3, 3] + sum(W[:, :3, j] * P[k][:, None] for j, k in enumerate(("twx", "twy", "twz")))
 
             def hand(q):
                 M = C @ _about(n, (5.4, 0, 22), _R("x", -q[0]) @ _R("y", -q[1]) @ _R("z", -q[2])) @ _about(n, (6, 0, 18), _R("x", -q[3]))
