@@ -394,7 +394,7 @@ def vault(B):
                     s.box(np.array([x, y - .47, 1.10]) + d * q, (.045, .03, .15), rot("y", a), top="iron_block#8a8a90")
             s.box((x, y - .52, 1.10), (.13, .06, .16), top="gold_block")
         else:
-            s.box((x, y + .37, 1.09), (.80, .03, 1.09), top=k, side=k)
+            s.box((x, y + .37, 1.09), (.729, .03, 1.09), top=k, side=k)
             for a in (-.765, .765):
                 s.box((x + a, y, 1.09), (.035, .40, 1.09), top=k, side=k)
             s.box((x, y, .035), (.73, .37, .035), top=k, side=k)

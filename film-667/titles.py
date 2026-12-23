@@ -152,7 +152,7 @@ _CR = {}
 def strip(W, H):
     """Вся лента титров одной картинкой."""
     if (W, H) not in _CR:
-        n = int(sum(h + g for _, h, _, g in CREDITS) * H) + 40
+        n = int(sum(h * 9 / 8 + g for _, h, _, g in CREDITS) * H) + 40 + 7 * len(CREDITS)
         x = np.zeros((n, W, 3))
         y = 20
         for s, h, c, g in CREDITS:
@@ -166,7 +166,8 @@ def strip(W, H):
         pad = H // 4
         q = np.pad(x, ((pad, pad), (0, 0), (0, 0)))
         f = lambda r: np.stack([glow(q[..., i], r) for i in range(3)], -1)      # noqa: E731
-        _CR[W, H] = (q * 1.15 + f(10 * W / 1920) * .45 + f(44 * W / 1920) * .20).astype("f4")
+        q = q * 1.15 + f(10 * W / 1920) * .45 + f(44 * W / 1920) * .20
+        _CR[W, H] = (np.clip((q / (1 + q * .25)) ** (1 / 2.2), 0, 1) * 253).astype("f4")
     return _CR[W, H]
 
 
@@ -177,12 +178,15 @@ def credits_len(H=1080):
 def credits(t, W, H, dur):
     """Титры едут вверх: ровно два пикселя за кадр на 1080p."""
     x = strip(W, H)
-    pad = H // 4
-    y = int(round(t * 120 * W / 1920)) - H + pad
+    y = int(round(t * 120 * W / 1920)) - H + H // 4
     o = np.zeros((H, W, 3), "f4")
     a, b = max(y, 0), min(y + H, len(x))
     if b > a:
         o[a - y:b - y] = x[a:b]
-    e = np.clip((dur - t) / .6, 0, 1)
-    v = np.clip(np.minimum(np.arange(H), np.arange(H)[::-1]) / (H * .10), 0, 1)[:, None, None]      # края мягкие
-    return out(o * v * e, t)
+    k = int(H * .10)
+    v = (np.arange(k, dtype="f4") / k)[:, None, None]                # края мягкие
+    o[:k] *= v
+    o[-k:] *= v[::-1]
+    o *= float(np.clip((dur - t) / .6, 0, 1))
+    r = np.random.default_rng(int(t * 60) % 997).integers(0, 3, (H, W, 1), "u1")
+    return o.astype("u1") + np.where(o.max(-1, keepdims=True) < 250, r, 0).astype("u1")

@@ -17,7 +17,7 @@ T47 = say(47, 22.0)
 GX, GY, _ = places.GRAVE
 SUN = (.34, .92, .20)
 MN = SP.MORN
-CR = np.array([GX + .40, GY - .125, 1.00])                          # здесь повиснет крестик
+CR = np.array([GX + .43, GY - .125, 1.045])                          # здесь повиснет крестик
 CK = np.array([GX + .30, GY - .22, .14])
 FS = np.array([GX + .42, GY - .26, .80])                            # кулак на камне
 KN = dict(x=GX + .79, y=GY - .64, yaw=214, dip=.34, lrp=92, lrb=92, llp=-6, llb=88, foot=0.)
@@ -31,7 +31,7 @@ def things(t):
     if t >= HG:                                                     # повис и качается
         a = np.radians(24) * np.exp(-(t - HG) * 1.6) * np.cos((t - HG) * 8.2)
         y = np.array([np.sin(a), 0, np.cos(a)])
-        o.append(("cross", SP.lay("cross", CR + (0, 0, .11) - y * .11, y, (0, -1, 0), .9)))
+        o.append(("cross", SP.lay("cross", CR + (0, 0, .11) - y * .11, y, (0, -1, 0), .8)))
     if t >= LAY:
         o.append(("halfcookie", SP.lay("halfcookie", CK, (1, .3, 0))))
     return o
@@ -46,7 +46,7 @@ def day(q, t, **k):
 
 def crossin(t, so):
     """Крестик в пальцах правой руки."""
-    return [infist(so, "R", "cross", (0, .10, .02), (0, 1, 0), (0, 0, 1), .9)] if t < HG else []
+    return [infist(so, "R", "cross", (0, .10, .02), (0, 1, 0), (0, 0, 1), .8)] if t < HG else []
 
 
 def walker(a, b, **k):

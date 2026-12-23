@@ -806,8 +806,8 @@ def grave(B):
     x, y, _ = GRAVE
     st = "polished_andesite#d0d4d8"
     s.box((x, y + .02, .06), (.74, .24, .06), top="smooth_stone#c0c4c8")
-    s.box((x, y + .02, .66), (.58, .12, .56), top=st), s.box((x, y + .02, 1.25), (.46, .12, .05), top=st), s.box((x, y + .02, 1.32), (.30, .12, .03), top=st)
-    for t, z, px, c in (("Jony_XD", .635, .0165, (30, 32, 38)), ("АГЕНТ ФБР", .39, .0118, (44, 46, 52))):
+    s.box((x, y + .02, .66), (.58, .12, .56), top=st), s.box((x, y + .02, 1.27), (.46, .12, .05), top=st), s.box((x, y + .02, 1.35), (.30, .12, .03), top=st)
+    for t, z, px, c in (("Jony_XD", .635, .0165, (30, 32, 38)), ("АГЕНТ FBI", .39, .0118, (44, 46, 52))):
         m_ = C.text(t, 1, 0)
         a = np.dstack([np.zeros((*m_.shape, 3), np.uint8) + np.array(c, np.uint8), np.where(m_, 255, 0).astype(np.uint8)])
         n = np.nonzero(m_.any(0))[0]
