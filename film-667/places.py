@@ -830,3 +830,50 @@ def grave(B):
 
 
 SETS.update(room=room, kitchen=kitchen, gym=gym, gate=gate, office=office, grave=grave)
+
+
+# ------------------------------------------------------------------ студия новостей
+def night_wall(w=144, h=64):
+    """Картинка за ведущей: ночной город и сетка."""
+    g = np.random.default_rng(66)
+    a = np.zeros((h, w, 3), int)
+    a[:] = (14, 26, 66)
+    a += (np.linspace(0, 26, h)[:, None, None] * np.array([.6, .8, 1.6])).astype(int)
+    a[::16], a[:, ::16] = a[::16] + (10, 16, 34), a[:, ::16] + (10, 16, 34)
+    x = 0
+    while x < w:
+        b, t = int(g.integers(7, 15)), int(g.integers(12, 40))
+        a[h - t:, x:x + b] = (8, 13, 32)
+        for i in range(x + 1, min(x + b - 1, w - 1), 2):
+            for j in range(h - t + 2, h - 1, 3):
+                if g.random() < .45:
+                    a[j, i] = ((250, 206, 120), (190, 214, 250))[int(g.random() < .3)]
+        x += b
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
+def air(B):
+    """Студия новостей: экран во всю стену, красный стол, свет сверху."""
+    s = Set((-7, -8, -1), (7, 5, 6), B, 9)
+    X, Y, Z = s.X + .5, s.Y + .5, s.Z + .5
+    s.g[Z < 0] = s.block("black_concrete#a0a4b8", refl=1.2)
+    s.g[(Z > 0) & ((Y > 3) | (np.abs(X) > 6) | (Z > 5))] = s.block("black_concrete#8088a0")
+    board(s, night_wall(), (-4.5, 2.94, .5), (1, 0, 0), px=1 / 16, ex=(1.15, 1.), key="nightwall")
+    for z in (.46, 4.54):
+        led(s, (0, 2.95, z), (4.55, .03, .03), 5., "light_blue_concrete#a8c8ff")
+    for k in (-1, 1):                                               # световые столбы по бокам
+        s.box((k * 5.1, 2.3, 2.5), (.30, .30, 2.5), top="gray_concrete#8890a8")
+        led(s, (k * 5.1, 1.98, 2.5), (.10, .012, 2.3), 3., "red_concrete#ff6060")
+    s.box((0, -.95, .50), (1.75, .30, .50), top="black_concrete#c0c0c8", side="red_concrete#d05050")      # стол
+    s.box((0, -.95, 1.02), (1.90, .42, .025), top="white_concrete#d8dce8")
+    led(s, (0, -1.262, .90), (1.70, .006, .022), 6., "white_concrete"), led(s, (0, -1.262, .10), (1.70, .006, .022), 6., "white_concrete")
+    m = C.text("НОВОСТИ", 1, 0)
+    s.solid_off((0, -1.26, .5), (.9, .004, .22), top="red_concrete#b02020")
+    board(s, words("НОВОСТИ 24", (255, 244, 236), (150, 14, 20), 1, 3), (-.80, -1.27, .36), (1, 0, 0), px=.0205, ex=(1.4, 1.), key="nw24")
+    s.solid_off((.52, -.92, 1.055), (.16, .11, .006), rot("z", 8), top="white_concrete"), s.solid_off((-.95, -.90, 1.10), (.045, .045, .055), top="white_concrete#d0d8e8")
+    for x in (-3., 0., 3.):
+        panel(s, x, -2.2, 4.9, 1.6, .7, 6., k=.8)
+    return s
+
+
+SETS["air"] = air

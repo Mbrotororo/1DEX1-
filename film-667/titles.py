@@ -92,3 +92,47 @@ def subtitle(im, who, text):
     a, sh = _F[k]
     x = im.astype(float) * (1 - .8 * sh[..., None])
     return np.where(a[..., None] > 0, 245, x).astype("u1")
+
+
+def rect(im, x0, y0, x1, y1, c, k=1.):
+    H, W = im.shape[:2]
+    y0, y1, x0, x1 = (int(round(q)) for q in (y0 * H, y1 * H, x0 * W, x1 * W))
+    im[y0:y1, x0:x1] = im[y0:y1, x0:x1] * (1 - k) + np.array(c) * k
+
+
+def write(im, s, x, y, h, c, k=1.):
+    """Строка шрифтом игры: x, y — левый верх, h — высота букв в долях кадра."""
+    H, W = im.shape[:2]
+    m = mask(s)
+    q = np.asarray(Image.fromarray((m * 255).astype("u1")).resize((int(m.shape[1] * h * H / m.shape[0]), int(h * H)), 0), float) / 255 * k
+    x, y = int(x * W), int(y * H)
+    x0 = max(-x, 0)
+    q = q[:max(H - y, 0), x0:x0 + max(W - max(x, 0), 0)]
+    x = max(x, 0)
+    if q.size:
+        im[y:y + q.shape[0], x:x + q.shape[1]] = im[y:y + q.shape[0], x:x + q.shape[1]] * (1 - q[..., None]) + np.array(c) * q[..., None]
+
+
+def onair(im, t, t0, dead):
+    """Плашки новостей поверх студии; dead — когда пропадёт сигнал."""
+    H, W = im.shape[:2]
+    x = im.astype(float)
+    rect(x, 0, .80, 1, .90, (150, 14, 20), .94), rect(x, 0, .90, 1, .965, (232, 234, 240), .95)
+    rect(x, 0, .80, .205, .90, (226, 40, 40), 1.)
+    write(x, "СРОЧНО", .022, .822, .058, (255, 255, 255))
+    write(x, "ГОРОД ОСТАЛСЯ БЕЗ СВЕТА", .225, .826, .048, (255, 255, 255))
+    run = "ОСТАВАЙТЕСЬ ДОМА   ///   НЕ ВЫКЛЮЧАЙТЕ СВЕТ   ///   ПОЛИЦИЯ НЕ ОТВЕЧАЕТ   ///   ОСТАВАЙТЕСЬ ДОМА   ///   НЕ ВЫКЛЮЧАЙТЕ СВЕТ   ///"
+    write(x, run, .02 - (t - t0) * .075, .912, .038, (40, 10, 14))
+    rect(x, .855, .055, .965, .115, (200, 22, 26), 1. if (t - t0) % 1. < .6 else .55)
+    write(x, "ЭФИР", .876, .066, .038, (255, 255, 255))
+    y = np.arange(H)[:, None, None]
+    x *= 1 - .10 * (np.floor(y * 360 / H) % 2)                      # строки экрана
+    g = np.random.default_rng(int(t * 60))
+    k = np.clip((t - dead) / .25, 0, 1)
+    if k > 0:                                                       # сигнал рвётся
+        n = g.random((H // max(1, H // 180) + 1, W // max(1, W // 320) + 1)).repeat(max(1, H // 180), 0).repeat(max(1, W // 320), 1)[:H, :W]
+        for _ in range(8):
+            a = int(g.integers(0, H - 8))
+            x[a:a + H // 30] = np.roll(x[a:a + H // 30], int(g.integers(-W // 8, W // 8)), 1)
+        x = x * (1 - k) + n[..., None] * 200 * k
+    return np.clip(x, 0, 255).astype("u1")

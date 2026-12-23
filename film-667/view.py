@@ -34,7 +34,8 @@ for name, a, b, s0, mk in SH:
         if getattr(f, "flat", False):
             ims.append((t, f(t, W, H)))
             continue
-        ims.append((t, E.frame(f, [t + (i + .5) / NS * .5 / 60 for i in range(NS)])))
+        im = E.frame(f, [t + (i + .5) / NS * .5 / 60 for i in range(NS)])
+        ims.append((t, f.over(t, im) if hasattr(f, "over") else im))
         L, seen = [], set()
         for ac, so, w in play.CHECK:
             if id(ac) not in seen:
