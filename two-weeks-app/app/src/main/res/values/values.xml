@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">2 недели</string>
+    <color name="wall">#25292D</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/wall</item>
+        <item name="android:statusBarColor">@color/wall</item>
+        <item name="android:navigationBarColor">@color/wall</item>
+    </style>
+</resources>
